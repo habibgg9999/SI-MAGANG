@@ -9,7 +9,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">
-                Panel Koordinator
+                Dashboard Koordinator Magang
             </span>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
                 Pantau penempatan dan kelola mitra.
@@ -107,7 +107,7 @@
                     <span>Perhatian: {{ $hangingApplications->count() }} Pengajuan Tertunda > 14 Hari</span>
                 </div>
                 <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700 bg-rose-100/90 px-2 py-0.5 rounded">
-                    Perlu Tindak Lanjut
+                    Perlu Tindakan Segera
                 </span>
             </div>
             <p class="text-xs text-rose-700">
@@ -121,7 +121,7 @@
                             <span class="font-bold text-slate-900">{{ $app->group->name }}</span>
                             <span class="text-slate-400 mx-1">•</span>
                             <span class="text-slate-600">{{ $app->company->name }}</span>
-                            <span class="text-rose-600 font-semibold text-[11px] ml-2">({{ (int) $app->applied_at?->diffInDays(now()) }} hari tertunda)</span>
+                            <span class="text-rose-600 font-semibold text-[11px] ml-2">({{ (int) $app->applied_at?->diffInDays(now()) }} Hari Lalu)</span>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
                             <a href="{{ route('groups.show', $app->group) }}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">

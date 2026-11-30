@@ -6,6 +6,7 @@ use App\Models\Company;
 use App\Models\Group;
 use App\Models\InternshipApplication;
 use App\Models\User;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
@@ -15,15 +16,30 @@ class DashboardController extends Controller
     /**
      * Dashboard Mahasiswa & Kelompok Magang (Bento-Grid & Stepper Timeline).
      */
-    public function index(): View
+    public function index(): View|RedirectResponse
     {
         $user = Auth::user();
         if (!$user) {
-            $aditya = User::where('name', 'LIKE', '%Aditya%')->first();
-            if ($aditya) {
-                Auth::login($aditya);
-                $user = $aditya;
-            }
+            return redirect()->route('login');
+        }
+
+        if ($user->isKoordinator()) {
+            return redirect()->route('admin.dashboard');
+        }
+        if ($user->isKaprodi()) {
+            return redirect()->route('kaprodi.dashboard');
+        }
+        if ($user->isTu()) {
+            return redirect()->route('tu.dashboard');
+        }
+        if ($user->isCdc()) {
+            return redirect()->route('cdc.dashboard');
+        }
+        if ($user->isDpl()) {
+            return redirect()->route('dpl.dashboard');
+        }
+        if ($user->isMentorMitra()) {
+            return redirect()->route('mentor.dashboard');
         }
 
         $myGroup = $user ? $user->currentActiveGroup() : null;
@@ -48,12 +64,10 @@ class DashboardController extends Controller
         if ($myGroup) {
             $currentStep = 2;
             if ($latestApp) {
-                if ($latestApp->status === 'diterima') {
-                    $currentStep = 3;
-                } elseif ($latestApp->status === 'selesai') {
+                if ($latestApp->status === 'selesai') {
                     $currentStep = 4;
                 } else {
-                    $currentStep = 2; // Menunggu verifikasi
+                    $currentStep = 3;
                 }
             }
         }

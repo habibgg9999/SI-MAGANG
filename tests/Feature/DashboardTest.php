@@ -14,13 +14,11 @@ class DashboardTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_guest_can_access_dashboard_with_onboarding_state(): void
+    public function test_guest_is_redirected_to_login_from_dashboard(): void
     {
         $response = $this->get(route('dashboard'));
 
-        $response->assertStatus(200);
-        $response->assertSee('Tahapan Progres Magang');
-        $response->assertSee('Anda Belum Tergabung dalam Kelompok');
+        $response->assertRedirect(route('login'));
     }
 
     public function test_student_with_active_group_and_application_displays_stepper_correctly(): void

@@ -8,7 +8,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
-
 class InternshipApplication extends Model
 {
     use HasFactory;
@@ -17,6 +16,11 @@ class InternshipApplication extends Model
         'group_id',
         'company_id',
         'status',
+        'apply_type',
+        'dpl_id',
+        'mentor_id',
+        'loa_file',
+        'loa_uploaded_at',
         'applied_at',
         'responded_at',
         'notes',
@@ -26,9 +30,10 @@ class InternshipApplication extends Model
     protected function casts(): array
     {
         return [
-            'applied_at' => 'datetime',
-            'responded_at' => 'datetime',
+            'applied_at'       => 'datetime',
+            'responded_at'     => 'datetime',
             'deadline_reminder' => 'datetime',
+            'loa_uploaded_at'  => 'datetime',
         ];
     }
 
@@ -62,6 +67,40 @@ class InternshipApplication extends Model
     public function latestStatusLog(): HasOne
     {
         return $this->hasOne(ApplicationStatusLog::class, 'application_id')->latestOfMany('changed_at');
+    }
+
+    // ── Relasi Baru v3.0 ──────────────────────────────────────────────────────
+
+    /**
+     * Dosen Pembimbing Lapangan yang ditugaskan.
+     */
+    public function dpl(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'dpl_id');
+    }
+
+    /**
+     * Mentor Industri / Mitra yang ditugaskan.
+     */
+    public function mentor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'mentor_id');
+    }
+
+    /**
+     * Semua logbook harian terkait pengajuan ini.
+     */
+    public function logbooks(): HasMany
+    {
+        return $this->hasMany(DailyLogbook::class, 'application_id');
+    }
+
+    /**
+     * Penilaian akhir magang terkait pengajuan ini.
+     */
+    public function evaluations(): HasMany
+    {
+        return $this->hasMany(InternshipEvaluation::class, 'application_id');
     }
 
     /**

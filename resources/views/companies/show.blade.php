@@ -155,6 +155,46 @@
                 </p>
             </div>
 
+            <!-- Kelompok Pelamar & Status -->
+            <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-slate-900 text-base">Kelompok Mahasiswa Terdaftar</h3>
+                    <span class="text-xs font-semibold text-slate-500">{{ $company->applications->count() }} kelompok</span>
+                </div>
+
+                @if($company->applications->isNotEmpty())
+                    <div class="divide-y divide-slate-100">
+                        @foreach($company->applications as $app)
+                            <div class="py-3 flex items-center justify-between">
+                                <div>
+                                    <h4 class="font-bold text-sm text-slate-900">{{ $app->group->name }}</h4>
+                                    <p class="text-xs text-slate-500 mt-0.5">
+                                        Ketua: {{ $app->group->leader->name ?? '-' }} • {{ $app->group->activeMembers->count() }} Anggota
+                                    </p>
+                                </div>
+                                <div>
+                                    @if($app->status === 'diterima')
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                            DITERIMA
+                                        </span>
+                                    @elseif($app->status === 'menunggu')
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
+                                            MENUNGGU
+                                        </span>
+                                    @else
+                                        <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-700">
+                                            {{ strtoupper($app->status) }}
+                                        </span>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                @else
+                    <p class="text-xs text-slate-500">Belum ada kelompok yang mengajukan magang ke instansi ini.</p>
+                @endif
+            </div>
+
         </div>
 
         <!-- Kanan: Kuota, Periode & CTA (4-5 cols) -->

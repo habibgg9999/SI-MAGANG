@@ -1,0 +1,254 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class AuthController extends Controller
+{
+    /**
+     * Tampilkan halaman formulir login.
+     */
+    public function showLoginForm(): View|RedirectResponse
+    {
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+
+        return view('auth.login');
+    }
+
+    /**
+     * Proses autentikasi pengguna (Mendukung Username, Email, Nama, NIM, atau NIP).
+     */
+    public function login(Request $request): RedirectResponse
+    {
+        $request->validate([
+            'login'    => ['required', 'string'],
+            'password' => ['required', 'string'],
+        ], [
+            'login.required'    => 'Silakan masukkan Username atau Email Anda.',
+            'password.required' => 'Password wajib diisi.',
+        ]);
+
+        $loginInput = trim($request->input('login'));
+        $password = $request->input('password');
+        $remember = $request->boolean('remember');
+
+        // Cari pengguna berdasarkan username, email, nama, NIM, atau NIP
+        $user = User::query()
+            ->where('username', $loginInput)
+            ->orWhere('email', $loginInput)
+            ->orWhere('name', $loginInput)
+            ->orWhere('nim', $loginInput)
+            ->orWhere('nip', $loginInput)
+            ->first();
+
+        if (!$user || !Hash::check($password, $user->password)) {
+            throw ValidationException::withMessages([
+                'login' => ['Kredensial tidak valid. Periksa kembali username/email dan password Anda.'],
+            ]);
+        }
+
+        Auth::login($user, $remember);
+        $request->session()->regenerate();
+
+        // Cegah mahasiswa diarahkan ke rute admin yang sebelumnya tersimpan di intended URL
+        $intended = $request->session()->get('url.intended');
+        if ($user->isMahasiswa() && $intended && str_contains($intended, '/admin')) {
+            $request->session()->forget('url.intended');
+        }
+
+        $destination = match ($user->role) {
+            'koordinator'  => route('admin.dashboard'),
+            'kaprodi'      => route('kaprodi.dashboard'),
+            'tu'           => route('tu.dashboard'),
+            'cdc'          => route('cdc.dashboard'),
+            'dpl'          => route('dpl.dashboard'),
+            'mentor_mitra' => route('mentor.dashboard'),
+            default        => route('dashboard'),
+        };
+        return redirect()->intended($destination)
+            ->with('success', "Selamat datang kembali, {$user->name}!");
+    }
+
+    /**
+     * Tampilkan halaman formulir pendaftaran akun baru dengan pemilihan role.
+     */
+    public function showRegistrationForm(): View|RedirectResponse
+    {
+        if (Auth::check()) {
+            return redirect()->route('dashboard');
+        }
+
+        return view('auth.register');
+    }
+
+    /**
+     * Proses registrasi akun baru (Mahasiswa atau Dosen/Koordinator).
+     */
+    public function register(Request $request): RedirectResponse
+    {
+        $role = $request->input('role', 'mahasiswa');
+
+        $rules = [
+            'name'                  => ['required', 'string', 'max:255'],
+            'email'                 => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
+            'username'              => ['nullable', 'string', 'max:50', 'unique:users,username'],
+            'password'              => ['required', 'string', 'min:6', 'confirmed'],
+            'role'                  => ['required', 'in:mahasiswa,koordinator'],
+            'nim'                   => ['nullable', 'string', 'max:30'],
+            'nip'                   => ['nullable', 'string', 'max:30'],
+            'prodi'                 => ['nullable', 'string', 'max:100'],
+            'angkatan'              => ['nullable', 'string', 'max:10'],
+            'jabatan'               => ['nullable', 'string', 'max:100'],
+            'phone'                 => ['nullable', 'string', 'max:20'],
+            'semester'              => ['nullable', 'integer', 'min:1', 'max:14'],
+            'sks_lulus'             => ['nullable', 'integer', 'min:0', 'max:160'],
+            'ipk'                   => ['nullable', 'numeric', 'min:0.00', 'max:4.00'],
+        ];
+
+        $customMessages = [
+            'name.required'         => 'Nama lengkap wajib diisi.',
+            'email.required'        => 'Alamat email wajib diisi.',
+            'email.email'           => 'Format email tidak valid.',
+            'email.unique'          => 'Alamat email ini sudah terdaftar.',
+            'username.unique'       => 'Username ini sudah digunakan, silakan pilih yang lain.',
+            'password.required'     => 'Password wajib diisi.',
+            'password.min'          => 'Password minimal harus 6 karakter.',
+            'password.confirmed'    => 'Konfirmasi password tidak cocok.',
+            'role.required'         => 'Role pengguna wajib dipilih.',
+            'role.in'               => 'Role wajib salah satu dari: mahasiswa atau koordinator.',
+        ];
+
+        $validated = $request->validate($rules, $customMessages);
+
+        // Jika username tidak diisi, buat otomatis dari email
+        $username = !empty($validated['username']) 
+            ? $validated['username'] 
+            : explode('@', $validated['email'])[0];
+
+        // Pastikan username unik
+        $baseUsername = $username;
+        $counter = 1;
+        while (User::where('username', $username)->exists()) {
+            $username = $baseUsername . $counter;
+            $counter++;
+        }
+
+        $user = User::create([
+            'name'      => $validated['name'],
+            'username'  => $username,
+            'email'     => $validated['email'],
+            'password'  => Hash::make($validated['password']),
+            'role'      => $role,
+            'nim'       => $validated['nim'] ?? null,
+            'nip'       => $validated['nip'] ?? null,
+            'prodi'     => $validated['prodi'] ?? ($role === 'mahasiswa' ? 'Teknik Informatika' : ($validated['jabatan'] ?? 'Koordinator Magang')),
+            'angkatan'  => $validated['angkatan'] ?? ($role === 'mahasiswa' ? date('Y') : null),
+            'jabatan'   => $validated['jabatan'] ?? ($role === 'koordinator' ? 'Koordinator Magang' : null),
+            'phone'     => $validated['phone'] ?? null,
+            'semester'  => $validated['semester'] ?? null,
+            'sks_lulus' => $validated['sks_lulus'] ?? null,
+            'ipk'       => $validated['ipk'] ?? null,
+        ]);
+
+        Auth::login($user);
+        $request->session()->regenerate();
+
+        $destination = match ($user->role) {
+            'koordinator'  => route('admin.dashboard'),
+            'kaprodi'      => route('kaprodi.dashboard'),
+            'tu'           => route('tu.dashboard'),
+            'cdc'          => route('cdc.dashboard'),
+            'dpl'          => route('dpl.dashboard'),
+            'mentor_mitra' => route('mentor.dashboard'),
+            default        => route('dashboard'),
+        };
+        $roleLabel = $user->isKoordinator() ? 'Dosen / Koordinator' : 'Mahasiswa';
+
+        return redirect($destination)
+            ->with('success', "Pendaftaran berhasil! Selamat datang, {$user->name} ({$roleLabel}).");
+    }
+
+    /**
+     * Logout pengguna dari sesi saat ini.
+     */
+    public function logout(Request $request): RedirectResponse
+    {
+        Auth::logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('companies.index')
+            ->with('success', 'Anda telah berhasil keluar dari akun.');
+    }
+
+    /**
+     * Tampilkan profil pengguna yang sedang login.
+     */
+    public function showProfile(): View
+    {
+        $user = Auth::user();
+        $myGroup = $user->currentActiveGroup();
+
+        return view('profile.show', compact('user', 'myGroup'));
+    }
+
+    /**
+     * Perbarui data profil pengguna.
+     */
+    public function updateProfile(Request $request): RedirectResponse
+    {
+        $user = Auth::user();
+
+        $rules = [
+            'name'  => ['required', 'string', 'max:255'],
+            'phone' => ['nullable', 'string', 'max:20'],
+        ];
+
+        if ($user->isMahasiswa()) {
+            $rules['prodi']     = ['required', 'string', 'max:100'];
+            $rules['angkatan']  = ['required', 'string', 'max:10'];
+            $rules['semester']  = ['nullable', 'integer', 'min:1', 'max:14'];
+            $rules['sks_lulus'] = ['nullable', 'integer', 'min:0', 'max:160'];
+            $rules['ipk']       = ['nullable', 'numeric', 'min:0.00', 'max:4.00'];
+        } else {
+            $rules['jabatan']  = ['required', 'string', 'max:100'];
+        }
+
+        if ($request->filled('password')) {
+            $rules['password'] = ['required', 'string', 'min:8', 'confirmed'];
+        }
+
+        $validated = $request->validate($rules);
+
+        $user->name = $validated['name'];
+        $user->phone = $validated['phone'] ?? null;
+
+        if ($user->isMahasiswa()) {
+            $user->prodi    = $validated['prodi'];
+            $user->angkatan = $validated['angkatan'];
+            $user->semester  = $validated['semester'] ?? $user->semester;
+            $user->sks_lulus = $validated['sks_lulus'] ?? $user->sks_lulus;
+            $user->ipk       = $validated['ipk'] ?? $user->ipk;
+        } else {
+            $user->jabatan = $validated['jabatan'];
+        }
+
+        if ($request->filled('password')) {
+            $user->password = Hash::make($validated['password']);
+        }
+
+        $user->save();
+
+        return back()->with('success', 'Profil Anda berhasil diperbarui!');
+    }
+}

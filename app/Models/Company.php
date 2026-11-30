@@ -53,6 +53,22 @@ class Company extends Model
     }
 
     /**
+     * Relasi ke akun Mentor Mitra yang bertugas di instansi ini.
+     */
+    public function mentors(): HasMany
+    {
+        return $this->hasMany(User::class, 'company_id');
+    }
+
+    /**
+     * Relasi ke pengaduan darurat yang ditujukan ke instansi ini.
+     */
+    public function emergencyComplaints(): HasMany
+    {
+        return $this->hasMany(EmergencyComplaint::class, 'company_id');
+    }
+
+    /**
      * Scope instansi aktif.
      */
     public function scopeActive(Builder $query): Builder

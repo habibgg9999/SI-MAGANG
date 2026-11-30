@@ -9,7 +9,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">
-                Forum Matchmaking
+                Forum Pencarian Tim Magang
             </span>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
                 Temukan rekan sevisi, wujudkan tim impian.
@@ -75,11 +75,11 @@
                     </a>
                     <a href="{{ request()->fullUrlWithQuery(['type' => 'cari_anggota']) }}" 
                        class="px-3.5 py-1 rounded-full text-xs font-semibold transition-all {{ ($filters['type'] ?? '') === 'cari_anggota' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-50 text-slate-600 border border-slate-200' }}">
-                        Butuh anggota {{ $totalCariAnggota ?? 0 }}
+                        Butuh Anggota {{ $totalCariAnggota ?? 0 }}
                     </a>
                     <a href="{{ request()->fullUrlWithQuery(['type' => 'cari_kelompok']) }}" 
                        class="px-3.5 py-1 rounded-full text-xs font-semibold transition-all {{ ($filters['type'] ?? '') === 'cari_kelompok' ? 'bg-indigo-50 text-indigo-700 border border-indigo-200' : 'bg-slate-50 text-slate-600 border border-slate-200' }}">
-                        Cari kelompok {{ $totalCariKelompok ?? 0 }}
+                        Cari Kelompok {{ $totalCariKelompok ?? 0 }}
                     </a>
                 </div>
 

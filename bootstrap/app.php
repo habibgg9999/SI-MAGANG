@@ -14,10 +14,21 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'koordinator' => EnsureUserIsKoordinator::class,
-            'idempotent' => \App\Http\Middleware\EnsureIdempotency::class,
+            'idempotent'  => \App\Http\Middleware\EnsureIdempotency::class,
+            'role'        => \App\Http\Middleware\EnsureUserHasRole::class,
         ]);
         $middleware->prependToGroup('web', \App\Http\Middleware\EnsureIdempotency::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, \Illuminate\Http\Request $request) {
+            if ($e->getStatusCode() === 419) {
+                if ($request->is('login') || $request->routeIs('login')) {
+                    return redirect()->route('login')
+                        ->with('error', 'Sesi formulir telah kedaluwarsa. Token keamanan baru telah dimuat, silakan klik Masuk kembali.');
+                }
+                return redirect()->route('login')
+                    ->with('error', 'Sesi Anda telah kedaluwarsa. Silakan masuk kembali.');
+            }
+            return null;
+        });
     })->create();

@@ -9,7 +9,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600">
-                Eksplorasi Mitra
+                Radar Kuota Instansi Magang
             </span>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
                 Temukan tempat bertumbuh.

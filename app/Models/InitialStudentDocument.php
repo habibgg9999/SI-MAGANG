@@ -1,0 +1,136 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * Model Dokumen Persyaratan Awal Mahasiswa.
+ *
+ * Alur status: draft → submitted → verified_koordinator → approved_cdc | rejected
+ */
+class InitialStudentDocument extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'user_id',
+        'krs_file',
+        'cv_file',
+        'proposal_file',
+        'ukt_proof_file',
+        'status',
+        'rejection_note',
+        'introduction_letter_path',
+        'cdc_verified_at',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'cdc_verified_at' => 'datetime',
+        ];
+    }
+
+    // ── Konstanta Status ─────────────────────────────────────────────────────
+
+    public const STATUS_DRAFT               = 'draft';
+    public const STATUS_SUBMITTED           = 'submitted';
+    public const STATUS_VERIFIED_KOORDINATOR = 'verified_koordinator';
+    public const STATUS_APPROVED_CDC        = 'approved_cdc';
+    public const STATUS_REJECTED            = 'rejected';
+
+    // ── Relasi ───────────────────────────────────────────────────────────────
+
+    /**
+     * Mahasiswa pemilik dokumen.
+     */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * Alias relasi ke pengguna (mahasiswa).
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    // ── Scopes ───────────────────────────────────────────────────────────────
+
+    public function scopeDraft(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_DRAFT);
+    }
+
+    public function scopeSubmitted(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_SUBMITTED);
+    }
+
+    public function scopeApprovedByCdc(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_APPROVED_CDC);
+    }
+
+    public function scopeRejected(Builder $query): Builder
+    {
+        return $query->where('status', self::STATUS_REJECTED);
+    }
+
+    public function scopePendingReview(Builder $query): Builder
+    {
+        return $query->whereIn('status', [
+            self::STATUS_SUBMITTED,
+            self::STATUS_VERIFIED_KOORDINATOR,
+        ]);
+    }
+
+    // ── Helper Methods ────────────────────────────────────────────────────────
+
+    /**
+     * Apakah semua dokumen wajib sudah diunggah?
+     */
+    public function isComplete(): bool
+    {
+        return !empty($this->krs_file)
+            && !empty($this->cv_file)
+            && !empty($this->proposal_file)
+            && !empty($this->ukt_proof_file);
+    }
+
+    /**
+     * Label status dalam Bahasa Indonesia untuk UI.
+     */
+    public function getStatusLabelAttribute(): string
+    {
+        return match ($this->status) {
+            self::STATUS_DRAFT                => 'Draft',
+            self::STATUS_SUBMITTED            => 'Menunggu Verifikasi Koordinator',
+            self::STATUS_VERIFIED_KOORDINATOR => 'Terverifikasi Koordinator',
+            self::STATUS_APPROVED_CDC         => 'Disetujui CDC',
+            self::STATUS_REJECTED             => 'Ditolak',
+            default                           => 'Tidak Diketahui',
+        };
+    }
+
+    /**
+     * Kelas badge Tailwind berdasarkan status untuk UI.
+     */
+    public function getStatusBadgeClassAttribute(): string
+    {
+        return match ($this->status) {
+            self::STATUS_DRAFT                => 'bg-slate-100 text-slate-700',
+            self::STATUS_SUBMITTED            => 'bg-blue-100 text-blue-700',
+            self::STATUS_VERIFIED_KOORDINATOR => 'bg-indigo-100 text-indigo-700',
+            self::STATUS_APPROVED_CDC         => 'bg-green-100 text-green-700',
+            self::STATUS_REJECTED             => 'bg-rose-100 text-rose-700',
+            default                           => 'bg-slate-100 text-slate-500',
+        };
+    }
+}

@@ -43,8 +43,7 @@ class AdminCoordinatorTest extends TestCase
     public function test_guest_is_redirected_when_accessing_admin(): void
     {
         $response = $this->get('/admin');
-        $response->assertRedirect(route('companies.index'));
-        $response->assertSessionHas('error');
+        $response->assertRedirect(route('login'));
     }
 
     public function test_student_gets_403_when_accessing_admin(): void

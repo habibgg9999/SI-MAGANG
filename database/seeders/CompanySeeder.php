@@ -24,7 +24,7 @@ class CompanySeeder extends Seeder
                 'type' => 'pemerintah',
                 'field' => 'Pengembangan aplikasi',
                 'city' => 'Daerah Istimewa Yogyakarta',
-                'quota' => 10,
+                'quota' => 6,
                 'contact_person' => 'Bambang Triatmojo, S.Kom.',
                 'contact_phone' => '081223344551',
                 'is_active' => true,
