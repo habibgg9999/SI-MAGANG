@@ -115,6 +115,7 @@ class AuthFlowTest extends TestCase
             'name'                  => 'Prof. Dr. Ir. Budi Santoso, M.T.',
             'email'                 => 'budi.santoso@univ.ac.id',
             'role'                  => 'koordinator',
+            'coordinator_code'      => 'KOORDINATOR2026',
             'nip'                   => '197505122000031002',
             'jabatan'               => 'Ketua Tim Koordinasi Magang Fakultas',
             'phone'                 => '081234567890',
@@ -177,6 +178,7 @@ class AuthFlowTest extends TestCase
             'username'              => 'incompletecoord',
             'email'                 => 'incomplete.coord@univ.ac.id',
             'role'                  => 'koordinator',
+            'coordinator_code'      => 'KOORDINATOR2026',
             'password'              => 'password123',
             'password_confirmation' => 'password123',
         ]);

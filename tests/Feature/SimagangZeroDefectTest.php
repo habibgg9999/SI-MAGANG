@@ -193,7 +193,7 @@ class SimagangZeroDefectTest extends TestCase
 
     public function test_upload_student_documents_rejects_unauthorized_extensions(): void
     {
-        Storage::fake('public');
+        Storage::fake('local');
 
         $student = $this->makeMahasiswa();
 
@@ -204,7 +204,7 @@ class SimagangZeroDefectTest extends TestCase
             ]);
 
         $response->assertSessionHasErrors(['krs_file']);
-        Storage::disk('public')->assertMissing('documents/' . $student->id . '/malware.exe');
+        Storage::disk('local')->assertMissing('documents/' . $student->id . '/malware.exe');
 
         // Upload .php pada proposal_file — juga harus ditolak
         $response2 = $this->actingAs($student)
@@ -213,7 +213,7 @@ class SimagangZeroDefectTest extends TestCase
             ]);
 
         $response2->assertSessionHasErrors(['proposal_file']);
-        Storage::disk('public')->assertMissing('documents/' . $student->id . '/shell.php');
+        Storage::disk('local')->assertMissing('documents/' . $student->id . '/shell.php');
     }
 
     // ════════════════════════════════════════════════════════════════════════

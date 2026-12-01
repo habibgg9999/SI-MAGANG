@@ -93,7 +93,7 @@
             <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
                 <h3 class="font-bold text-slate-900 text-base">Tentang instansi</h3>
                 <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                    {{ $company->description ?? 'Mendukung layanan pemerintahan digital melalui pengelolaan informasi, infrastruktur jaringan, dan statistik daerah. Mahasiswa terlibat dalam pengembangan layanan publik bersama tim teknis instansi.' }}
+                    {{ $company->description ?? "Instansi mitra magang pada bidang {$company->field} di wilayah {$company->city}. Mahasiswa akan terlibat dalam proyek pengembangan sistem dan kolaborasi tim sesuai kompetensi program studi." }}
                 </p>
 
                 <div class="flex flex-wrap items-center gap-2 pt-1">
@@ -236,14 +236,42 @@
                 <!-- Form Submit Ajukan Magang -->
                 <div class="pt-2">
                     @if($ledGroups->isNotEmpty())
-                        <form action="{{ route('companies.apply', $company) }}" method="POST" class="space-y-3">
-                            @csrf
-                            <input type="hidden" name="group_id" value="{{ $ledGroups->first()->id }}">
-                            <button type="submit" 
-                                    class="w-full py-3 rounded-xl bg-[#4338ca] hover:bg-[#3730a3] text-white text-xs font-bold shadow-sm transition-all text-center block">
-                                Ajukan magang
-                            </button>
-                        </form>
+                        @php
+                            $ledGroup = $ledGroups->first();
+                            $hasActiveApp = \App\Models\InternshipApplication::where('group_id', $ledGroup->id)
+                                ->whereIn('status', ['menunggu', 'diterima'])
+                                ->exists();
+                            $hasExistingProposal = (bool) (auth()->user()?->initialDocument?->proposal_file);
+                        @endphp
+
+                        @if($hasActiveApp)
+                            <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs space-y-1">
+                                <div class="font-bold">Pengajuan Aktif Sudah Ada</div>
+                                <p class="text-[11px] leading-relaxed">Kelompok Anda sudah memiliki pengajuan aktif. Satu kelompok hanya dapat mendaftar ke satu instansi pada satu waktu.</p>
+                            </div>
+                        @else
+                            <form action="{{ route('companies.apply', $company) }}" method="POST" enctype="multipart/form-data" class="space-y-3">
+                                @csrf
+                                <input type="hidden" name="group_id" value="{{ $ledGroup->id }}">
+                                <input type="hidden" name="require_proposal" value="1">
+                                <div>
+                                    <label class="block text-[11px] font-bold text-slate-600 mb-1">
+                                        Proposal Magang untuk {{ $company->name }}
+                                        @if($hasExistingProposal)
+                                            <span class="font-normal text-emerald-600">(sudah ada, unggah jika ingin mengganti)</span>
+                                        @else
+                                            <span class="font-normal text-rose-500">(wajib, PDF/DOC)</span>
+                                        @endif
+                                    </label>
+                                    <input type="file" name="proposal_file" accept=".pdf,.doc,.docx" {{ $hasExistingProposal ? '' : 'required' }}
+                                           class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer">
+                                </div>
+                                <button type="submit" 
+                                        class="w-full py-3 rounded-xl bg-[#4338ca] hover:bg-[#3730a3] text-white text-xs font-bold shadow-sm transition-all text-center block">
+                                    Ajukan magang
+                                </button>
+                            </form>
+                        @endif
                     @else
                         <button type="button" disabled 
                                 class="w-full py-3 rounded-xl bg-[#4338ca] opacity-90 text-white text-xs font-bold shadow-sm transition-all text-center block cursor-default">
@@ -254,19 +282,6 @@
                         Pengajuan dilakukan oleh ketua kelompok.
                     </p>
                 </div>
-            </div>
-
-            <!-- Status Alert Box -->
-            <div class="bg-indigo-50/70 border border-indigo-100/90 rounded-2xl p-5 space-y-2">
-                <div class="flex items-center gap-2 text-indigo-700 text-xs font-bold">
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>Pengajuanmu sedang ditinjau</span>
-                </div>
-                <p class="text-xs text-slate-600 leading-relaxed">
-                    Tim Cakrawala telah mengajukan pada 12 Nov 2026. Pantau status di detail kelompok; hindari pengajuan ganda.
-                </p>
             </div>
 
         </div>

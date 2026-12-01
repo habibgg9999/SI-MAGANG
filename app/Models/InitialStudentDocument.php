@@ -24,6 +24,8 @@ class InitialStudentDocument extends Model
         'ukt_proof_file',
         'status',
         'rejection_note',
+        'tu_letter_path',
+        'tu_letter_issued_at',
         'introduction_letter_path',
         'cdc_verified_at',
     ];
@@ -31,7 +33,8 @@ class InitialStudentDocument extends Model
     protected function casts(): array
     {
         return [
-            'cdc_verified_at' => 'datetime',
+            'tu_letter_issued_at' => 'datetime',
+            'cdc_verified_at'     => 'datetime',
         ];
     }
 
@@ -94,27 +97,25 @@ class InitialStudentDocument extends Model
     // ── Helper Methods ────────────────────────────────────────────────────────
 
     /**
-     * Apakah semua dokumen wajib sudah diunggah?
+     * Apakah dokumen dasar wajib (KRS, CV, Bukti UKT) sudah diunggah?
+     * Proposal bersifat opsional di tahap awal karena dapat diunggah saat memilih instansi.
      */
     public function isComplete(): bool
     {
-        return !empty($this->krs_file)
-            && !empty($this->cv_file)
-            && !empty($this->proposal_file)
-            && !empty($this->ukt_proof_file);
+        return !empty($this->proposal_file)
+            || (!empty($this->krs_file) && !empty($this->cv_file) && !empty($this->ukt_proof_file));
     }
 
-    /**
-     * Label status dalam Bahasa Indonesia untuk UI.
-     */
     public function getStatusLabelAttribute(): string
     {
         return match ($this->status) {
             self::STATUS_DRAFT                => 'Draft',
             self::STATUS_SUBMITTED            => 'Menunggu Verifikasi Koordinator',
-            self::STATUS_VERIFIED_KOORDINATOR => 'Terverifikasi Koordinator',
-            self::STATUS_APPROVED_CDC         => 'Disetujui CDC',
-            self::STATUS_REJECTED             => 'Ditolak',
+            self::STATUS_VERIFIED_KOORDINATOR => $this->tu_letter_issued_at
+                ? 'Surat Pengantar TU Terbit (Diproses CDC)'
+                : 'Terverifikasi Koordinator (Menunggu Surat TU)',
+            self::STATUS_APPROVED_CDC         => 'Surat Permohonan CDC Terbit',
+            self::STATUS_REJECTED             => 'Perlu Revisi',
             default                           => 'Tidak Diketahui',
         };
     }

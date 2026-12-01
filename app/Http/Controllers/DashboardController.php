@@ -66,24 +66,17 @@ class DashboardController extends Controller
             if ($latestApp) {
                 if ($latestApp->status === 'selesai') {
                     $currentStep = 4;
-                } else {
+                } elseif ($latestApp->status === 'diterima') {
                     $currentStep = 3;
                 }
             }
         }
 
-        // Rekomendasi Instansi Mitra (Gamatechno, Bappeda, Qiscus sesuai Figma)
+        // Rekomendasi Instansi Mitra terbaru dari database
         $recommendedCompanies = Company::active()->approved()
             ->withQuotaCounts()
-            ->whereIn('name', ['PT Gamatechno Indonesia', 'Bappeda', 'PT Qiscus Tekno Indonesia'])
+            ->latest()
             ->get();
-
-        if ($recommendedCompanies->count() < 3) {
-            $recommendedCompanies = Company::active()->approved()
-                ->withQuotaCounts()
-                ->limit(3)
-                ->get();
-        }
 
         return view('dashboard', compact(
             'user',

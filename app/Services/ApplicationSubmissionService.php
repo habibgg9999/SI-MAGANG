@@ -9,6 +9,7 @@ use App\Models\Company;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\InternshipApplication;
+use App\Models\InternshipPeriod;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,34 @@ class ApplicationSubmissionService
                     throw ValidationException::withMessages([
                         'company_id' => 'Instansi tujuan tidak ditemukan, belum disetujui, atau sedang non-aktif.',
                     ]);
+                }
+
+                // Validasi Periode Magang & Syarat Akademik (jika ada periode aktif)
+                $activePeriod = InternshipPeriod::currentActive();
+                if ($activePeriod) {
+                    if (!$activePeriod->isRegistrationOpen()) {
+                        throw ValidationException::withMessages([
+                            'company_id' => "Pendaftaran magang periode {$activePeriod->name} belum dibuka atau sudah berakhir.",
+                        ]);
+                    }
+
+                    $activeMembers = $group->activeMembers()->with('user')->get();
+                    foreach ($activeMembers as $member) {
+                        $student = $member->user;
+                        if (!$student) {
+                            continue;
+                        }
+                        if ($student->semester !== null && $student->semester < $activePeriod->min_semester) {
+                            throw ValidationException::withMessages([
+                                'group_id' => "Anggota {$student->name} belum memenuhi syarat minimal semester ({$activePeriod->min_semester}).",
+                            ]);
+                        }
+                        if ($student->sks_lulus !== null && $student->sks_lulus < $activePeriod->min_sks) {
+                            throw ValidationException::withMessages([
+                                'group_id' => "Anggota {$student->name} belum memenuhi syarat minimal SKS ({$activePeriod->min_sks} SKS).",
+                            ]);
+                        }
+                    }
                 }
 
                 // Validasi Invariant: Kelompok tidak boleh punya pengajuan 'menunggu'

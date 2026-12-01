@@ -19,14 +19,15 @@ class InternshipReportController extends Controller
     {
         $user = Auth::user();
         $group = $user->currentActiveGroup();
-        $application = $group?->latestApplication;
+        $latestApp = $group?->latestApplication;
 
-        if (!$application || !in_array($application->status, ['diterima', 'selesai'])) {
-            return redirect()->route('dashboard')
-                ->with('error', 'Laporan akhir hanya dapat diunggah setelah pengajuan magang diterima oleh instansi mitra.');
-        }
+        $application = ($latestApp && in_array($latestApp->status, ['diterima', 'selesai']))
+            ? $latestApp
+            : null;
 
-        $report = InternshipReport::where('application_id', $application->id)->first();
+        $report = $application
+            ? InternshipReport::where('application_id', $application->id)->first()
+            : null;
 
         return view('reports.index', compact('application', 'report', 'user', 'group'));
     }
@@ -56,11 +57,16 @@ class InternshipReportController extends Controller
             'report_file.max'      => 'Ukuran file laporan maksimal 20 MB.',
         ]);
 
-        $filePath = $request->file('report_file')->store("reports/{$application->id}", 'public');
-
         $report = InternshipReport::where('application_id', $application->id)->first();
 
+        if ($report && in_array($report->defense_status, ['terdaftar', 'terjadwal', 'selesai'])) {
+            return back()->with('error', 'Laporan akhir tidak dapat diubah karena sudah masuk tahap pendaftaran/penjadwalan sidang.');
+        }
+
+        $filePath = $request->file('report_file')->store("reports/{$application->id}", 'local');
+
         if ($report && $report->report_file) {
+            Storage::disk('local')->delete($report->report_file);
             Storage::disk('public')->delete($report->report_file);
         }
 
@@ -73,9 +79,31 @@ class InternshipReportController extends Controller
                 'repo_url'               => $validated['repo_url'] ?? null,
                 'demo_url'               => $validated['demo_url'] ?? null,
                 'mentor_approval_status' => 'pending',
+                'mentor_approved_at'     => null,
                 'dpl_approval_status'    => 'pending',
+                'dpl_approved_at'        => null,
             ]
         );
+
+        if ($application->mentor_id) {
+            \App\Models\AppNotification::notifyUser(
+                $application->mentor_id,
+                'Laporan Akhir Diunggah',
+                "{$user->name} mengunggah/memperbarui laporan akhir: {$validated['title']}.",
+                'info',
+                route('mentor.dashboard')
+            );
+        }
+
+        if ($application->dpl_id) {
+            \App\Models\AppNotification::notifyUser(
+                $application->dpl_id,
+                'Laporan Akhir Diunggah',
+                "{$user->name} mengunggah/memperbarui laporan akhir: {$validated['title']}.",
+                'info',
+                route('dpl.dashboard')
+            );
+        }
 
         return back()->with('success', 'Laporan akhir magang berhasil diunggah! Menunggu persetujuan Mentor Industri dan DPL.');
     }
@@ -152,6 +180,10 @@ class InternshipReportController extends Controller
             return back()->with('error', 'Pendaftaran sidang hanya dapat dilakukan setelah Laporan Akhir disetujui oleh DPL.');
         }
 
+        if ($report->application->mentor_id && !$report->isApprovedByMentor()) {
+            return back()->with('error', 'Pendaftaran sidang memerlukan persetujuan Mentor Industri terlebih dahulu.');
+        }
+
         $report->update([
             'defense_status' => 'terdaftar',
         ]);
@@ -202,6 +234,73 @@ class InternshipReportController extends Controller
             'defense_status' => 'terjadwal',
         ]);
 
+        if ($report->user_id) {
+            \App\Models\AppNotification::notifyUser(
+                $report->user_id,
+                'Jadwal Sidang Ditetapkan',
+                "Sidang magang Anda dijadwalkan pada {$report->defense_date->translatedFormat('d F Y H:i')} di {$report->defense_room}.",
+                'success',
+                route('reports.index')
+            );
+        }
+
         return back()->with('success', "Jadwal sidang untuk kelompok {$report->application->group?->name} berhasil ditetapkan pada {$report->defense_date->translatedFormat('d F Y H:i')} di {$report->defense_room}.");
+    }
+
+    /**
+     * Koordinator: Tandai sidang & program magang selesai.
+     */
+    public function completeDefense(InternshipReport $report): RedirectResponse
+    {
+        if (!in_array($report->defense_status, ['terdaftar', 'terjadwal'])) {
+            return back()->with('error', 'Hanya sidang yang terdaftar/terjadwal yang dapat diselesaikan.');
+        }
+
+        $report->update(['defense_status' => 'selesai']);
+        if ($report->application && $report->application->status === 'diterima') {
+            $report->application->update(['status' => 'selesai']);
+        }
+
+        if ($report->user_id) {
+            \App\Models\AppNotification::notifyUser(
+                $report->user_id,
+                'Sidang & Magang Selesai',
+                'Sidang magang Anda telah selesai. Silakan cek nilai akhir dan unduh transkrip magang.',
+                'success',
+                route('student.evaluations.index')
+            );
+        }
+
+        return back()->with('success', "Sidang dan status magang kelompok {$report->application?->group?->name} telah ditandai SELESAI.");
+    }
+
+    /**
+     * Unduh / lihat file laporan akhir secara terotorisasi.
+     */
+    public function downloadReport(InternshipReport $report): mixed
+    {
+        $user = Auth::user();
+        $app = $report->application;
+        $isMember = $app && $app->group && $app->group->members()->where('user_id', $user->id)->exists();
+        $isAssigned = $app && ($app->dpl_id === $user->id || $app->mentor_id === $user->id);
+        $isStaff = in_array($user->role, ['koordinator', 'tu', 'kaprodi']);
+
+        if (!$isMember && !$isAssigned && !$isStaff) {
+            abort(403);
+        }
+
+        $path = $report->report_file;
+        if (!$path) {
+            return back()->with('error', 'File laporan belum tersedia.');
+        }
+
+        if (Storage::disk('local')->exists($path)) {
+            return Storage::disk('local')->response($path);
+        }
+        if (Storage::disk('public')->exists($path)) {
+            return Storage::disk('public')->response($path);
+        }
+
+        return back()->with('error', 'File laporan tidak ditemukan.');
     }
 }

@@ -1,83 +1,77 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
-@section('title', 'Form Penilaian Mentor')
+@section('title', 'Form Penilaian Mentor — SIMAGANG')
 
 @section('content')
-<div class="min-h-screen" style="background:#F8FAF6;">
-<div class="max-w-2xl mx-auto px-4 py-8">
+<div class="px-6 sm:px-8 pt-6 pb-12 space-y-6 max-w-3xl">
 
-    <div class="mb-6">
-        <a href="{{ route('mentor.dashboard') }}" class="text-sm font-medium" style="color:#0E3D32;">← Kembali ke Dashboard</a>
-        <h1 class="text-2xl font-bold mt-2" style="color:#0E3D32;">📊 Formulir Penilaian</h1>
-        <p class="text-sm text-gray-500 mt-1">Mahasiswa: <strong>{{ $student->name }}</strong> ({{ $student->nim ?? '-' }})</p>
+    <div>
+        <a href="{{ route('mentor.dashboard') }}" class="text-xs font-semibold text-indigo-600 hover:underline">&larr; Kembali ke Portal Mentor</a>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-2">Formulir Penilaian Mentor</h1>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">
+            Mahasiswa: <strong class="text-slate-800">{{ $student->name }}</strong> ({{ $student->nim ?? '-' }})
+        </p>
     </div>
 
     @if($isLocked)
         @include('mentor.evaluation_locked', ['evaluation' => $evaluation])
     @else
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-6">
+            <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800 leading-relaxed">
+                <strong>Perhatian:</strong> Setelah nilai dikirim, nilai <strong>terkunci dan tidak dapat diubah lagi</strong>. Pastikan seluruh komponen penilaian sudah sesuai.
+            </div>
 
-    <div class="rounded-3xl bg-white shadow-sm p-6">
-        <div class="mb-5 p-4 rounded-2xl bg-amber-50 border border-amber-200">
-            <p class="text-sm text-amber-700">
-                ⚠️ <strong>Perhatian:</strong> Setelah nilai dikirim, nilai <strong>tidak dapat diubah lagi</strong>.
-                Pastikan nilai sudah benar sebelum menekan tombol kirim.
-            </p>
+            <form action="{{ route('mentor.evaluate.submit', [$application, $student]) }}" method="POST" class="space-y-6">
+                @csrf
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                        Nilai Soft Skills (0–100)
+                    </label>
+                    <div class="flex items-center gap-4">
+                        <input type="range" name="mentor_softskills_score" min="0" max="100" value="{{ old('mentor_softskills_score', 75) }}"
+                               oninput="updateScore('softskills', this.value)"
+                               class="flex-1 accent-indigo-600">
+                        <span id="softskills-val" class="w-12 text-center text-lg font-black text-indigo-700">{{ old('mentor_softskills_score', 75) }}</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">Komunikasi, kedisiplinan, inisiatif, kerja tim, dan etika profesional.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                        Nilai Hard Skills (0–100)
+                    </label>
+                    <div class="flex items-center gap-4">
+                        <input type="range" name="mentor_hardskills_score" min="0" max="100" value="{{ old('mentor_hardskills_score', 75) }}"
+                               oninput="updateScore('hardskills', this.value)"
+                               class="flex-1 accent-indigo-600">
+                        <span id="hardskills-val" class="w-12 text-center text-lg font-black text-indigo-700">{{ old('mentor_hardskills_score', 75) }}</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-1">Kompetensi teknis, kualitas hasil kerja, dan ketuntasan tugas.</p>
+                </div>
+
+                <div class="rounded-xl p-4 bg-indigo-50/70 border border-indigo-200/80 text-center">
+                    <div class="text-xs font-semibold text-indigo-700 mb-1">Preview Nilai Akhir Mentor (Bobot 50%)</div>
+                    <div class="text-3xl font-black text-indigo-900" id="avg-preview">75.00</div>
+                    <div class="text-[11px] text-indigo-600 mt-1">= (Soft Skills + Hard Skills) / 2</div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-700 mb-2">
+                        Catatan / Komentar <span class="text-slate-400 font-normal normal-case">(opsional)</span>
+                    </label>
+                    <textarea name="mentor_notes" rows="4" placeholder="Tuliskan catatan evaluasi kinerja mahasiswa..."
+                              class="w-full border border-slate-300 rounded-xl px-4 py-3 text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 focus:outline-none">{{ old('mentor_notes') }}</textarea>
+                </div>
+
+                <button type="submit" onclick="return confirm('Kirim nilai? Nilai tidak dapat diubah setelah dikirim.')"
+                        class="w-full py-3 rounded-xl font-bold text-white text-sm shadow-sm bg-[#4338ca] hover:bg-[#3730a3] transition-colors">
+                    Kirim & Kunci Penilaian
+                </button>
+            </form>
         </div>
-
-        <form action="{{ route('mentor.evaluate.submit', [$application, $student]) }}" method="POST">
-            @csrf
-
-            <div class="mb-6">
-                <label class="block text-sm font-bold mb-2" style="color:#0E3D32;">
-                    Nilai Soft Skills (0–100)
-                </label>
-                <div class="flex items-center gap-4">
-                    <input type="range" name="mentor_softskills_score" min="0" max="100" value="75"
-                           oninput="updateScore('softskills', this.value)"
-                           class="flex-1 accent-green-800">
-                    <span id="softskills-val" class="w-12 text-center text-lg font-bold" style="color:#0E3D32;">75</span>
-                </div>
-                <p class="text-xs text-gray-400 mt-1">Komunikasi, kedisiplinan, inisiatif, kerja tim, dll.</p>
-            </div>
-
-            <div class="mb-6">
-                <label class="block text-sm font-bold mb-2" style="color:#0E3D32;">
-                    Nilai Hard Skills (0–100)
-                </label>
-                <div class="flex items-center gap-4">
-                    <input type="range" name="mentor_hardskills_score" min="0" max="100" value="75"
-                           oninput="updateScore('hardskills', this.value)"
-                           class="flex-1 accent-green-800">
-                    <span id="hardskills-val" class="w-12 text-center text-lg font-bold" style="color:#0E3D32;">75</span>
-                </div>
-                <p class="text-xs text-gray-400 mt-1">Kompetensi teknis, kualitas kerja, penyelesaian tugas, dll.</p>
-            </div>
-
-            {{-- Preview Nilai Mentor --}}
-            <div class="rounded-2xl p-4 mb-6 text-center" style="background:#EAF2EC;">
-                <div class="text-xs text-gray-500 mb-1">Preview Nilai Mentor (rata-rata)</div>
-                <div class="text-3xl font-bold" style="color:#0E3D32;" id="avg-preview">75.00</div>
-                <div class="text-xs text-gray-400 mt-1">= (Soft Skills + Hard Skills) / 2</div>
-            </div>
-
-            <div class="mb-6">
-                <label class="block text-sm font-bold mb-2" style="color:#0E3D32;">
-                    Catatan / Komentar <span class="text-gray-400 font-normal">(opsional)</span>
-                </label>
-                <textarea name="mentor_notes" rows="4" placeholder="Tuliskan catatan evaluasi untuk mahasiswa..."
-                          class="w-full border rounded-2xl px-4 py-3 text-sm resize-none focus:outline-none" style="border-color:#EAF2EC;"></textarea>
-            </div>
-
-            <button type="submit" onclick="return confirm('Kirim nilai? Nilai tidak dapat diubah setelah dikirim.')"
-                    class="w-full py-3 rounded-full font-bold text-white text-sm shadow" style="background:#0E3D32;">
-                📤 Kirim Penilaian
-            </button>
-        </form>
-    </div>
-
     @endif
 
-</div>
 </div>
 
 <script>

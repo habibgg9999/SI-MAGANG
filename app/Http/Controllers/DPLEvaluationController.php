@@ -20,14 +20,14 @@ class DPLEvaluationController extends Controller
     {
         $dpl = Auth::user();
 
-        $applications = InternshipApplication::with(['group.members', 'company'])
+        $applications = InternshipApplication::with(['group.activeUsers', 'company'])
             ->where('dpl_id', $dpl->id)
-            ->where('status', 'diterima')
+            ->whereIn('status', ['diterima', 'selesai'])
             ->get();
 
         $students = collect();
         foreach ($applications as $app) {
-            foreach ($app->group->members as $member) {
+            foreach ($app->group->activeUsers as $member) {
                 $logbookCount = DailyLogbook::where('application_id', $app->id)
                     ->where('user_id', $member->id)->count();
                 $evaluation = InternshipEvaluation::where('application_id', $app->id)
@@ -62,14 +62,16 @@ class DPLEvaluationController extends Controller
             'student_id'     => $student->id,
         ]);
 
-        if ($evaluation->exists && $evaluation->dpl_evaluated_at) {
-            return view('dpl.evaluation_locked', compact('evaluation', 'student', 'application'));
+        $isLocked = (bool) ($evaluation->exists && $evaluation->dpl_evaluated_at);
+
+        if ($isLocked) {
+            return view('dpl.evaluation_locked', compact('evaluation', 'student', 'application', 'isLocked'));
         }
 
         $logbooks = DailyLogbook::where('application_id', $application->id)
             ->where('user_id', $student->id)->orderBy('date')->get();
 
-        return view('dpl.evaluate', compact('application', 'student', 'evaluation', 'logbooks', 'dpl'));
+        return view('dpl.evaluate', compact('application', 'student', 'evaluation', 'logbooks', 'dpl', 'isLocked'));
     }
 
     /**

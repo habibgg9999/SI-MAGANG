@@ -41,11 +41,10 @@ class AuthController extends Controller
         $password = $request->input('password');
         $remember = $request->boolean('remember');
 
-        // Cari pengguna berdasarkan username, email, nama, NIM, atau NIP
+        // Cari pengguna berdasarkan username, email, NIM, atau NIP (hindari match by name yang tidak unik)
         $user = User::query()
             ->where('username', $loginInput)
             ->orWhere('email', $loginInput)
-            ->orWhere('name', $loginInput)
             ->orWhere('nim', $loginInput)
             ->orWhere('nip', $loginInput)
             ->first();
@@ -53,6 +52,12 @@ class AuthController extends Controller
         if (!$user || !Hash::check($password, $user->password)) {
             throw ValidationException::withMessages([
                 'login' => ['Kredensial tidak valid. Periksa kembali username/email dan password Anda.'],
+            ]);
+        }
+
+        if (!($user->is_active ?? true)) {
+            throw ValidationException::withMessages([
+                'login' => ['Akun Anda sedang dinonaktifkan. Hubungi Koordinator Magang.'],
             ]);
         }
 
@@ -96,6 +101,21 @@ class AuthController extends Controller
     public function register(Request $request): RedirectResponse
     {
         $role = $request->input('role', 'mahasiswa');
+
+        if ($role === 'koordinator') {
+            if (app()->environment('production') && empty(config('app.coordinator_registration_code'))) {
+                return back()->withInput()->withErrors([
+                    'role' => 'Registrasi koordinator publik dinonaktifkan. Hubungi Admin Kampus.',
+                ]);
+            }
+
+            $expectedCode = config('app.coordinator_registration_code', 'KOORDINATOR2026');
+            if (!$expectedCode || $request->input('coordinator_code') !== $expectedCode) {
+                return back()->withInput()->withErrors([
+                    'coordinator_code' => 'Kode otorisasi koordinator tidak valid atau belum diisi.',
+                ]);
+            }
+        }
 
         $rules = [
             'name'                  => ['required', 'string', 'max:255'],

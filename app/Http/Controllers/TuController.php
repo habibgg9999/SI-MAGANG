@@ -47,6 +47,7 @@ class TuController extends Controller
         );
 
         $recentDocuments = InitialStudentDocument::with('user')
+            ->where('status', '!=', InitialStudentDocument::STATUS_DRAFT)
             ->latest()
             ->take(10)
             ->get();
@@ -144,6 +145,78 @@ class TuController extends Controller
         ];
 
         return view('tu.documents', compact('documents', 'docStatuses'));
+    }
+
+    /**
+     * [ADMIN TU] Membuat Surat Pengantar ke CDC untuk berkas yang telah lulus Koordinator.
+     */
+    public function issueCdcLetter(InitialStudentDocument $document): \Illuminate\Http\RedirectResponse
+    {
+        if (!in_array(Auth::user()->role, ['tu', 'koordinator'])) {
+            abort(403);
+        }
+
+        if ($document->status !== InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR) {
+            return back()->with('error', 'Surat Pengantar ke CDC hanya bisa dibuat untuk berkas yang telah diverifikasi Koordinator.');
+        }
+
+        $student = $document->user;
+        $companyName = $student->currentActiveGroup()?->latestApplication?->company?->name ?? 'Instansi Tujuan';
+
+        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.surat_pengantar_cdc', [
+            'student'     => $student,
+            'document'    => $document,
+            'companyName' => $companyName,
+            'issuedAt'    => now()->translatedFormat('d F Y'),
+            'issuedBy'    => Auth::user()->name,
+        ])->setPaper('a4', 'portrait');
+
+        $filename = "surat-pengantar-cdc-{$student->nim}-" . now()->format('YmdHis') . '.pdf';
+        $storagePath = "tu-letters/{$student->id}/{$filename}";
+        \Illuminate\Support\Facades\Storage::disk('public')->put($storagePath, $pdf->output());
+
+        $document->tu_letter_path = $storagePath;
+        $document->tu_letter_issued_at = now();
+        $document->save();
+
+        \App\Models\AppNotification::notifyUser(
+            $student->id,
+            'Surat Pengantar TU ke CDC Terbit',
+            'Admin Tata Usaha telah menerbitkan Surat Pengantar ke CDC. Proposal Anda sedang diteruskan untuk pemeriksaan CDC.',
+            'info',
+            route('documents.upload')
+        );
+
+        User::where('role', 'cdc')->pluck('id')->each(function ($cdcId) use ($student, $companyName) {
+            \App\Models\AppNotification::notifyUser(
+                $cdcId,
+                'Proposal & Surat Pengantar TU Masuk',
+                "TU mengirim Surat Pengantar untuk {$student->name} ({$companyName}). Silakan periksa ulang proposal dan terbitkan Surat Permohonan Magang.",
+                'info',
+                route('cdc.dashboard')
+            );
+        });
+
+        return back()->with('success', "Surat Pengantar ke CDC untuk {$student->name} berhasil diterbitkan.");
+    }
+
+    public function downloadCdcLetter(InitialStudentDocument $document): Response|\Illuminate\Http\RedirectResponse
+    {
+        $user = Auth::user();
+        $isStaff = in_array($user->role, ['tu', 'cdc', 'koordinator', 'kaprodi']);
+        if (!$isStaff && $document->user_id !== $user->id) {
+            abort(403);
+        }
+
+        if (!$document->tu_letter_path || !\Illuminate\Support\Facades\Storage::disk('public')->exists($document->tu_letter_path)) {
+            return back()->with('error', 'File Surat Pengantar TU belum tersedia.');
+        }
+
+        $filename = basename($document->tu_letter_path);
+        return response(\Illuminate\Support\Facades\Storage::disk('public')->get($document->tu_letter_path), 200, [
+            'Content-Type'        => 'application/pdf',
+            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+        ]);
     }
 
     // ── Applications ─────────────────────────────────────────────────────────

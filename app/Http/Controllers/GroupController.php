@@ -73,7 +73,14 @@ class GroupController extends Controller
                 ->with('error', "Anda sudah tergabung dalam kelompok aktif '{$activeGroup->name}'. Mahasiswa tidak dapat membuat kelompok baru sebelum keluar dari kelompok saat ini.");
         }
 
-        return view('groups.create', compact('user'));
+        $availableStudents = User::where('role', 'mahasiswa')
+            ->where('id', '!=', $user->id)
+            ->whereDoesntHave('groups')
+            ->select('id', 'name', 'nim', 'email', 'prodi')
+            ->orderBy('name')
+            ->get();
+
+        return view('groups.create', compact('user', 'availableStudents'));
     }
 
     /**
@@ -94,9 +101,11 @@ class GroupController extends Controller
         }
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:100', 'unique:groups,name'],
-            'max_members' => ['required', 'integer', 'min:2', 'max:10'],
-            'description' => ['nullable', 'string', 'max:1000'],
+            'name'                 => ['required', 'string', 'max:100', 'unique:groups,name'],
+            'max_members'          => ['required', 'integer', 'min:2', 'max:10'],
+            'description'          => ['nullable', 'string', 'max:1000'],
+            'member_identifiers'   => ['nullable', 'array'],
+            'member_identifiers.*' => ['string', 'max:150'],
         ], [
             'name.unique' => 'Nama kelompok sudah digunakan, silakan pilih nama kelompok lain.',
             'max_members.min' => 'Batas minimal anggota adalah 2 mahasiswa.',
@@ -114,7 +123,27 @@ class GroupController extends Controller
             ]);
 
             // DDD Pilar 3: Lewati Aggregate Root - controller dilarang langsung memanggil GroupMember::create()
-            \App\Domain\GroupAggregate::for($group)->addMember($user);
+            $aggregate = \App\Domain\GroupAggregate::for($group);
+            $aggregate->addMember($user);
+
+            foreach ($validated['member_identifiers'] ?? [] as $identifier) {
+                $identifier = trim($identifier);
+                if (!$identifier) {
+                    continue;
+                }
+                $invited = User::where('role', 'mahasiswa')
+                    ->where('id', '!=', $user->id)
+                    ->where(fn($q) => $q->where('nim', $identifier)->orWhere('email', $identifier))
+                    ->first();
+
+                if ($invited && !$invited->hasActiveGroup()) {
+                    try {
+                        $aggregate->addMember($invited);
+                    } catch (\Throwable $e) {
+                        // Lewati jika kuota kelompok sudah penuh
+                    }
+                }
+            }
 
             return $group;
         });
@@ -191,10 +220,44 @@ class GroupController extends Controller
 
         try {
             $targetUser = User::findOrFail($validated['user_id']);
-            \App\Domain\GroupAggregate::for($group)->addMember($targetUser);
+
+            if ($group->hasAcceptedApplication()) {
+                return redirect()->route('groups.show', $group)
+                    ->with('error', "Kelompok '{$group->name}' sudah berstatus DITERIMA di instansi magang.");
+            }
+
+            if ($group->activeMembers()->count() >= $group->max_members) {
+                return redirect()->route('groups.show', $group)
+                    ->with('error', "Kuota anggota kelompok '{$group->name}' sudah penuh ({$group->max_members} orang).");
+            }
+
+            if ($targetUser->hasActiveGroup()) {
+                return redirect()->route('groups.show', $group)
+                    ->with('error', "Mahasiswa '{$targetUser->name}' sudah tergabung dalam kelompok aktif lain.");
+            }
+
+            $actionUrl = route('groups.show', $group);
+            $alreadyInvited = \App\Models\AppNotification::where('user_id', $targetUser->id)
+                ->where('type', 'group_invite')
+                ->where('action_url', $actionUrl)
+                ->whereNull('read_at')
+                ->exists();
+
+            if ($alreadyInvited) {
+                return redirect()->route('groups.show', $group)
+                    ->with('error', "Undangan sudah dikirim ke '{$targetUser->name}' dan sedang menunggu persetujuan.");
+            }
+
+            \App\Models\AppNotification::create([
+                'user_id' => $targetUser->id,
+                'title' => 'Undangan Bergabung Kelompok',
+                'message' => "{$currentUser->name} mengundang Anda bergabung ke kelompok '{$group->name}'.",
+                'type' => 'group_invite',
+                'action_url' => $actionUrl,
+            ]);
 
             return redirect()->route('groups.show', $group)
-                ->with('success', "Mahasiswa '{$targetUser->name}' berhasil ditambahkan ke kelompok {$group->name}.");
+                ->with('success', "Undangan bergabung telah dikirim ke '{$targetUser->name}'. Mahasiswa akan masuk ke kelompok setelah menyetujui notifikasi.");
         } catch (\Illuminate\Validation\ValidationException $e) {
             $firstError = collect($e->errors())->flatten()->first();
             return redirect()->route('groups.show', $group)

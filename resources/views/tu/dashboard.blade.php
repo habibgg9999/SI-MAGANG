@@ -1,62 +1,52 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 @section('title', 'Dashboard TU – SIMAGANG')
 
 @section('content')
-<div style="background:#F8FAF6; min-height:100vh;" class="px-4 py-8">
+<div style="background:#F8FAFC; min-height:100vh;" class="px-4 py-8">
 <div class="max-w-7xl mx-auto space-y-7">
 
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-2xl font-black tracking-tight" style="color:#0E3D32;">Portal Tata Usaha</h1>
+            <h1 class="text-2xl font-black tracking-tight" style="color:#4338ca;">Portal Tata Usaha</h1>
             <p class="text-sm text-slate-500 mt-0.5">Manajemen Administrasi Magang – SIMAGANG v3.0</p>
         </div>
-        <div class="flex items-center gap-3">
+        <div class="flex items-center gap-2.5 flex-wrap">
             <a href="{{ route('tu.students.export-csv') }}"
-               class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold text-white transition hover:opacity-90"
-               style="background:#0E3D32;">
+               class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-white transition hover:opacity-90 whitespace-nowrap"
+               style="background:#4338ca;">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                           d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
                 </svg>
-                Export CSV
+                <span>Export CSV</span>
             </a>
-            <div class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold text-white"
-                 style="background:#0E3D32;">
-                🏛️ {{ Auth::user()?->name ?? 'Tata Usaha' }}
+            <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs sm:text-sm font-bold text-white whitespace-nowrap"
+                 style="background:#4338ca;">
+                {{ Auth::user()?->name ?? 'Tata Usaha' }}
             </div>
         </div>
     </div>
-
-    {{-- Flash Messages --}}
-    @if(session('success'))
-        <div class="rounded-3xl px-5 py-3 text-sm font-semibold text-emerald-800"
-             style="background:#D1FAE5; border:1px solid #6EE7B7;">✅ {{ session('success') }}</div>
-    @endif
-    @if(session('error'))
-        <div class="rounded-3xl px-5 py-3 text-sm font-semibold text-rose-700"
-             style="background:#FEE2E2; border:1px solid #FCA5A5;">⚠️ {{ session('error') }}</div>
-    @endif
 
     {{-- 6 Stat Cards Bento --}}
     <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
 
         {{-- Card 1 --}}
-        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #EAF2EC;">
+        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
             <div class="flex items-center gap-3 mb-3">
-                <div class="w-10 h-10 rounded-2xl flex items-center justify-center" style="background:#EAF2EC;">
-                    <svg class="w-5 h-5" style="color:#0E3D32;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div class="w-10 h-10 rounded-2xl flex items-center justify-center" style="background:#e2e8f0;">
+                    <svg class="w-5 h-5" style="color:#4338ca;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
                     </svg>
                 </div>
                 <p class="text-xs font-bold text-slate-500 uppercase tracking-widest">Total Mahasiswa</p>
             </div>
-            <p class="text-4xl font-black" style="color:#0E3D32;">{{ $stats['totalMahasiswa'] }}</p>
+            <p class="text-4xl font-black" style="color:#4338ca;">{{ $stats['totalMahasiswa'] }}</p>
         </div>
 
         {{-- Card 2 --}}
-        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #EAF2EC;">
+        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
             <div class="flex items-center gap-3 mb-3">
                 <div class="w-10 h-10 rounded-2xl flex items-center justify-center bg-blue-50">
                     <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -70,7 +60,7 @@
         </div>
 
         {{-- Card 3 --}}
-        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #EAF2EC;">
+        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
             <div class="flex items-center gap-3 mb-3">
                 <div class="w-10 h-10 rounded-2xl flex items-center justify-center bg-amber-50">
                     <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -84,7 +74,7 @@
         </div>
 
         {{-- Card 4 --}}
-        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #EAF2EC;">
+        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
             <div class="flex items-center gap-3 mb-3">
                 <div class="w-10 h-10 rounded-2xl flex items-center justify-center bg-purple-50">
                     <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -98,7 +88,7 @@
         </div>
 
         {{-- Card 5 --}}
-        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #EAF2EC;">
+        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
             <div class="flex items-center gap-3 mb-3">
                 <div class="w-10 h-10 rounded-2xl flex items-center justify-center bg-emerald-50">
                     <svg class="w-5 h-5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -112,7 +102,7 @@
         </div>
 
         {{-- Card 6 --}}
-        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #EAF2EC;">
+        <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
             <div class="flex items-center gap-3 mb-3">
                 <div class="w-10 h-10 rounded-2xl flex items-center justify-center bg-sky-50">
                     <svg class="w-5 h-5 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -128,27 +118,27 @@
     </div>
 
     {{-- Quick Action Buttons --}}
-    <div class="rounded-3xl p-5 shadow-sm" style="background:white; border:1px solid #EAF2EC;">
+    <div class="rounded-3xl p-5 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
         <p class="text-xs font-extrabold uppercase tracking-widest text-slate-400 mb-3">Aksi Cepat</p>
         <div class="flex flex-wrap gap-3">
             <a href="{{ route('tu.students') }}"
                class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border transition hover:opacity-80"
-               style="border-color:#0E3D32; color:#0E3D32;">
+               style="border-color:#4338ca; color:#4338ca;">
                 👥 Daftar Mahasiswa
             </a>
             <a href="{{ route('tu.documents') }}"
                class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border transition hover:opacity-80"
-               style="border-color:#0E3D32; color:#0E3D32;">
+               style="border-color:#4338ca; color:#4338ca;">
                 📂 Dokumen Mahasiswa
             </a>
             <a href="{{ route('tu.applications') }}"
                class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border transition hover:opacity-80"
-               style="border-color:#0E3D32; color:#0E3D32;">
+               style="border-color:#4338ca; color:#4338ca;">
                 📋 Pengajuan Magang
             </a>
             <a href="{{ route('tu.students.export-csv') }}"
                class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold text-white transition hover:opacity-90"
-               style="background:#0E3D32;">
+               style="background:#4338ca;">
                 ⬇️ Export CSV
             </a>
         </div>
@@ -158,9 +148,9 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
 
         {{-- Dokumen Terbaru --}}
-        <div class="rounded-3xl shadow-sm overflow-hidden" style="background:white; border:1px solid #EAF2EC;">
-            <div class="px-6 py-4 border-b" style="border-color:#EAF2EC; background:#EAF2EC;">
-                <h2 class="font-black text-sm" style="color:#0E3D32;">📄 Dokumen Terbaru</h2>
+        <div class="rounded-3xl shadow-sm overflow-hidden" style="background:white; border:1px solid #e2e8f0;">
+            <div class="px-6 py-4 border-b" style="border-color:#e2e8f0; background:#e2e8f0;">
+                <h2 class="font-black text-sm" style="color:#4338ca;">📄 Dokumen Terbaru</h2>
                 <p class="text-xs text-slate-500 mt-0.5">10 dokumen paling baru</p>
             </div>
             @if($recentDocuments->isEmpty())
@@ -171,7 +161,7 @@
             @else
             <div class="overflow-x-auto">
             <table class="w-full text-sm">
-                <thead style="background:#F8FAF6;">
+                <thead style="background:#F8FAFC;">
                     <tr>
                         @foreach(['Mahasiswa', 'Status', 'Waktu'] as $h)
                         <th class="px-4 py-3 text-left text-xs font-extrabold uppercase tracking-widest text-slate-500">{{ $h }}</th>
@@ -196,16 +186,16 @@
                 </tbody>
             </table>
             </div>
-            <div class="px-5 py-3 border-t" style="border-color:#EAF2EC;">
-                <a href="{{ route('tu.documents') }}" class="text-xs font-bold" style="color:#0E3D32;">Lihat Semua Dokumen →</a>
+            <div class="px-5 py-3 border-t" style="border-color:#e2e8f0;">
+                <a href="{{ route('tu.documents') }}" class="text-xs font-bold" style="color:#4338ca;">Lihat Semua Dokumen →</a>
             </div>
             @endif
         </div>
 
         {{-- Pengajuan Terbaru --}}
-        <div class="rounded-3xl shadow-sm overflow-hidden" style="background:white; border:1px solid #EAF2EC;">
-            <div class="px-6 py-4 border-b" style="border-color:#EAF2EC; background:#EAF2EC;">
-                <h2 class="font-black text-sm" style="color:#0E3D32;">📋 Pengajuan Terbaru</h2>
+        <div class="rounded-3xl shadow-sm overflow-hidden" style="background:white; border:1px solid #e2e8f0;">
+            <div class="px-6 py-4 border-b" style="border-color:#e2e8f0; background:#e2e8f0;">
+                <h2 class="font-black text-sm" style="color:#4338ca;">📋 Pengajuan Terbaru</h2>
                 <p class="text-xs text-slate-500 mt-0.5">10 pengajuan paling baru</p>
             </div>
             @if($recentApplications->isEmpty())
@@ -216,7 +206,7 @@
             @else
             <div class="overflow-x-auto">
             <table class="w-full text-sm">
-                <thead style="background:#F8FAF6;">
+                <thead style="background:#F8FAFC;">
                     <tr>
                         @foreach(['Ketua Kelompok', 'Instansi', 'Status'] as $h)
                         <th class="px-4 py-3 text-left text-xs font-extrabold uppercase tracking-widest text-slate-500">{{ $h }}</th>
@@ -257,8 +247,8 @@
                 </tbody>
             </table>
             </div>
-            <div class="px-5 py-3 border-t" style="border-color:#EAF2EC;">
-                <a href="{{ route('tu.applications') }}" class="text-xs font-bold" style="color:#0E3D32;">Lihat Semua Pengajuan →</a>
+            <div class="px-5 py-3 border-t" style="border-color:#e2e8f0;">
+                <a href="{{ route('tu.applications') }}" class="text-xs font-bold" style="color:#4338ca;">Lihat Semua Pengajuan →</a>
             </div>
             @endif
         </div>

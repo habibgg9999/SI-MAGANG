@@ -23,6 +23,8 @@ class InternshipApplication extends Model
         'loa_uploaded_at',
         'applied_at',
         'responded_at',
+        'cancel_requested_at',
+        'cancel_reason',
         'notes',
         'deadline_reminder',
     ];
@@ -30,10 +32,11 @@ class InternshipApplication extends Model
     protected function casts(): array
     {
         return [
-            'applied_at'       => 'datetime',
-            'responded_at'     => 'datetime',
-            'deadline_reminder' => 'datetime',
-            'loa_uploaded_at'  => 'datetime',
+            'applied_at'          => 'datetime',
+            'responded_at'        => 'datetime',
+            'cancel_requested_at' => 'datetime',
+            'deadline_reminder'   => 'datetime',
+            'loa_uploaded_at'     => 'datetime',
         ];
     }
 

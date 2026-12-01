@@ -55,12 +55,11 @@
         <tr><td>Program Studi</td><td>:</td><td>{{ $student->prodi ?? 'Teknik Informatika' }}</td></tr>
         <tr><td>Angkatan</td><td>:</td><td>{{ $student->angkatan ?? '-' }}</td></tr>
         <tr><td>Semester</td><td>:</td><td>{{ $student->semester ?? '-' }}</td></tr>
-        <tr><td>IPK</td><td>:</td><td>{{ $student->ipk ? number_format($student->ipk, 2) : '-' }}</td></tr>
     </table>
 
     <p class="body-text">
-        benar-benar adalah mahasiswa aktif Program Studi Teknik Informatika Universitas XYZ yang
-        telah memenuhi syarat kelayakan magang sesuai SOP Akademik (Minimal Semester 5, SKS ≥ 80).
+        benar-benar adalah mahasiswa aktif Program Studi Teknik Informatika yang
+        telah memenuhi syarat kelayakan magang sesuai SOP Akademik Program Studi.
         Mahasiswa yang bersangkutan diizinkan untuk melaksanakan <strong>Kerja Praktik / Magang</strong>
         di instansi atau perusahaan yang bersedia menerima.
     </p>

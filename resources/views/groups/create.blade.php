@@ -31,6 +31,18 @@
         <div class="lg:col-span-8 space-y-6">
             <form action="{{ route('groups.store') }}" method="POST" class="space-y-6">
                 @csrf
+                <input type="hidden" name="max_members" value="5">
+
+                @if ($errors->any())
+                    <div class="bg-red-50 border border-red-200 text-red-700 rounded-xl p-4 text-sm space-y-1">
+                        <div class="font-semibold">Gagal membuat kelompok:</div>
+                        <ul class="list-disc list-inside space-y-0.5">
+                            @foreach ($errors->all() as $error)
+                                <li>{{ $error }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
 
                 <!-- Card 1: Identitas & Preferensi -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
@@ -73,13 +85,22 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-semibold text-slate-700 mb-1.5">
-                                Bidang magang *
+                                Bidang magang * <span class="text-slate-400 font-normal">(bisa pilih lebih dari satu)</span>
                             </label>
-                            <select name="field" class="w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 cursor-pointer focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
-                                <option value="Sistem informasi">Sistem informasi</option>
-                                <option value="Jaringan">Jaringan</option>
-                                <option value="Web Development">Web Development</option>
-                            </select>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                @foreach(['Sistem Informasi', 'Web Development', 'Jaringan Komputer', 'Multimedia & Desain', 'Mobile Development', 'Keamanan Siber'] as $opt)
+                                    <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/50 cursor-pointer text-xs text-slate-700">
+                                        <input type="checkbox" name="fields[]" value="{{ $opt }}" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                        <span class="truncate">{{ $opt }}</span>
+                                    </label>
+                                @endforeach
+                                <label class="col-span-2 flex items-center gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-indigo-50/50 cursor-pointer text-xs text-slate-700">
+                                    <input type="checkbox" id="other-field-toggle" onchange="document.getElementById('other-field-input').classList.toggle('hidden', !this.checked)" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
+                                    <span>Dan lainnya</span>
+                                </label>
+                            </div>
+                            <input type="text" id="other-field-input" name="other_field" placeholder="Tuliskan bidang magang lainnya..."
+                                   class="hidden mt-2 w-full text-xs bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-slate-900 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
                         </div>
 
                         <div>
@@ -96,7 +117,7 @@
 
                 <!-- Card 2: Undang Anggota -->
                 <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
-                    <h3 class="font-bold text-slate-900 text-base">Undang anggota melalui NIM atau email</h3>
+                    <h3 class="font-bold text-slate-900 text-base">Undang anggota melalui NIM atau nama</h3>
 
                     <div class="flex items-center gap-2">
                         <div class="relative flex-1">
@@ -104,73 +125,42 @@
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                             </div>
                             <input type="text" 
-                                   placeholder="NIM atau email mahasiswa..." 
+                                   id="invite-member-input"
+                                   autocomplete="off"
+                                   placeholder="Cari nama atau NIM mahasiswa..." 
                                    class="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
+                            <div id="member-dropdown" class="hidden absolute z-20 left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-xl shadow-lg max-h-56 overflow-y-auto divide-y divide-slate-100"></div>
                         </div>
-                        <button type="button" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors shrink-0">
+                        <button type="button" onclick="addMemberInvite()" class="px-4 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition-colors shrink-0">
                             + Tambah
                         </button>
                     </div>
 
                     <!-- Member List -->
-                    <div class="space-y-3 pt-2">
+                    @php
+                        $me = auth()->user();
+                        $initials = $me ? collect(explode(' ', trim($me->name)))->map(fn($w) => strtoupper(substr($w, 0, 1)))->take(2)->implode('') : 'M';
+                    @endphp
+                    <div id="invited-members-list" class="space-y-3 pt-2">
                         <!-- Member 1: Leader (Anda) -->
                         <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100">
                             <div class="flex items-center gap-3">
                                 <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-700 font-bold text-xs flex items-center justify-center">
-                                    AN
+                                    {{ $initials }}
                                 </div>
                                 <div>
-                                    <h4 class="font-bold text-xs text-slate-900">Aditya Nugraha (Anda)</h4>
-                                    <p class="text-[11px] text-slate-400 mt-0.5">22.11.4821 • Ketua kelompok</p>
+                                    <h4 class="font-bold text-xs text-slate-900">{{ $me?->name ?? 'Mahasiswa' }} (Anda)</h4>
+                                    <p class="text-[11px] text-slate-400 mt-0.5">{{ $me?->nim ?? '-' }} • Ketua kelompok</p>
                                 </div>
                             </div>
                             <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-200 text-slate-600">
                                 Otomatis
                             </span>
                         </div>
-
-                        <!-- Member 2: Bima Santoso -->
-                        <div class="flex items-center justify-between p-3 rounded-xl bg-white border border-slate-200/80">
-                            <div class="flex items-center gap-3">
-                                <div class="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center">
-                                    BS
-                                </div>
-                                <div>
-                                    <h4 class="font-bold text-xs text-slate-900">Bima Santoso</h4>
-                                    <p class="text-[11px] text-slate-400 mt-0.5">22.11.4871 • Informatika</p>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-3">
-                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                                    Siap diundang
-                                </span>
-                                <button type="button" class="text-xs text-rose-500 hover:text-rose-700 font-medium">Hapus</button>
-                            </div>
-                        </div>
-
-                        <!-- Member 3: Citra Amelia -->
-                        <div class="flex items-center justify-between p-3 rounded-xl bg-white border border-slate-200/80">
-                            <div class="flex items-center gap-3">
-                                <div class="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center">
-                                    CA
-                                </div>
-                                <div>
-                                    <h4 class="font-bold text-xs text-slate-900">Citra Amelia</h4>
-                                    <p class="text-[11px] text-slate-400 mt-0.5">22.11.4878 • Informatika</p>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-3">
-                                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                                    Siap diundang
-                                </span>
-                                <button type="button" class="text-xs text-rose-500 hover:text-rose-700 font-medium">Hapus</button>
-                            </div>
-                        </div>
                     </div>
 
                     <p class="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
-                        3 dari maksimal 4 anggota • Undangan dikirim setelah kelompok dibuat.
+                        1 anggota (Anda sebagai Ketua) • Anggota tambahan dapat diundang setelah kelompok dibuat.
                     </p>
                 </div>
 
@@ -237,7 +227,7 @@
                     <span>Satu pengajuan aktif</span>
                 </div>
                 <p class="text-xs text-amber-900/80 leading-relaxed">
-                    Anda masih tergabung di Tim Cakrawala. Kelompok baru menjadi draf dan tidak menggantikan pengajuan yang sedang ditinjau.
+                    Pastikan seluruh anggota kelompok menyetujui undangan sebelum mengajukan magang ke instansi.
                 </p>
             </div>
 
@@ -247,16 +237,16 @@
                 
                 <div>
                     <span class="text-slate-400 block text-[11px]">Ketua</span>
-                    <span class="font-bold text-slate-900 mt-0.5 block">Aditya Nugraha</span>
+                    <span class="font-bold text-slate-900 mt-0.5 block">{{ auth()->user()?->name ?? 'Mahasiswa' }}</span>
                 </div>
 
                 <div class="pt-2 border-t border-slate-100">
-                    <span class="text-slate-400 block text-[11px]">Preferensi</span>
-                    <span class="font-semibold text-slate-800 mt-0.5 block">Sistem informasi • Jan – Mar 2027</span>
+                    <span class="text-slate-400 block text-[11px]">Program Studi</span>
+                    <span class="font-semibold text-slate-800 mt-0.5 block">{{ auth()->user()?->prodi ?? '-' }}</span>
                 </div>
 
                 <p class="text-[11px] text-slate-400 pt-1">
-                    Data contoh • Belum ada undangan terkirim.
+                    Belum ada undangan terkirim.
                 </p>
             </div>
 
@@ -271,4 +261,117 @@
     </div>
 
 </div>
+<script>
+const availableStudents = @json($availableStudents ?? []);
+
+function addMemberInvite(identifier = null, displayName = null, displaySub = null) {
+    const input = document.getElementById('invite-member-input');
+    const dropdown = document.getElementById('member-dropdown');
+    const val = (identifier !== null ? identifier : (input.value || '')).trim();
+    if (!val) return;
+
+    const list = document.getElementById('invited-members-list');
+    const existing = Array.from(list.querySelectorAll('input[name="member_identifiers[]"]')).map(el => el.value.toLowerCase());
+    if (existing.includes(val.toLowerCase())) {
+        input.value = '';
+        if (dropdown) dropdown.classList.add('hidden');
+        return;
+    }
+
+    const matched = availableStudents.find(s =>
+        (s.nim && s.nim.toLowerCase() === val.toLowerCase()) ||
+        (s.email && s.email.toLowerCase() === val.toLowerCase()) ||
+        (s.name && s.name.toLowerCase() === val.toLowerCase())
+    );
+
+    const finalIdentifier = matched ? (matched.nim || matched.email) : val;
+    if (existing.includes(finalIdentifier.toLowerCase())) {
+        input.value = '';
+        if (dropdown) dropdown.classList.add('hidden');
+        return;
+    }
+
+    const title = displayName || (matched ? matched.name : val);
+    const subtitle = displaySub || (matched ? `${matched.nim ?? '-'} • ${matched.prodi ?? 'Mahasiswa'}` : 'Akan ditambahkan saat kelompok dibuat');
+
+    const row = document.createElement('div');
+    row.className = 'flex items-center justify-between p-3 rounded-xl bg-white border border-slate-200/80';
+    row.innerHTML = `
+        <div class="flex items-center gap-3">
+            <div class="w-8 h-8 rounded-full bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center">+</div>
+            <div>
+                <h4 class="font-bold text-xs text-slate-900"></h4>
+                <p class="text-[11px] text-slate-400 mt-0.5"></p>
+            </div>
+        </div>
+        <div class="flex items-center gap-3">
+            <span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">Siap diundang</span>
+            <button type="button" onclick="this.closest('div.rounded-xl').remove()" class="text-xs text-rose-500 hover:text-rose-700 font-medium">Hapus</button>
+        </div>
+        <input type="hidden" name="member_identifiers[]" value="">
+    `;
+    row.querySelector('h4').textContent = title;
+    row.querySelector('p').textContent = subtitle;
+    row.querySelector('input[name="member_identifiers[]"]').value = finalIdentifier;
+    list.appendChild(row);
+    input.value = '';
+    if (dropdown) dropdown.classList.add('hidden');
+}
+
+(function initMemberDropdown() {
+    const input = document.getElementById('invite-member-input');
+    const dropdown = document.getElementById('member-dropdown');
+    if (!input || !dropdown) return;
+
+    function renderDropdown(query) {
+        const q = (query || '').trim().toLowerCase();
+        if (!q) {
+            dropdown.classList.add('hidden');
+            return;
+        }
+        const existing = Array.from(document.querySelectorAll('input[name="member_identifiers[]"]')).map(el => el.value.toLowerCase());
+
+        const filtered = availableStudents.filter(s => {
+            const idVal = (s.nim || s.email || '').toLowerCase();
+            if (existing.includes(idVal)) return false;
+            return (s.name && s.name.toLowerCase().includes(q)) ||
+                   (s.nim && s.nim.toLowerCase().includes(q)) ||
+                   (q.includes('@') && s.email && s.email.toLowerCase().includes(q));
+        }).slice(0, 8);
+
+        if (filtered.length === 0) {
+            dropdown.innerHTML = `<div class="px-3.5 py-2.5 text-xs text-slate-400">Tidak ada mahasiswa yang cocok.</div>`;
+        } else {
+            dropdown.innerHTML = '';
+            filtered.forEach(s => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full text-left px-3.5 py-2.5 hover:bg-indigo-50/60 transition-colors flex items-center justify-between gap-2';
+                btn.innerHTML = `
+                    <div>
+                        <div class="text-xs font-semibold text-slate-800"></div>
+                        <div class="text-[11px] text-slate-400"></div>
+                    </div>
+                    <span class="text-[10px] font-semibold text-indigo-600 shrink-0">+ Pilih</span>
+                `;
+                btn.querySelector('.text-slate-800').textContent = s.name;
+                btn.querySelector('.text-slate-400').textContent = `${s.nim ?? '-'} • ${s.prodi ?? s.email}`;
+                btn.addEventListener('click', () => {
+                    addMemberInvite(s.nim || s.email, s.name, `${s.nim ?? '-'} • ${s.prodi ?? 'Mahasiswa'}`);
+                });
+                dropdown.appendChild(btn);
+            });
+        }
+        dropdown.classList.remove('hidden');
+    }
+
+    input.addEventListener('focus', () => renderDropdown(input.value));
+    input.addEventListener('input', () => renderDropdown(input.value));
+    document.addEventListener('click', (e) => {
+        if (!input.contains(e.target) && !dropdown.contains(e.target)) {
+            dropdown.classList.add('hidden');
+        }
+    });
+})();
+</script>
 @endsection

@@ -98,7 +98,196 @@
 
     </div>
 
+    <!-- 2.5 VERIFIKASI BERKAS MAHASISWA -->
+    <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+            <div>
+                <h3 class="font-bold text-slate-900 text-base">Verifikasi Berkas Mahasiswa</h3>
+                <p class="text-xs text-slate-400">Tinjau proposal & berkas awal mahasiswa sebelum diteruskan ke Admin TU & CDC.</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700">
+                {{ ($pendingDocuments ?? collect())->count() }} Menunggu
+            </span>
+        </div>
+
+        @if(isset($pendingDocuments) && $pendingDocuments->isNotEmpty())
+            <div class="divide-y divide-slate-100">
+                @foreach($pendingDocuments as $doc)
+                    @php
+                        $docGroup = $doc->user?->currentActiveGroup();
+                        $docCompany = $docGroup?->latestApplication?->company;
+                    @endphp
+                    <div class="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                        <div class="space-y-2">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-bold text-sm text-slate-900">{{ $docGroup ? $docGroup->name : ($doc->user->name ?? 'Mahasiswa') }}</span>
+                                @if($docGroup)
+                                    <span class="text-xs text-slate-500">&bull; Ketua: {{ $doc->user->name ?? '-' }} ({{ $doc->user->nim ?? '-' }})</span>
+                                @else
+                                    <span class="text-xs text-slate-400">({{ $doc->user->nim ?? '-' }})</span>
+                                @endif
+                                @if($docCompany)
+                                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                                        {{ $docCompany->name }}
+                                    </span>
+                                @endif
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase">
+                                    {{ $doc->status }}
+                                </span>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-3 text-xs">
+                                @if($doc->proposal_file)
+                                    <a href="{{ route('documents.file.download', [$doc, 'proposal_file']) }}" target="_blank" class="text-indigo-600 hover:underline font-semibold">
+                                        Lihat Proposal &rarr;
+                                    </a>
+                                @else
+                                    <span class="text-slate-400">Proposal belum diunggah</span>
+                                @endif
+                                @if(!$docGroup && $doc->krs_file)
+                                    <a href="{{ route('documents.file.download', [$doc, 'krs_file']) }}" target="_blank" class="text-slate-600 hover:underline font-semibold">
+                                        KRS &rarr;
+                                    </a>
+                                @endif
+                                @if(!$docGroup && $doc->ukt_proof_file)
+                                    <a href="{{ route('documents.file.download', [$doc, 'ukt_proof_file']) }}" target="_blank" class="text-slate-600 hover:underline font-semibold">
+                                        Bukti UKT &rarr;
+                                    </a>
+                                @endif
+                            </div>
+
+                            @if($docGroup && $docGroup->activeMembers->isNotEmpty())
+                                <div class="space-y-1.5 pt-1.5 border-t border-slate-100">
+                                    <span class="text-[11px] font-semibold text-slate-500 block">Berkas Anggota Kelompok (CV, KRS &amp; Bukti UKT):</span>
+                                    <div class="flex flex-wrap gap-2">
+                                        @foreach($docGroup->activeMembers as $gm)
+                                            @php
+                                                $mUser = $gm->user;
+                                                $mDoc = $mUser?->initialDocument;
+                                            @endphp
+                                            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-[11px]">
+                                                <span class="font-bold text-slate-700">{{ Str::before($mUser?->name ?? 'Anggota', ' ') }}:</span>
+                                                @if($mDoc && $mDoc->cv_file)
+                                                    <a href="{{ route('documents.file.download', [$mDoc, 'cv_file']) }}" target="_blank" class="text-indigo-600 hover:underline font-semibold">CV</a>
+                                                @else
+                                                    <span class="text-slate-400">CV(-)</span>
+                                                @endif
+                                                <span class="text-slate-300">&bull;</span>
+                                                @if($mDoc && $mDoc->krs_file)
+                                                    <a href="{{ route('documents.file.download', [$mDoc, 'krs_file']) }}" target="_blank" class="text-emerald-600 hover:underline font-semibold">KRS</a>
+                                                @else
+                                                    <span class="text-slate-400">KRS(-)</span>
+                                                @endif
+                                                <span class="text-slate-300">&bull;</span>
+                                                @if($mDoc && $mDoc->ukt_proof_file)
+                                                    <a href="{{ route('documents.file.download', [$mDoc, 'ukt_proof_file']) }}" target="_blank" class="text-amber-600 hover:underline font-semibold">UKT</a>
+                                                @else
+                                                    <span class="text-slate-400">UKT(-)</span>
+                                                @endif
+                                            </div>
+                                        @endforeach
+                                    </div>
+                                </div>
+                            @elseif($doc->cv_file)
+                                <a href="{{ route('documents.file.download', [$doc, 'cv_file']) }}" target="_blank" class="text-xs text-indigo-600 hover:underline font-semibold inline-block">
+                                    Lihat CV &rarr;
+                                </a>
+                            @endif
+                        </div>
+
+                        <div class="flex items-center gap-2 shrink-0">
+                            <form action="{{ route('admin.documents.verify', $doc) }}" method="POST">
+                                @csrf
+                                <button type="submit" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors">
+                                    Setujui
+                                </button>
+                            </form>
+                            <form action="{{ route('admin.documents.reject', $doc) }}" method="POST" class="flex items-center gap-1.5">
+                                @csrf
+                                <input type="text" name="rejection_note" placeholder="Alasan revisi..." required
+                                       class="w-36 px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs focus:outline-hidden focus:ring-2 focus:ring-rose-500">
+                                <button type="submit" class="px-3 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold transition-colors">
+                                    Tolak / Revisi
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @else
+            <div class="p-6 rounded-xl bg-slate-50 border border-slate-100 text-center text-xs text-slate-400">
+                Tidak ada berkas mahasiswa yang menunggu verifikasi saat ini.
+            </div>
+        @endif
+    </div>
+
     <!-- 3. ALERT PENGAJUAN TERTUNDA (> 14 HARI) -->
+    @if(isset($cancelRequests) && $cancelRequests->isNotEmpty())
+        <div class="bg-amber-50/80 border border-amber-200/90 rounded-2xl p-5 space-y-3">
+            <div class="flex items-center justify-between">
+                <span class="text-amber-900 text-xs font-bold">Permintaan Pembatalan Magang ({{ $cancelRequests->count() }})</span>
+                <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800 bg-amber-100 px-2 py-0.5 rounded">Menunggu Persetujuan</span>
+            </div>
+            <div class="divide-y divide-amber-200/60 bg-white/80 rounded-xl p-2 border border-amber-200/60 text-xs">
+                @foreach($cancelRequests as $creq)
+                    <div class="py-2.5 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div>
+                            <span class="font-bold text-slate-900">{{ $creq->group?->name }}</span>
+                            <span class="text-slate-400 mx-1">•</span>
+                            <span class="text-slate-600">{{ $creq->company?->name }}</span>
+                            <p class="text-[11px] text-slate-500 mt-0.5">Alasan: {{ $creq->cancel_reason }}</p>
+                        </div>
+                        <form action="{{ route('admin.applications.approve-cancel', $creq) }}" method="POST" onsubmit="return confirm('Setujui pembatalan magang kelompok ini?')">
+                            @csrf
+                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold">
+                                Setujui Pembatalan
+                            </button>
+                        </form>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
+    @if(isset($pendingLoas) && $pendingLoas->isNotEmpty())
+        <div class="bg-white rounded-2xl border border-indigo-200/80 p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="font-bold text-slate-900 text-base">Verifikasi LOA Diterima &amp; Aktivasi Mentor Mitra</h3>
+                    <p class="text-xs text-slate-400">Mahasiswa telah mengunggah LOA penerimaan dari instansi. Setujui untuk mengaktifkan penempatan dan akun mentor.</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700">
+                    {{ $pendingLoas->count() }} Menunggu
+                </span>
+            </div>
+            <div class="divide-y divide-slate-100">
+                @foreach($pendingLoas as $loaApp)
+                    <div class="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-bold text-sm text-slate-900">{{ $loaApp->group?->name }}</span>
+                                <span class="text-slate-400">&bull;</span>
+                                <span class="font-semibold text-indigo-700">{{ $loaApp->company?->name }}</span>
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 uppercase">
+                                    {{ $loaApp->status }}
+                                </span>
+                            </div>
+                            <a href="{{ route('applications.loa.download', $loaApp) }}" target="_blank" class="text-indigo-600 hover:underline font-semibold inline-block">
+                                Lihat File LOA &rarr;
+                            </a>
+                        </div>
+                        <form action="{{ route('admin.applications.approve-loa', $loaApp) }}" method="POST" onsubmit="return confirm('Setujui LOA ini?')">
+                            @csrf
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-[#4338ca] hover:bg-[#3730a3] text-white text-xs font-bold transition-colors">
+                                {{ str_contains($loaApp->notes ?? '', '[MENTOR_DATA]') ? 'Setujui LOA & Buat Akun Mentor' : 'Setujui LOA' }}
+                            </button>
+                        </form>
+                    </div>
+                @endforeach
+            </div>
+        </div>
+    @endif
+
     @if($hangingApplications->isNotEmpty())
         <div class="bg-rose-50/80 border border-rose-200/90 rounded-2xl p-5 space-y-3">
             <div class="flex items-center justify-between">
@@ -159,14 +348,14 @@
             <table class="w-full text-left text-xs">
                 <thead>
                     <tr class="border-b border-slate-100 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                        <th class="pb-3 pl-2">Mitra / Instansi</th>
-                        <th class="pb-3">Tipe</th>
-                        <th class="pb-3 text-center">Status Kuota</th>
-                        <th class="pb-3 text-center">Kuota Resmi</th>
-                        <th class="pb-3 text-center">Diterima</th>
-                        <th class="pb-3 text-center">Sisa Slot</th>
-                        <th class="pb-3 w-40">Utilisasi</th>
-                        <th class="pb-3 text-right pr-2">Aksi</th>
+                        <th class="pb-3 px-2 whitespace-nowrap">Mitra / Instansi</th>
+                        <th class="pb-3 px-3 whitespace-nowrap">Tipe</th>
+                        <th class="pb-3 px-3 text-center whitespace-nowrap">Status Kuota</th>
+                        <th class="pb-3 px-3 text-center whitespace-nowrap">Kuota Resmi</th>
+                        <th class="pb-3 px-3 text-center whitespace-nowrap">Diterima</th>
+                        <th class="pb-3 px-3 text-center whitespace-nowrap">Sisa Slot</th>
+                        <th class="pb-3 px-3 w-40 whitespace-nowrap">Utilisasi</th>
+                        <th class="pb-3 px-2 text-right whitespace-nowrap">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -228,8 +417,8 @@
                                          style="width: {{ min(100, $quotaPercentage) }}%"></div>
                                 </div>
                             </td>
-                            <td class="py-3.5 text-right pr-2">
-                                <a href="{{ route('admin.companies.edit', $comp) }}" class="inline-flex items-center px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors">
+                            <td class="py-3.5 px-2 text-right whitespace-nowrap">
+                                <a href="{{ route('admin.companies.edit', $comp) }}" class="inline-flex items-center px-2.5 py-1 rounded-lg border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap">
                                     Edit kuota
                                 </a>
                             </td>

@@ -65,13 +65,18 @@
 
 {{-- JUDUL --}}
 <div class="judul-surat">
-  <p>Surat Pengantar Magang</p>
+  <p>Surat Permohonan &amp; Pengantar Magang</p>
 </div>
 <div class="nomor-surat">Nomor: {{ $nomor ?? ('SP/' . now()->format('Y') . '/' . str_pad($document->id, 4, '0', STR_PAD_LEFT)) }}</div>
 
+<div style="margin-bottom: 12px;">
+  Kepada Yth. Pimpinan <strong>{{ $companyName ?? 'Instansi / Perusahaan Mitra' }}</strong><br>
+  Di Tempat
+</div>
+
 {{-- ISI --}}
 <div class="pembuka">
-  Yang bertanda tangan di bawah ini, Koordinator Program Magang Jurusan Teknologi Informasi, menerangkan bahwa:
+  Yang bertanda tangan di bawah ini, Career Development Center (CDC) &amp; Program Magang Jurusan Teknologi Informasi, menerangkan bahwa:
 </div>
 
 <table class="identitas">
@@ -79,7 +84,6 @@
   <tr><td class="label">NIM</td><td class="titik">:</td><td>{{ $student->nim ?? '-' }}</td></tr>
   <tr><td class="label">Program Studi</td><td class="titik">:</td><td>{{ $student->prodi ?? 'Teknologi Informasi' }}</td></tr>
   <tr><td class="label">Semester</td><td class="titik">:</td><td>{{ $student->semester ?? '-' }}</td></tr>
-  <tr><td class="label">IPK</td><td class="titik">:</td><td>{{ $student->ipk ?? '-' }}</td></tr>
   <tr><td class="label">No. WhatsApp</td><td class="titik">:</td><td>{{ $student->whatsapp ?? '-' }}</td></tr>
 </table>
 
@@ -91,7 +95,7 @@
 
 <div class="kotak-info">
   Mahasiswa tersebut di atas telah <strong>memenuhi persyaratan akademik</strong> magang
-  yang ditetapkan oleh Program Studi (Semester ≥ 5, SKS Lulus ≥ 80).
+  yang ditetapkan oleh Program Studi.
   Kami mohon kesediaan Bapak/Ibu untuk dapat menerima yang bersangkutan dalam program magang.
 </div>
 
