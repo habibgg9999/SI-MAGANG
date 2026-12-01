@@ -1,32 +1,32 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 @section('title', 'Daftar Pengajuan Magang – Tata Usaha')
 
 @section('content')
-<div style="background:#F8FAF6; min-height:100vh;" class="px-4 py-8">
+<div style="background:#F8FAFC; min-height:100vh;" class="px-4 py-8">
 <div class="max-w-7xl mx-auto space-y-7">
 
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <div class="flex items-center gap-2 text-xs text-slate-500 mb-1">
-                <a href="{{ route('tu.dashboard') }}" class="hover:underline" style="color:#0E3D32;">Portal TU</a>
+                <a href="{{ route('tu.dashboard') }}" class="hover:underline" style="color:#4338ca;">Portal TU</a>
                 <span>›</span>
                 <span class="font-bold text-slate-700">Daftar Pengajuan Magang</span>
             </div>
-            <h1 class="text-2xl font-black tracking-tight" style="color:#0E3D32;">Pengajuan Magang Mahasiswa</h1>
+            <h1 class="text-2xl font-black tracking-tight" style="color:#4338ca;">Pengajuan Magang Mahasiswa</h1>
             <p class="text-sm text-slate-500 mt-0.5">Monitoring permohonan magang, plotting pembimbing, dan status penempatan mitra</p>
         </div>
         <div class="flex items-center gap-3">
             <a href="{{ route('tu.dashboard') }}"
                class="px-4 py-2 rounded-full text-xs font-bold transition hover:bg-slate-200"
-               style="background:#EAF2EC; color:#0E3D32;">
+               style="background:#e2e8f0; color:#4338ca;">
                 ← Kembali ke Dashboard TU
             </a>
         </div>
     </div>
 
     {{-- Filter Card --}}
-    <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #EAF2EC;">
+    <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
         <form method="GET" action="{{ route('tu.applications') }}" class="flex flex-wrap gap-4 items-end">
             {{-- Search input --}}
             <div class="flex-1 min-w-[220px]">
@@ -35,7 +35,7 @@
                     <input type="text" name="search" value="{{ request('search') }}"
                            placeholder="Ketik nama ketua kelompok atau instansi..."
                            class="w-full pl-10 pr-4 py-2.5 rounded-2xl text-sm border focus:ring-2 focus:outline-none"
-                           style="border-color:#D0E0D4; background:#F8FAF6;">
+                           style="border-color:#D0E0D4; background:#F8FAFC;">
                     <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
                     </svg>
@@ -47,7 +47,7 @@
                 <label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">Status Pengajuan</label>
                 <select name="status"
                         class="w-full px-4 py-2.5 rounded-2xl text-sm border focus:ring-2 focus:outline-none"
-                        style="border-color:#D0E0D4; background:#F8FAF6;">
+                        style="border-color:#D0E0D4; background:#F8FAFC;">
                     <option value="">Semua Status</option>
                     @foreach($appStatuses as $key => $label)
                         <option value="{{ $key }}" {{ request('status') === $key ? 'selected' : '' }}>
@@ -61,7 +61,7 @@
             <div class="flex gap-2">
                 <button type="submit"
                         class="px-5 py-2.5 rounded-full text-xs font-bold text-white transition hover:opacity-90"
-                        style="background:#0E3D32;">
+                        style="background:#4338ca;">
                     Filter
                 </button>
                 @if(request()->hasAny(['search', 'status']))
@@ -75,10 +75,10 @@
     </div>
 
     {{-- Tabel Pengajuan --}}
-    <div class="rounded-3xl shadow-sm overflow-hidden" style="background:white; border:1px solid #EAF2EC;">
-        <div class="px-6 py-4 flex items-center justify-between border-b" style="border-color:#EAF2EC;">
+    <div class="rounded-3xl shadow-sm overflow-hidden" style="background:white; border:1px solid #e2e8f0;">
+        <div class="px-6 py-4 flex items-center justify-between border-b" style="border-color:#e2e8f0;">
             <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full" style="background:#0E3D32;"></span>
+                <span class="w-2.5 h-2.5 rounded-full" style="background:#4338ca;"></span>
                 <h3 class="text-sm font-bold text-slate-800">Daftar Pengajuan Magang</h3>
             </div>
             <span class="text-xs font-bold text-slate-500">
@@ -90,7 +90,7 @@
             <table class="w-full text-left text-sm">
                 <thead>
                     <tr class="text-xs uppercase tracking-wider font-bold text-slate-500 border-b"
-                        style="background:#F8FAF6; border-color:#EAF2EC;">
+                        style="background:#F8FAFC; border-color:#e2e8f0;">
                         <th class="py-3.5 px-6">Kelompok / Mahasiswa</th>
                         <th class="py-3.5 px-4">Instansi Mitra</th>
                         <th class="py-3.5 px-4">Tipe</th>
@@ -100,7 +100,7 @@
                         <th class="py-3.5 px-4">Tgl Pengajuan</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y" style="border-color:#EAF2EC;">
+                <tbody class="divide-y" style="border-color:#e2e8f0;">
                     @forelse($applications as $app)
                         @php
                             $leader = $app->group?->leader;
@@ -193,7 +193,7 @@
         </div>
 
         @if($applications->hasPages())
-            <div class="px-6 py-4 border-t" style="border-color:#EAF2EC;">
+            <div class="px-6 py-4 border-t" style="border-color:#e2e8f0;">
                 {{ $applications->links() }}
             </div>
         @endif

@@ -1,15 +1,15 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Dashboard Kaprodi')
 
 @section('content')
-<div class="min-h-screen" style="background-color: #F8FAF6;">
+<div class="min-h-screen" style="background-color: #F8FAFC;">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
         {{-- ── Header ──────────────────────────────────────────────────────── --}}
         <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-                <h1 class="text-3xl font-bold" style="color: #0E3D32;">
+                <h1 class="text-3xl font-bold" style="color: #4338ca;">
                     Dashboard Kaprodi
                 </h1>
                 <p class="mt-1 text-sm text-gray-500">Laporan eksekutif program magang — SIMAGANG v3.0</p>
@@ -17,7 +17,7 @@
             <div class="flex flex-wrap gap-2">
                 <a href="{{ route('kaprodi.academic_report') }}"
                    class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white rounded-full transition"
-                   style="background-color: #0E3D32;">
+                   style="background-color: #4338ca;">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M9 17v-2m3 2v-4m3 4v-6M4 20h16a1 1 0 001-1V5a1 1 0 00-1-1H4a1 1 0 00-1 1v14a1 1 0 001 1z"/>
@@ -26,7 +26,7 @@
                 </a>
                 <a href="{{ route('kaprodi.export_pdf') }}"
                    class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full border transition"
-                   style="color: #0E3D32; border-color: #0E3D32;">
+                   style="color: #4338ca; border-color: #4338ca;">
                     <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 9.414V19a2 2 0 01-2 2z"/>
@@ -36,13 +36,12 @@
             </div>
         </div>
 
-        {{-- ── 6 Stat Cards ─────────────────────────────────────────────────── --}}
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
+        {{-- ── 5 Stat Cards ─────────────────────────────────────────────────── --}}
+        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
             @php
                 $stats = [
-                    ['label' => 'Total Mahasiswa',   'value' => $totalMahasiswa,            'icon' => 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z', 'color' => '#0E3D32'],
+                    ['label' => 'Total Mahasiswa',   'value' => $totalMahasiswa,            'icon' => 'M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z', 'color' => '#4338ca'],
                     ['label' => 'Placement Rate',    'value' => $placementRate . '%',       'icon' => 'M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z', 'color' => '#059669'],
-                    ['label' => 'Avg IPK Magang',    'value' => number_format($avgIpk ?? 0, 2), 'icon' => 'M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z', 'color' => '#d97706'],
                     ['label' => 'Avg Nilai Akhir',   'value' => number_format($avgNilaiAkhir ?? 0, 2), 'icon' => 'M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z', 'color' => '#7c3aed'],
                     ['label' => 'DPL Aktif',         'value' => $totalDplAktif,             'icon' => 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z', 'color' => '#2563eb'],
                     ['label' => 'Instansi Mitra',    'value' => $totalInstansiMitra,        'icon' => 'M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-2 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4', 'color' => '#dc2626'],
@@ -51,7 +50,7 @@
             @foreach($stats as $stat)
             <div class="bg-white rounded-3xl p-5 shadow-sm border border-gray-50 flex flex-col gap-3">
                 <div class="w-10 h-10 rounded-2xl flex items-center justify-center"
-                     style="background-color: #EAF2EC;">
+                     style="background-color: #e2e8f0;">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"
                          style="color: {{ $stat['color'] }}">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -139,7 +138,7 @@
 
         {{-- ── Distribusi Huruf Mutu ─────────────────────────────────────────── --}}
         <div class="bg-white rounded-3xl p-6 shadow-sm mb-8">
-            <h2 class="text-lg font-bold mb-5" style="color: #0E3D32;">Distribusi Huruf Mutu</h2>
+            <h2 class="text-lg font-bold mb-5" style="color: #4338ca;">Distribusi Huruf Mutu</h2>
             @php
                 $gradeColors = [
                     'A'  => ['bar' => '#059669', 'badge' => 'bg-emerald-100 text-emerald-800'],
@@ -177,10 +176,10 @@
         {{-- ── DPL Monitoring Ringkas ───────────────────────────────────────── --}}
         <div class="bg-white rounded-3xl p-6 shadow-sm mb-8">
             <div class="flex items-center justify-between mb-5">
-                <h2 class="text-lg font-bold" style="color: #0E3D32;">DPL Monitoring (Top 10)</h2>
+                <h2 class="text-lg font-bold" style="color: #4338ca;">DPL Monitoring (Top 10)</h2>
                 <a href="{{ route('kaprodi.dpl_monitoring') }}"
                    class="text-xs font-semibold px-3 py-1.5 rounded-full"
-                   style="background-color: #EAF2EC; color: #0E3D32;">
+                   style="background-color: #e2e8f0; color: #4338ca;">
                     Lihat Semua →
                 </a>
             </div>
@@ -196,7 +195,7 @@
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead>
-                        <tr class="text-left" style="color: #0E3D32;">
+                        <tr class="text-left" style="color: #4338ca;">
                             <th class="pb-3 font-semibold">Nama DPL</th>
                             <th class="pb-3 font-semibold text-center">Bimbingan</th>
                             <th class="pb-3 font-semibold text-center">Sudah Dinilai</th>
@@ -209,7 +208,7 @@
                             <td class="py-3">
                                 <div class="flex items-center gap-3">
                                     <div class="w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold text-white flex-shrink-0"
-                                         style="background-color: #0E3D32;">
+                                         style="background-color: #4338ca;">
                                         {{ strtoupper(substr($d['user']->name, 0, 1)) }}
                                     </div>
                                     <div>
@@ -232,7 +231,7 @@
                             </td>
                             <td class="py-3 text-center">
                                 @if($d['avg_dpl'])
-                                    <span class="font-bold" style="color: #0E3D32;">
+                                    <span class="font-bold" style="color: #4338ca;">
                                         {{ number_format($d['avg_dpl'], 2) }}
                                     </span>
                                 @else
@@ -260,15 +259,15 @@
             <a href="{{ $nav['href'] }}"
                class="bg-white rounded-3xl p-5 shadow-sm flex items-start gap-4 group hover:shadow-md transition-shadow">
                 <div class="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
-                     style="background-color: #EAF2EC;">
+                     style="background-color: #e2e8f0;">
                     <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                         style="color: #0E3D32;">
+                         style="color: #4338ca;">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                               d="{{ $nav['icon'] }}"/>
                     </svg>
                 </div>
                 <div>
-                    <p class="font-semibold text-gray-800 group-hover:text-[#0E3D32] transition-colors">
+                    <p class="font-semibold text-gray-800 group-hover:text-[#4338ca] transition-colors">
                         {{ $nav['label'] }}
                     </p>
                     <p class="text-xs text-gray-500 mt-0.5">{{ $nav['desc'] }}</p>

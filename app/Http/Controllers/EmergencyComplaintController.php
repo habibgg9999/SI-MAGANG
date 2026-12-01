@@ -21,12 +21,7 @@ class EmergencyComplaintController extends Controller
 
         $application = InternshipApplication::whereHas('group', function ($q) use ($user) {
             $q->whereHas('members', fn($m) => $m->where('user_id', $user->id)->where('status', 'aktif'));
-        })->where('status', 'diterima')->latest()->first();
-
-        if (!$application) {
-            return redirect()->route('dashboard')
-                ->with('error', 'Fitur pengaduan hanya tersedia saat magang aktif.');
-        }
+        })->whereIn('status', ['diterima', 'selesai'])->latest()->first();
 
         return view('emergency.create', compact('application', 'user'));
     }
@@ -50,10 +45,14 @@ class EmergencyComplaintController extends Controller
         $user        = Auth::user();
         $application = InternshipApplication::findOrFail($request->application_id);
 
+        if (!$application->group->members()->where('user_id', $user->id)->exists()) {
+            abort(403, 'Anda tidak terdaftar dalam pengajuan magang ini.');
+        }
+
         $attachmentPath = null;
         if ($request->hasFile('attachment_file')) {
             $attachmentPath = $request->file('attachment_file')->store(
-                "complaints/{$user->id}", 'public'
+                "complaints/{$user->id}", 'local'
             );
         }
 
@@ -110,5 +109,28 @@ class EmergencyComplaintController extends Controller
         $complaint->save();
 
         return back()->with('success', 'Respons berhasil disimpan.');
+    }
+
+    /**
+     * [KOORDINATOR] Unduh lampiran pengaduan darurat (disimpan privat).
+     */
+    public function downloadAttachment(EmergencyComplaint $complaint): mixed
+    {
+        abort_if(Auth::user()->role !== 'koordinator', 403);
+
+        $path = $complaint->attachment_file;
+        if (!$path) {
+            return back()->with('error', 'Lampiran tidak tersedia.');
+        }
+
+        if (Storage::disk('local')->exists($path)) {
+            return Storage::disk('local')->download($path);
+        }
+
+        if (Storage::disk('public')->exists($path)) {
+            return Storage::disk('public')->download($path);
+        }
+
+        return back()->with('error', 'File lampiran tidak ditemukan.');
     }
 }

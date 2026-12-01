@@ -31,15 +31,20 @@
                         <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
                             {{ $user->name }}
                         </h1>
-                        @if($user->isKoordinator())
-                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-amber-50 text-amber-800 border border-amber-200/80">
-                                🏛️ Koordinator Magang / Admin
-                            </span>
-                        @else
-                            <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold uppercase bg-blue-50 text-blue-700 border border-blue-200/80">
-                                🎓 Mahasiswa
-                            </span>
-                        @endif
+                        @php
+                            $roleBadgeStyle = match($user->role) {
+                                'koordinator'  => 'bg-amber-50 text-amber-800 border-amber-200/80',
+                                'mentor_mitra' => 'bg-orange-50 text-orange-800 border-orange-200/80',
+                                'dpl'          => 'bg-indigo-50 text-indigo-800 border-indigo-200/80',
+                                'kaprodi'      => 'bg-emerald-50 text-emerald-800 border-emerald-200/80',
+                                'tu'           => 'bg-teal-50 text-teal-800 border-teal-200/80',
+                                'cdc'          => 'bg-sky-50 text-sky-800 border-sky-200/80',
+                                default        => 'bg-blue-50 text-blue-700 border-blue-200/80',
+                            };
+                        @endphp
+                        <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-extrabold uppercase border {{ $roleBadgeStyle }}">
+                            {{ $user->role_label }}
+                        </span>
                     </div>
                     <p class="text-xs sm:text-sm text-slate-500">
                         Username: <strong class="text-slate-800 font-mono">{{ $user->username ?? '-' }}</strong> &bull; {{ $user->email }}
@@ -81,14 +86,6 @@
                 <span class="text-xs text-indigo-700 font-semibold">Semester</span>
                 <p class="text-xl font-black text-indigo-900 mt-0.5">{{ $user->semester ?? '-' }}</p>
             </div>
-            <div class="p-4 rounded-2xl bg-blue-50/70 border border-blue-200/80">
-                <span class="text-xs text-blue-700 font-semibold">SKS Kumulatif</span>
-                <p class="text-xl font-black text-blue-900 mt-0.5">{{ $user->sks_lulus ?? '-' }}</p>
-            </div>
-            <div class="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80">
-                <span class="text-xs text-emerald-700 font-semibold">IPK</span>
-                <p class="text-xl font-black text-emerald-900 mt-0.5">{{ $user->ipk !== null ? number_format((float)$user->ipk, 2) : '-' }}</p>
-            </div>
             <div class="p-4 rounded-2xl {{ $user->isEligibleForInternship() ? 'bg-green-50/70 border-green-200/80' : 'bg-amber-50/70 border-amber-200/80' }} border">
                 <span class="text-xs {{ $user->isEligibleForInternship() ? 'text-green-700' : 'text-amber-700' }} font-semibold">Kelayakan Magang</span>
                 <p class="text-sm font-extrabold {{ $user->isEligibleForInternship() ? 'text-green-900' : 'text-amber-900' }} mt-0.5">
@@ -104,12 +101,24 @@
             </div>
             <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80">
                 <span class="text-xs text-slate-500 font-semibold">Jabatan / Unit Kerja</span>
-                <p class="text-base font-extrabold text-slate-900 mt-0.5">{{ $user->jabatan ?? 'Koordinator Magang' }}</p>
+                <p class="text-base font-extrabold text-slate-900 mt-0.5">{{ $user->jabatan ?? $user->role_label }}</p>
             </div>
-            <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80">
-                <span class="text-xs text-amber-800 font-semibold">Akses Administrator</span>
-                <p class="text-base font-extrabold text-amber-900 mt-0.5">Penuh (/admin)</p>
-            </div>
+            @if($user->isKoordinator())
+                <div class="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/80">
+                    <span class="text-xs text-amber-800 font-semibold">Akses Administrator</span>
+                    <p class="text-base font-extrabold text-amber-900 mt-0.5">Penuh (/admin)</p>
+                </div>
+            @elseif($user->isMentorMitra())
+                <div class="p-4 rounded-2xl bg-orange-50/70 border border-orange-200/80">
+                    <span class="text-xs text-orange-800 font-semibold">Instansi Mitra</span>
+                    <p class="text-base font-extrabold text-orange-900 mt-0.5">{{ $user->mentorCompany?->name ?? 'Mitra Industri' }}</p>
+                </div>
+            @else
+                <div class="p-4 rounded-2xl bg-indigo-50/70 border border-indigo-200/80">
+                    <span class="text-xs text-indigo-800 font-semibold">Hak Akses Portal</span>
+                    <p class="text-base font-extrabold text-indigo-900 mt-0.5">{{ $user->role_label }}</p>
+                </div>
+            @endif
         </div>
         @endif
     </div>
@@ -200,42 +209,18 @@
                         <span class="text-base">📊</span>
                         <p class="text-xs font-extrabold text-blue-800 uppercase tracking-wider">Data Akademik</p>
                     </div>
-                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                        <div class="space-y-1.5">
-                            <label for="semester" class="block text-xs font-semibold text-slate-700">Semester Berjalan</label>
-                            <select id="semester" name="semester"
-                                    class="w-full text-sm bg-white text-slate-900 rounded-xl px-3 py-2.5 border @error('semester') border-rose-300 @else border-blue-200 @enderror focus:border-blue-500 focus:ring-4 focus:ring-blue-100 focus:outline-hidden transition-all">
-                                <option value="">-- Pilih --</option>
-                                @for($s = 1; $s <= 14; $s++)
-                                    <option value="{{ $s }}" {{ old('semester', $user->semester) == $s ? 'selected' : '' }}>Semester {{ $s }}</option>
-                                @endfor
-                            </select>
-                            @error('semester')
-                                <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="sks_lulus" class="block text-xs font-semibold text-slate-700">SKS Kumulatif</label>
-                            <input type="number" id="sks_lulus" name="sks_lulus"
-                                   value="{{ old('sks_lulus', $user->sks_lulus) }}"
-                                   min="0" max="160" placeholder="Contoh: 85"
-                                   class="w-full text-sm bg-white text-slate-900 rounded-xl px-3 py-2.5 border @error('sks_lulus') border-rose-300 @else border-blue-200 @enderror focus:border-blue-500 focus:ring-4 focus:ring-blue-100 focus:outline-hidden transition-all">
-                            @error('sks_lulus')
-                                <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label for="ipk" class="block text-xs font-semibold text-slate-700">IPK Terakhir</label>
-                            <input type="number" id="ipk" name="ipk"
-                                   value="{{ old('ipk', $user->ipk) }}"
-                                   min="0.00" max="4.00" step="0.01" placeholder="Contoh: 3.52"
-                                   class="w-full text-sm bg-white text-slate-900 rounded-xl px-3 py-2.5 border @error('ipk') border-rose-300 @else border-blue-200 @enderror focus:border-blue-500 focus:ring-4 focus:ring-blue-100 focus:outline-hidden transition-all">
-                            @error('ipk')
-                                <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
-                            @enderror
-                        </div>
+                    <div class="space-y-1.5">
+                        <label for="semester" class="block text-xs font-semibold text-slate-700">Semester Berjalan</label>
+                        <select id="semester" name="semester"
+                                class="w-full text-sm bg-white text-slate-900 rounded-xl px-3 py-2.5 border @error('semester') border-rose-300 @else border-blue-200 @enderror focus:border-blue-500 focus:ring-4 focus:ring-blue-100 focus:outline-hidden transition-all">
+                            <option value="">-- Pilih --</option>
+                            @for($s = 1; $s <= 14; $s++)
+                                <option value="{{ $s }}" {{ old('semester', $user->semester) == $s ? 'selected' : '' }}>Semester {{ $s }}</option>
+                            @endfor
+                        </select>
+                        @error('semester')
+                            <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
             @else

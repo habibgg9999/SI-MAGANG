@@ -57,6 +57,7 @@ class StoreApplicationRequest extends FormRequest
             'group_id' => ['required', 'exists:groups,id'],
             'company_id' => ['required', 'exists:companies,id'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'proposal_file' => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:4096'],
             'confirmed_red_warning' => ['nullable', 'boolean'],
         ];
     }

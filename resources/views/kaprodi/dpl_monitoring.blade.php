@@ -1,19 +1,19 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Monitoring DPL — Kaprodi')
 
 @section('content')
-<div class="min-h-screen" style="background-color: #F8FAF6;">
+<div class="min-h-screen" style="background-color: #F8FAFC;">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
         {{-- Header --}}
         <div class="mb-6">
             <div class="flex items-center gap-2 mb-1">
-                <a href="{{ route('kaprodi.dashboard') }}" class="text-sm font-medium hover:underline" style="color: #0E3D32;">
+                <a href="{{ route('kaprodi.dashboard') }}" class="text-sm font-medium hover:underline" style="color: #4338ca;">
                     ← Dashboard
                 </a>
             </div>
-            <h1 class="text-2xl font-bold" style="color: #0E3D32;">Monitoring DPL</h1>
+            <h1 class="text-2xl font-bold" style="color: #4338ca;">Monitoring DPL</h1>
             <p class="text-sm text-gray-500 mt-0.5">Progress bimbingan & penilaian semua Dosen Pembimbing Lapangan</p>
         </div>
 
@@ -26,7 +26,7 @@
                 $totalPending = $dpls->sum('logbook_pending');
             @endphp
             @foreach([
-                ['Total DPL',      $totalDpl,      'text-[#0E3D32]'],
+                ['Total DPL',      $totalDpl,      'text-[#4338ca]'],
                 ['Total Bimbingan',$totalBimb,     'text-blue-700'],
                 ['Sudah Dinilai',  $totalScored,   'text-emerald-700'],
                 ['Logbook Pending',$totalPending,  'text-amber-700'],
@@ -64,7 +64,7 @@
                 <div class="flex items-start justify-between">
                     <div class="flex items-center gap-3">
                         <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-white font-bold flex-shrink-0"
-                             style="background-color: #0E3D32;">
+                             style="background-color: #4338ca;">
                             {{ strtoupper(substr($d['user']->name, 0, 1)) }}
                         </div>
                         <div>
@@ -80,15 +80,15 @@
                 {{-- Stats grid --}}
                 <div class="grid grid-cols-3 gap-2 text-center">
                     <div class="bg-gray-50 rounded-2xl py-3">
-                        <p class="text-lg font-bold" style="color: #0E3D32;">{{ $d['total_bimbingan'] }}</p>
+                        <p class="text-lg font-bold" style="color: #4338ca;">{{ $d['total_bimbingan'] }}</p>
                         <p class="text-xs text-gray-500">Bimbingan</p>
                     </div>
                     <div class="bg-blue-50 rounded-2xl py-3">
                         <p class="text-lg font-bold text-blue-700">{{ $d['sudah_dinilai'] }}</p>
                         <p class="text-xs text-gray-500">Dinilai</p>
                     </div>
-                    <div class="rounded-2xl py-3" style="background-color: #EAF2EC;">
-                        <p class="text-lg font-bold" style="color: #0E3D32;">
+                    <div class="rounded-2xl py-3" style="background-color: #e2e8f0;">
+                        <p class="text-lg font-bold" style="color: #4338ca;">
                             {{ $d['avg_nilai'] ? number_format($d['avg_nilai'], 1) : '—' }}
                         </p>
                         <p class="text-xs text-gray-500">Avg Nilai</p>
@@ -99,7 +99,7 @@
                 <div>
                     <div class="flex justify-between text-xs text-gray-500 mb-1.5">
                         <span>Progress Penilaian</span>
-                        <span class="font-semibold" style="color: #0E3D32;">{{ $pct }}%</span>
+                        <span class="font-semibold" style="color: #4338ca;">{{ $pct }}%</span>
                     </div>
                     <div class="h-2.5 bg-gray-100 rounded-full overflow-hidden">
                         <div class="h-full rounded-full transition-all"

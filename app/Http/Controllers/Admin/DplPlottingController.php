@@ -67,14 +67,32 @@ class DplPlottingController extends Controller
         // Generate Surat Tugas DPL ber-QR Code
         $letterPath = $this->generateDplAssignmentLetter($application, $dpl);
         if ($letterPath) {
-            // Simpan path surat tugas (bisa ditambahkan kolom di tabel jika perlu)
-            // Untuk sementara simpan ke notes
+            // Hapus surat tugas lama jika ada agar tidak menumpuk di storage/notes
+            if (preg_match('/\[DPL_LETTER\]:(.+)/', $application->notes ?? '', $oldMatch)) {
+                $oldPath = trim($oldMatch[1]);
+                if ($oldPath !== $letterPath && Storage::disk('public')->exists($oldPath)) {
+                    Storage::disk('public')->delete($oldPath);
+                }
+            }
+
             $tag = "[DPL_LETTER]:{$letterPath}";
-            $application->notes = $application->notes
-                ? $application->notes . "\n{$tag}"
-                : $tag;
+            if ($application->notes && preg_match('/\[DPL_LETTER\]:.+/', $application->notes)) {
+                $application->notes = preg_replace('/\[DPL_LETTER\]:.+/', $tag, $application->notes, 1);
+            } else {
+                $application->notes = $application->notes
+                    ? $application->notes . "\n{$tag}"
+                    : $tag;
+            }
             $application->save();
         }
+
+        \App\Models\AppNotification::notifyUser(
+            $dpl->id,
+            'Penugasan DPL Baru',
+            "Anda ditugaskan membimbing kelompok {$application->group?->name} di {$application->company?->name}.",
+            'info',
+            route('dpl.dashboard')
+        );
 
         return back()->with('success',
             "DPL {$dpl->name} berhasil ditugaskan. Surat Tugas otomatis diterbitkan."
@@ -86,8 +104,15 @@ class DplPlottingController extends Controller
      */
     public function downloadDplLetter(InternshipApplication $application): mixed
     {
+        $user = Auth::user();
+        if ($user->role === 'dpl' && $application->dpl_id !== $user->id) {
+            abort(403);
+        } elseif (!in_array($user->role, ['koordinator', 'dpl', 'tu', 'kaprodi'])) {
+            abort(403);
+        }
+
         preg_match('/\[DPL_LETTER\]:(.+)/', $application->notes ?? '', $matches);
-        $path = $matches[1] ?? null;
+        $path = isset($matches[1]) ? trim($matches[1]) : null;
 
         if (!$path || !Storage::disk('public')->exists($path)) {
             return back()->with('error', 'Surat tugas belum tersedia.');

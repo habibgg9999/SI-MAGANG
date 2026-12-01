@@ -31,6 +31,32 @@ class ApplicationController extends Controller
         $validated = $request->validated();
         $idempotencyKey = $request->header('X-Idempotency-Key');
 
+        $existingDoc = \App\Models\InitialStudentDocument::where('user_id', $user->id)->latest()->first();
+
+        if ($request->hasFile('proposal_file')) {
+            $proposalPath = $request->file('proposal_file')->store("documents/{$user->id}", 'local');
+            $doc = $existingDoc ?? new \App\Models\InitialStudentDocument(['user_id' => $user->id]);
+            if ($doc->proposal_file) {
+                \Illuminate\Support\Facades\Storage::disk('local')->delete($doc->proposal_file);
+            }
+            $doc->proposal_file = $proposalPath;
+            if (!$doc->status || in_array($doc->status, [
+                \App\Models\InitialStudentDocument::STATUS_DRAFT,
+                \App\Models\InitialStudentDocument::STATUS_REJECTED,
+                \App\Models\InitialStudentDocument::STATUS_APPROVED_CDC,
+            ])) {
+                $doc->status = \App\Models\InitialStudentDocument::STATUS_SUBMITTED;
+                $doc->rejection_note = null;
+                $doc->tu_letter_path = null;
+                $doc->tu_letter_issued_at = null;
+                $doc->introduction_letter_path = null;
+                $doc->cdc_verified_at = null;
+            }
+            $doc->save();
+        } elseif ($request->boolean('require_proposal') && !($existingDoc && $existingDoc->proposal_file)) {
+            return back()->with('error', 'Silakan unggah Proposal Magang terlebih dahulu sebelum mengajukan ke instansi.');
+        }
+
         $application = $this->submissionService->submitApplication(
             groupId: $validated['group_id'],
             companyId: $validated['company_id'],

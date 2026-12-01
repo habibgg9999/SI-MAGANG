@@ -24,6 +24,7 @@ class CDCController extends Controller
     {
         $pendingDocuments = InitialStudentDocument::with('student.mentorCompany')
             ->where('status', InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR)
+            ->orderByRaw('CASE WHEN tu_letter_issued_at IS NOT NULL THEN 0 ELSE 1 END')
             ->latest()
             ->paginate(15);
 
@@ -55,9 +56,10 @@ class CDCController extends Controller
             return back()->with('error', 'Surat pengantar hanya bisa diterbitkan untuk dokumen yang sudah diverifikasi koordinator.');
         }
 
-        $student    = $document->student;
-        $verifyCode = Str::upper(Str::random(12));
-        $verifyUrl  = url("/verify-letter/{$verifyCode}");
+        $student     = $document->student;
+        $companyName = $student->currentActiveGroup()?->latestApplication?->company?->name ?? 'Mitra Program Magang';
+        $verifyCode  = Str::upper(Str::random(12));
+        $verifyUrl   = url("/verify-letter/{$verifyCode}");
 
         // QR Code SVG Base64 (bebas ext-gd / Imagick)
         $qrCode = QrCodeService::svgBase64($verifyUrl, 95);
@@ -66,6 +68,7 @@ class CDCController extends Controller
         $pdf = Pdf::loadView('pdf.surat_pengantar', [
             'student'        => $student,
             'document'       => $document,
+            'companyName'    => $companyName,
             'verifyCode'     => $verifyCode,
             'verifyUrl'      => $verifyUrl,
             'qrCode'         => $qrCode,
@@ -76,7 +79,7 @@ class CDCController extends Controller
         ])->setPaper('a4', 'portrait');
 
         // Simpan ke storage
-        $filename   = "surat-pengantar-{$student->nim}-" . now()->format('Ymd') . '.pdf';
+        $filename   = "surat-permohonan-{$student->nim}-" . now()->format('Ymd') . '.pdf';
         $storagePath = "letters/{$student->id}/{$filename}";
         Storage::disk('public')->put($storagePath, $pdf->output());
 
@@ -90,13 +93,13 @@ class CDCController extends Controller
             ['verification_code' => $verifyCode],
             [
                 'document_type'   => 'surat_pengantar',
-                'document_title'  => 'Surat Pengantar Magang CDC',
+                'document_title'  => 'Surat Permohonan Magang CDC',
                 'document_number' => 'SPM/CDC/' . now()->format('Ymd') . "/{$student->nim}",
                 'user_id'         => $student->id,
                 'student_name'    => $student->name,
                 'student_nim'     => $student->nim,
                 'student_prodi'   => $student->prodi ?? 'D4 Teknik Informatika',
-                'company_name'    => $student->currentActiveGroup()?->latestApplication?->company?->name ?? 'Mitra Program Magang',
+                'company_name'    => $companyName,
                 'signatory_name'  => Auth::user()->name,
                 'signatory_nip'   => Auth::user()->nip ?? null,
                 'signatory_title' => Auth::user()->jabatan ?? 'Staff CDC Kampus',
@@ -108,7 +111,44 @@ class CDCController extends Controller
             ]
         );
 
-        return back()->with('success', "Surat Pengantar untuk {$student->name} berhasil diterbitkan dan dapat diunduh mahasiswa.");
+        \App\Models\AppNotification::notifyUser(
+            $student->id,
+            'Surat Permohonan Magang CDC Terbit',
+            "Proposal Anda disetujui CDC! Silakan unduh Surat Permohonan Magang ke {$companyName} dan serahkan ke instansi tujuan.",
+            'success',
+            route('documents.upload')
+        );
+
+        return back()->with('success', "Surat Permohonan Magang untuk {$student->name} berhasil diterbitkan dan dapat diunduh mahasiswa.");
+    }
+
+    /**
+     * [CDC] Tolak proposal/berkas saat pemeriksaan ulang → kembalikan mahasiswa ke tahap revisi (ubah proposal atau ganti tempat magang).
+     */
+    public function rejectDocument(Request $request, InitialStudentDocument $document): RedirectResponse
+    {
+        if (!in_array(Auth::user()->role, ['cdc', 'koordinator'])) {
+            abort(403);
+        }
+
+        $request->validate([
+            'rejection_note' => ['required', 'string', 'max:500'],
+        ]);
+
+        $document->status = InitialStudentDocument::STATUS_REJECTED;
+        $document->rejection_note = '[CDC] ' . $request->rejection_note;
+        $document->tu_letter_issued_at = null;
+        $document->save();
+
+        \App\Models\AppNotification::notifyUser(
+            $document->user_id,
+            'Revisi Proposal dari CDC',
+            "Pemeriksaan CDC meminta revisi: {$request->rejection_note}. Silakan perbaiki proposal atau ganti instansi tujuan.",
+            'warning',
+            route('documents.upload')
+        );
+
+        return back()->with('success', "Berkas {$document->student->name} dikembalikan CDC ke tahap revisi.");
     }
 
     /**
@@ -118,8 +158,9 @@ class CDCController extends Controller
     {
         $user = Auth::user();
 
-        // Mahasiswa hanya bisa download milik sendiri
-        if ($user->role === 'mahasiswa' && $document->user_id !== $user->id) {
+        // Hanya pemilik dokumen atau staf kampus berwenang yang dapat mengunduh
+        $isAuthorizedStaff = in_array($user->role, ['cdc', 'koordinator', 'tu', 'kaprodi']);
+        if (!$isAuthorizedStaff && $document->user_id !== $user->id) {
             abort(403);
         }
 

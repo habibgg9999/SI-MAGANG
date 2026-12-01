@@ -1,19 +1,19 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 @section('title', 'Detail Mahasiswa – TU SIMAGANG')
 
 @section('content')
-<div style="background:#F8FAF6; min-height:100vh;" class="px-4 py-8">
+<div style="background:#F8FAFC; min-height:100vh;" class="px-4 py-8">
 <div class="max-w-5xl mx-auto space-y-6">
 
     {{-- Header --}}
     <div class="flex items-center gap-4">
         <a href="{{ route('tu.students') }}"
            class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border transition hover:opacity-80"
-           style="border-color:#0E3D32; color:#0E3D32;">
+           style="border-color:#4338ca; color:#4338ca;">
             ← Kembali
         </a>
         <div>
-            <h1 class="text-xl font-black" style="color:#0E3D32;">Detail Mahasiswa</h1>
+            <h1 class="text-xl font-black" style="color:#4338ca;">Detail Mahasiswa</h1>
             <p class="text-xs text-slate-500">{{ $user->name }}</p>
         </div>
     </div>
@@ -22,10 +22,10 @@
     <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
 
         {{-- Profil Card --}}
-        <div class="rounded-3xl p-6 shadow-sm md:col-span-1" style="background:white; border:1px solid #EAF2EC;">
+        <div class="rounded-3xl p-6 shadow-sm md:col-span-1" style="background:white; border:1px solid #e2e8f0;">
             <div class="flex flex-col items-center text-center">
                 <div class="w-20 h-20 rounded-full flex items-center justify-center text-3xl font-black text-white mb-4"
-                     style="background:#0E3D32;">
+                     style="background:#4338ca;">
                     {{ strtoupper(substr($user->name, 0, 1)) }}
                 </div>
                 <h2 class="font-black text-slate-900 text-base">{{ $user->name }}</h2>
@@ -48,14 +48,6 @@
                         <span class="font-bold text-slate-800">{{ $user->semester ?? '-' }}</span>
                     </div>
                     <div class="flex justify-between text-xs">
-                        <span class="text-slate-400 font-semibold">SKS Lulus</span>
-                        <span class="font-bold text-slate-800">{{ $user->sks_lulus ?? '-' }}</span>
-                    </div>
-                    <div class="flex justify-between text-xs">
-                        <span class="text-slate-400 font-semibold">IPK</span>
-                        <span class="font-bold text-slate-800">{{ number_format($user->ipk ?? 0, 2) }}</span>
-                    </div>
-                    <div class="flex justify-between text-xs">
                         <span class="text-slate-400 font-semibold">Total Logbook</span>
                         <span class="font-bold text-slate-800">{{ $logbookCount }} entri</span>
                     </div>
@@ -67,8 +59,8 @@
         <div class="md:col-span-2 space-y-5">
 
             {{-- Timeline Status Dokumen --}}
-            <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #EAF2EC;">
-                <h3 class="font-black text-sm mb-4" style="color:#0E3D32;">📄 Status Dokumen Persyaratan</h3>
+            <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
+                <h3 class="font-black text-sm mb-4" style="color:#4338ca;">📄 Status Dokumen Persyaratan</h3>
                 @php $doc = $user->initialDocument; @endphp
                 @if($doc)
                 <div class="space-y-3">
@@ -137,17 +129,17 @@
     </div>
 
     {{-- Info Kelompok & Pengajuan --}}
-    <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #EAF2EC;">
-        <h3 class="font-black text-sm mb-4" style="color:#0E3D32;">🏢 Kelompok & Pengajuan Magang</h3>
+    <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
+        <h3 class="font-black text-sm mb-4" style="color:#4338ca;">🏢 Kelompok & Pengajuan Magang</h3>
         @if($latestApplication)
         @php $app = $latestApplication; @endphp
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <div class="p-4 rounded-2xl" style="background:#EAF2EC;">
+            <div class="p-4 rounded-2xl" style="background:#e2e8f0;">
                 <p class="text-xs text-slate-500 font-bold mb-1">Instansi</p>
-                <p class="font-black" style="color:#0E3D32;">{{ $app->company?->name ?? '-' }}</p>
+                <p class="font-black" style="color:#4338ca;">{{ $app->company?->name ?? '-' }}</p>
                 <p class="text-xs text-slate-400">{{ $app->company?->city ?? '' }}</p>
             </div>
-            <div class="p-4 rounded-2xl" style="background:#EAF2EC;">
+            <div class="p-4 rounded-2xl" style="background:#e2e8f0;">
                 <p class="text-xs text-slate-500 font-bold mb-1">Status Pengajuan</p>
                 @php
                     $appBadge = match($app->status ?? '') {
@@ -162,11 +154,11 @@
                     {{ ucfirst($app->status) }}
                 </span>
             </div>
-            <div class="p-4 rounded-2xl" style="background:#EAF2EC;">
+            <div class="p-4 rounded-2xl" style="background:#e2e8f0;">
                 <p class="text-xs text-slate-500 font-bold mb-1">DPL</p>
                 <p class="font-bold text-slate-800 text-xs">{{ $app->dpl?->name ?? 'Belum Ditugaskan' }}</p>
             </div>
-            <div class="p-4 rounded-2xl" style="background:#EAF2EC;">
+            <div class="p-4 rounded-2xl" style="background:#e2e8f0;">
                 <p class="text-xs text-slate-500 font-bold mb-1">Mentor</p>
                 <p class="font-bold text-slate-800 text-xs">{{ $app->mentor?->name ?? 'Belum Ditugaskan' }}</p>
             </div>
@@ -180,25 +172,25 @@
     </div>
 
     {{-- Nilai Akhir --}}
-    <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #EAF2EC;">
-        <h3 class="font-black text-sm mb-4" style="color:#0E3D32;">📊 Nilai Akhir Magang</h3>
+    <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
+        <h3 class="font-black text-sm mb-4" style="color:#4338ca;">📊 Nilai Akhir Magang</h3>
         @if($evaluation)
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <div class="p-4 rounded-2xl text-center" style="background:#EAF2EC;">
+            <div class="p-4 rounded-2xl text-center" style="background:#e2e8f0;">
                 <p class="text-xs text-slate-500 font-bold mb-1">Softskills Mentor</p>
-                <p class="text-2xl font-black" style="color:#0E3D32;">{{ $evaluation->mentor_softskills_score ?? '-' }}</p>
+                <p class="text-2xl font-black" style="color:#4338ca;">{{ $evaluation->mentor_softskills_score ?? '-' }}</p>
             </div>
-            <div class="p-4 rounded-2xl text-center" style="background:#EAF2EC;">
+            <div class="p-4 rounded-2xl text-center" style="background:#e2e8f0;">
                 <p class="text-xs text-slate-500 font-bold mb-1">Hardskills Mentor</p>
-                <p class="text-2xl font-black" style="color:#0E3D32;">{{ $evaluation->mentor_hardskills_score ?? '-' }}</p>
+                <p class="text-2xl font-black" style="color:#4338ca;">{{ $evaluation->mentor_hardskills_score ?? '-' }}</p>
             </div>
-            <div class="p-4 rounded-2xl text-center" style="background:#EAF2EC;">
+            <div class="p-4 rounded-2xl text-center" style="background:#e2e8f0;">
                 <p class="text-xs text-slate-500 font-bold mb-1">Nilai DPL</p>
-                <p class="text-2xl font-black" style="color:#0E3D32;">{{ $evaluation->dpl_final_score ?? '-' }}</p>
+                <p class="text-2xl font-black" style="color:#4338ca;">{{ $evaluation->dpl_final_score ?? '-' }}</p>
             </div>
-            <div class="p-4 rounded-2xl text-center border-2" style="border-color:#0E3D32; background:#EAF2EC;">
+            <div class="p-4 rounded-2xl text-center border-2" style="border-color:#4338ca; background:#e2e8f0;">
                 <p class="text-xs text-slate-500 font-bold mb-1">Nilai Akhir</p>
-                <p class="text-3xl font-black" style="color:#0E3D32;">{{ $evaluation->final_combined_score ?? '-' }}</p>
+                <p class="text-3xl font-black" style="color:#4338ca;">{{ $evaluation->final_combined_score ?? '-' }}</p>
                 <p class="text-sm font-black text-emerald-600">{{ $evaluation->grade_letter ?? '-' }}</p>
             </div>
         </div>

@@ -91,7 +91,7 @@
                         </span>
                     @endif
                     <span class="text-[11px] text-slate-400 block mt-0.5">
-                        Diajukan {{ $latestApp->applied_at ? $latestApp->applied_at->translatedFormat('d M Y') : '12 Nov 2026' }}
+                        Diajukan {{ $latestApp->applied_at ? $latestApp->applied_at->translatedFormat('d M Y') : '-' }}
                     </span>
                 </div>
             @else
@@ -111,302 +111,92 @@
         <!-- KIRI: DAFTAR ANGGOTA & PENGAJUAN (8 cols) -->
         <div class="lg:col-span-8 space-y-6">
 
-            <!-- Card 1: Anggota Kelompok -->
-            <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
-                    <div>
-                        <h3 class="font-bold text-slate-900 text-base">Anggota kelompok</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">
-                            {{ $activeMembersCount }} dari {{ $group->max_members }} anggota terdaftar resmi
-                        </p>
-                    </div>
-
-                    @if($isFull)
-                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-                            Kuota kelompok penuh (4/4)
-                        </span>
-                    @else
-                        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Tersedia {{ $group->max_members - $activeMembersCount }} slot anggota
-                        </span>
-                    @endif
-                </div>
-
-                <!-- Form Tambah Anggota (Jika Ketua dan Belum Penuh) -->
-                @if($isLeader && !$isFull && $availableStudents->isNotEmpty())
-                    <div id="inviteMemberSection" class="p-4 rounded-xl bg-slate-50 border border-slate-200/90 space-y-2">
-                        <span class="text-xs font-bold text-slate-800 block">Tambah / Undang Anggota Baru</span>
-                        <form action="{{ route('groups.members.add', $group) }}" method="POST" class="flex flex-col sm:flex-row items-center gap-2">
-                            @csrf
-                            <select name="user_id" required class="flex-1 w-full text-xs bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500">
-                                <option value="">-- Pilih Mahasiswa yang Tersedia --</option>
-                                @foreach($availableStudents as $student)
-                                    <option value="{{ $student->id }}">
-                                        {{ $student->name }} ({{ $student->nim ?? 'NIM -' }} • {{ $student->prodi ?? 'Informatika' }})
-                                    </option>
-                                @endforeach
-                            </select>
-                            <button type="submit" class="w-full sm:w-auto px-5 py-2.5 bg-[#4338ca] hover:bg-[#3730a3] text-white font-bold text-xs rounded-xl shadow-xs transition-colors shrink-0">
-                                + Tambahkan
-                            </button>
-                        </form>
-                    </div>
-                @endif
-
-                <!-- List Anggota Kelompok -->
-                <div class="divide-y divide-slate-100 pt-1">
-                    @foreach($group->activeMembers as $gm)
-                        @php
-                            $u = $gm->user;
-                            $in = strtoupper(substr($u->name, 0, 1));
-                            $parts = explode(' ', $u->name);
-                            if (count($parts) > 1) {
-                                $in .= strtoupper(substr($parts[1], 0, 1));
-                            }
-                            $isLeaderRow = $gm->user_id === $group->leader_id;
-                        @endphp
-                        <div class="py-3.5 flex items-center justify-between gap-4">
-                            <div class="flex items-center gap-3">
-                                <div class="w-9 h-9 rounded-full {{ $isLeaderRow ? 'bg-indigo-50 text-indigo-700' : 'bg-slate-100 text-slate-700' }} font-bold text-xs flex items-center justify-center shrink-0">
-                                    {{ $in }}
-                                </div>
-                                <div>
-                                    <div class="flex items-center gap-2">
-                                        <h4 class="font-bold text-xs text-slate-900">{{ $u->name }}</h4>
-                                        @if($isLeaderRow)
-                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                                                Ketua
-                                            </span>
-                                        @else
-                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600">
-                                                Anggota
-                                            </span>
-                                        @endif
-                                    </div>
-                                    <p class="text-[11px] text-slate-400 mt-0.5">
-                                        NIM: {{ $u->nim ?? '22.11.4821' }} • {{ $u->prodi ?? 'Informatika' }}
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div class="flex items-center gap-3">
-                                <span class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                                    <span>Terverifikasi</span>
-                                </span>
-
-                                @if(!$isLeaderRow && ($isLeader || ($currentUser && $currentUser->id === $gm->user_id)))
-                                    <form action="{{ route('groups.members.remove', [$group, $gm->user]) }}" method="POST" onsubmit="return confirm('Keluarkan anggota ini dari kelompok?');" class="inline">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="text-xs text-rose-500 hover:text-rose-700 font-medium">
-                                            {{ $currentUser && $currentUser->id === $gm->user_id ? 'Keluar' : 'Keluarkan' }}
-                                        </button>
-                                    </form>
-                                @endif
-                            </div>
-                        </div>
-                    @endforeach
-                </div>
-
-                <p class="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
-                    Setiap anggota kelompok memiliki hak akses ke forum diskusi internal dan berkas pengajuan.
-                </p>
-            </div>
-
-            <!-- Card 2: Status Pengajuan Magang Mitra -->
-            <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
-                    <h3 class="font-bold text-slate-900 text-base">Pengajuan instansi mitra</h3>
-                    @if($isLeader && (!$latestApp || $latestApp->status === 'ditolak'))
-                        <a href="{{ route('companies.index') }}" class="text-xs font-bold text-indigo-600 hover:text-indigo-800">
-                            + Ajukan ke Mitra Baru ↗
-                        </a>
-                    @endif
-                </div>
-
-                @if($latestApp)
-                    <!-- Detail Instansi Card -->
-                    <div class="p-4 rounded-xl border border-slate-200/90 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        <div class="flex items-center gap-3.5">
-                            <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                                </svg>
-                            </div>
-                            <div>
-                                <h4 class="font-bold text-sm text-slate-900">{{ $latestApp->company->name }}</h4>
-                                <p class="text-xs text-slate-500 mt-0.5">
-                                    {{ $latestApp->company->city }} • {{ ucfirst($latestApp->company->type) }} • Periode Jan – Mar 2027
-                                </p>
-                            </div>
-                        </div>
-
-                        <div class="flex items-center gap-2">
-                            <a href="{{ route('companies.show', $latestApp->company) }}" class="px-3.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors">
-                                Lihat Radar Mitra
-                            </a>
-                            @if(($isLeader || ($currentUser && $currentUser->isKoordinator())) && $latestApp->status === 'menunggu')
-                                <button type="button" 
-                                        onclick="openUpdateStatusModal({{ $latestApp->id }}, '{{ addslashes($latestApp->company->name) }}')"
-                                        class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold transition-colors">
-                                    Update Status
-                                </button>
-                            @endif
-                        </div>
-                    </div>
-
-                    <!-- Timeline Stepper Progress Pengajuan -->
-                    <div class="pt-2">
-                        <span class="text-xs font-bold text-slate-800 block mb-3">Alur Proses Verifikasi:</span>
-                        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
-                            <!-- Step 1 -->
-                            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200/80 space-y-1">
-                                <div class="flex items-center gap-1.5 font-bold text-emerald-800 text-[11px]">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                                    <span>1. Pengajuan Dikirim</span>
-                                </div>
-                                <p class="text-[10px] text-emerald-700">12 Nov 2026</p>
-                            </div>
-
-                            <!-- Step 2 -->
-                            <div class="p-3 rounded-xl {{ $latestApp->status === 'menunggu' ? 'bg-amber-50 border border-amber-300' : 'bg-emerald-50 border border-emerald-200/80' }} space-y-1">
-                                <div class="flex items-center gap-1.5 font-bold {{ $latestApp->status === 'menunggu' ? 'text-amber-800' : 'text-emerald-800' }} text-[11px]">
-                                    <span class="w-2 h-2 rounded-full {{ $latestApp->status === 'menunggu' ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500' }}"></span>
-                                    <span>2. Tinjauan Koordinator</span>
-                                </div>
-                                <p class="text-[10px] {{ $latestApp->status === 'menunggu' ? 'text-amber-700' : 'text-emerald-700' }}">Sedang diproses</p>
-                            </div>
-
-                            <!-- Step 3 -->
-                            <div class="p-3 rounded-xl {{ $latestApp->status === 'diterima' ? 'bg-emerald-50 border border-emerald-200' : 'bg-slate-50 border border-slate-200 text-slate-400' }} space-y-1">
-                                <div class="font-bold text-[11px] {{ $latestApp->status === 'diterima' ? 'text-emerald-800' : 'text-slate-500' }}">
-                                    3. Surat Pengantar
-                                </div>
-                                <p class="text-[10px]">Menunggu verifikasi</p>
-                            </div>
-
-                            <!-- Step 4 -->
-                            <div class="p-3 rounded-xl {{ $latestApp->status === 'diterima' ? 'bg-emerald-50 border border-emerald-200' : 'bg-slate-50 border border-slate-200 text-slate-400' }} space-y-1">
-                                <div class="font-bold text-[11px] {{ $latestApp->status === 'diterima' ? 'text-emerald-800' : 'text-slate-500' }}">
-                                    4. Konfirmasi Mitra
-                                </div>
-                                <p class="text-[10px]">Penerimaan resmi</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Audit Trail Log -->
-                    @if($latestApp->statusLogs->isNotEmpty())
-                        <div class="pt-3 border-t border-slate-100 space-y-2">
-                            <span class="text-xs font-bold text-slate-700 block">Riwayat Audit Perubahan Status</span>
-                            <div class="space-y-2">
-                                @foreach($latestApp->statusLogs as $log)
-                                    <div class="text-xs bg-slate-50 p-2.5 rounded-xl border border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 text-slate-600">
-                                        <div>
-                                            <span class="font-bold text-slate-800 uppercase">{{ $log->status_after }}</span>
-                                            <span class="text-slate-400 mx-1">•</span>
-                                            <span>Oleh: <strong>{{ $log->changedBy->name ?? 'Sistem Koordinator' }}</strong></span>
-                                            @if($log->reason)
-                                                <span class="block sm:inline text-slate-500 sm:before:content-['—_'] italic">
-                                                    "{{ $log->reason }}"
-                                                </span>
-                                            @endif
-                                        </div>
-                                        <span class="text-[11px] text-slate-400 shrink-0">
-                                            {{ $log->changed_at ? $log->changed_at->translatedFormat('d M Y H:i') : $log->created_at->translatedFormat('d M Y H:i') }}
-                                        </span>
-                                    </div>
-                                @endforeach
-                            </div>
-                        </div>
-                    @endif
-
-                @else
-                    <div class="p-8 rounded-xl bg-slate-50 border border-slate-200 text-center space-y-3">
-                        <p class="text-xs font-medium text-slate-600">
-                            Kelompok ini belum memilih instansi mitra untuk pengajuan magang.
-                        </p>
-                        @if($isLeader)
-                            <a href="{{ route('companies.index') }}" class="inline-flex items-center gap-2 px-5 py-2.5 bg-[#4338ca] hover:bg-[#3730a3] text-white font-bold text-xs rounded-xl shadow-xs transition-colors">
-                                Cari di Radar Kuota & Ajukan Magang
-                            </a>
-                        @endif
-                    </div>
-                @endif
-            </div>
-
-        </div>
-
-        <!-- KANAN: FORUM TIM, DOKUMEN & PANDUAN (4 cols) -->
-        <div class="lg:col-span-4 space-y-6">
-
-            <!-- Card 1: Ruang Diskusi Forum Tim -->
-            <div class="bg-gradient-to-br from-indigo-900 to-slate-900 text-white rounded-2xl p-6 shadow-sm space-y-4">
-                <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center text-indigo-200">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
-                    </svg>
-                </div>
-
-                <div>
-                    <h3 class="font-bold text-base text-white">Forum Tim Cakrawala</h3>
-                    <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                        Ruang komunikasi, koordinasi tugas, serta matchmaking pencarian peran bagi anggota kelompok.
-                    </p>
-                </div>
-
-                <div class="pt-2 border-t border-white/10 flex items-center justify-between text-xs text-indigo-200">
-                    <span>4 topik aktif</span>
-                    <span>Aktif hari ini</span>
-                </div>
-
-                <a href="{{ route('forum.index') }}" class="w-full py-2.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 text-xs font-bold text-center block transition-colors">
-                    Buka Forum Diskusi
-                </a>
-            </div>
-
             <!-- Card 2: Dokumen Kelompok -->
             <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-sm space-y-4">
-                <h3 class="font-bold text-slate-900 text-base">Dokumen pengajuan</h3>
+                <div class="flex items-center justify-between gap-2">
+                    <h3 class="font-bold text-slate-900 text-base">Dokumen pengajuan</h3>
+                    <a href="{{ route('documents.upload') }}" class="text-xs font-bold text-indigo-600 hover:text-indigo-800 transition-colors">
+                        Upload / Kelola Berkas →
+                    </a>
+                </div>
+
+                @php
+                    $doc = \App\Models\InitialStudentDocument::where('user_id', $group->leader_id)->latest()->first();
+                    $hasProposal = !empty($doc?->proposal_file);
+                    $hasTuLetter = !empty($doc?->tu_letter_path);
+                    $hasIntro = !empty($doc?->introduction_letter_path);
+                    $hasCv = !empty($doc?->cv_file);
+                @endphp
 
                 <div class="space-y-3">
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3 text-xs">
                         <div class="flex items-center gap-2.5">
                             <span class="text-rose-500 font-bold text-xs">PDF</span>
                             <div>
-                                <h5 class="font-bold text-slate-900">Proposal Magang.pdf</h5>
-                                <p class="text-[10px] text-slate-400">4.2 MB • Lengkap</p>
+                                <h5 class="font-bold text-slate-900">Proposal Magang</h5>
+                                <p class="text-[10px] text-slate-400">{{ $hasProposal ? 'Berkas sudah diunggah' : 'Wajib diunggah' }}</p>
                             </div>
                         </div>
-                        <span class="text-[11px] font-semibold text-emerald-600">Siap</span>
+                        <span class="text-[11px] font-semibold {{ $hasProposal ? 'text-emerald-600' : 'text-amber-600' }}">
+                            {{ $hasProposal ? 'Siap' : 'Belum diupload' }}
+                        </span>
                     </div>
 
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3 text-xs">
                         <div class="flex items-center gap-2.5">
                             <span class="text-rose-500 font-bold text-xs">PDF</span>
                             <div>
-                                <h5 class="font-bold text-slate-900">Surat Pengantar.pdf</h5>
-                                <p class="text-[10px] text-slate-400">1.1 MB • Terverifikasi</p>
+                                <h5 class="font-bold text-slate-900">Surat Pengantar TU &rarr; CDC</h5>
+                                <p class="text-[10px] text-slate-400">{{ $hasTuLetter ? 'Sudah dibuat TU' : 'Menunggu Admin TU' }}</p>
                             </div>
                         </div>
-                        <span class="text-[11px] font-semibold text-emerald-600">Siap</span>
+                        @if($hasTuLetter)
+                            <a href="{{ route('tu.documents.download-cdc-letter', $doc) }}" class="text-[11px] font-bold text-indigo-600 hover:underline">Unduh</a>
+                        @else
+                            <span class="text-[11px] font-semibold text-slate-400">Belum tersedia</span>
+                        @endif
                     </div>
 
                     <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3 text-xs">
                         <div class="flex items-center gap-2.5">
-                            <span class="text-indigo-500 font-bold text-xs">ZIP</span>
+                            <span class="text-rose-500 font-bold text-xs">PDF</span>
                             <div>
-                                <h5 class="font-bold text-slate-900">CV & Portofolio.zip</h5>
-                                <p class="text-[10px] text-slate-400">8.7 MB • 4 Anggota</p>
+                                <h5 class="font-bold text-slate-900">Surat Permohonan CDC</h5>
+                                <p class="text-[10px] text-slate-400">{{ $hasIntro ? 'Sudah diterbitkan CDC' : 'Menunggu persetujuan CDC' }}</p>
                             </div>
                         </div>
-                        <span class="text-[11px] font-semibold text-emerald-600">Siap</span>
+                        @if($hasIntro)
+                            <a href="{{ route('documents.letter.download', $doc) }}" class="text-[11px] font-bold text-emerald-600 hover:underline">Unduh</a>
+                        @else
+                            <span class="text-[11px] font-semibold text-slate-400">Belum tersedia</span>
+                        @endif
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2.5">
+                            <span class="text-indigo-500 font-bold text-xs">DOC</span>
+                            <div>
+                                <h5 class="font-bold text-slate-900">Curriculum Vitae (CV)</h5>
+                                <p class="text-[10px] text-slate-400">{{ $hasCv ? 'Berkas sudah diunggah' : 'Belum diunggah' }}</p>
+                            </div>
+                        </div>
+                        <span class="text-[11px] font-semibold {{ $hasCv ? 'text-emerald-600' : 'text-amber-600' }}">
+                            {{ $hasCv ? 'Siap' : 'Belum diupload' }}
+                        </span>
                     </div>
                 </div>
 
+                @if($isLeader && $latestApp && in_array($latestApp->status, ['menunggu', 'diterima']))
+                    <div class="pt-2 border-t border-slate-100">
+                        <a href="{{ route('applications.loa.form', $latestApp) }}"
+                           class="w-full py-2.5 px-4 rounded-xl bg-[#4338ca] hover:bg-[#3730a3] text-white text-xs font-bold text-center block transition-colors">
+                            Upload Hasil Instansi (LOA / Bukti Penolakan) &rarr;
+                        </a>
+                    </div>
+                @endif
+
                 <p class="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
-                    Berkas dikunci secara otomatis selama masa verifikasi koordinator.
+                    Berkas dikunci otomatis selama proses verifikasi Koordinator, Admin TU, dan CDC.
                 </p>
             </div>
 

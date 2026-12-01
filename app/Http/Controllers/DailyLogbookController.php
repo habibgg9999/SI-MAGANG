@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\DailyLogbook;
+use App\Models\DocumentVerification;
 use App\Models\InternshipApplication;
+use App\Services\QrCodeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class DailyLogbookController extends Controller
@@ -20,21 +23,17 @@ class DailyLogbookController extends Controller
     {
         $user = Auth::user();
 
-        // Ambil pengajuan aktif mahasiswa
+        // Ambil pengajuan aktif/selesai mahasiswa
         $application = InternshipApplication::whereHas('group', function ($q) use ($user) {
             $q->whereHas('members', fn($m) => $m->where('user_id', $user->id)->where('status', 'aktif'));
-        })->where('status', 'diterima')->latest()->first();
+        })->whereIn('status', ['diterima', 'selesai'])->latest()->first();
 
-        if (!$application) {
-            return redirect()->route('dashboard')
-                ->with('error', 'Belum ada pengajuan magang yang diterima. Logbook hanya tersedia saat magang aktif.');
-        }
-
-        // Load all for stats, paginate for display
-        $logbooks = DailyLogbook::where('application_id', $application->id)
-            ->where('user_id', $user->id)
-            ->orderByDesc('date')
-            ->get();
+        $logbooks = $application
+            ? DailyLogbook::where('application_id', $application->id)
+                ->where('user_id', $user->id)
+                ->orderByDesc('date')
+                ->get()
+            : collect();
 
         return view('logbook.index', compact('application', 'logbooks', 'user'));
     }
@@ -96,8 +95,62 @@ class DailyLogbookController extends Controller
             'is_acknowledged'      => false,
         ]);
 
+        if ($application->mentor_id) {
+            \App\Models\AppNotification::notifyUser(
+                $application->mentor_id,
+                'Logbook Baru Menunggu Konfirmasi',
+                "{$user->name} mengisi logbook harian untuk tanggal {$request->date}.",
+                'info',
+                route('mentor.dashboard')
+            );
+        }
+
         return redirect()->route('logbook.index')
             ->with('success', 'Logbook hari ini berhasil disimpan!');
+    }
+
+    /**
+     * Perbarui entri logbook (hanya milik sendiri, belum di-acknowledge).
+     */
+    public function update(Request $request, DailyLogbook $logbook): RedirectResponse
+    {
+        if ($logbook->user_id !== Auth::id()) {
+            abort(403);
+        }
+
+        if ($logbook->is_acknowledged) {
+            return back()->with('error', 'Logbook yang sudah dikonfirmasi mentor tidak bisa diubah.');
+        }
+
+        $request->validate([
+            'time_in'              => ['nullable', 'date_format:H:i'],
+            'time_out'             => ['nullable', 'date_format:H:i', 'after:time_in'],
+            'attendance_status'    => ['required', 'in:hadir,izin,sakit'],
+            'activity_description' => ['required', 'string', 'min:10', 'max:2000'],
+            'photo_proof'          => ['nullable', 'image', 'max:3072'],
+        ], [
+            'activity_description.required' => 'Deskripsi kegiatan wajib diisi.',
+            'activity_description.min'      => 'Deskripsi kegiatan minimal 10 karakter.',
+            'time_out.after'                => 'Jam pulang harus setelah jam masuk.',
+        ]);
+
+        if ($request->hasFile('photo_proof')) {
+            if ($logbook->photo_proof) {
+                Storage::disk('public')->delete($logbook->photo_proof);
+            }
+            $logbook->photo_proof = $request->file('photo_proof')->store(
+                "logbook/{$logbook->user_id}", 'public'
+            );
+        }
+
+        $logbook->time_in              = $request->time_in;
+        $logbook->time_out             = $request->time_out;
+        $logbook->attendance_status    = $request->attendance_status;
+        $logbook->activity_description = $request->activity_description;
+        $logbook->save();
+
+        return redirect()->route('logbook.index')
+            ->with('success', 'Entri logbook berhasil diperbarui.');
     }
 
     /**
@@ -118,34 +171,70 @@ class DailyLogbookController extends Controller
     /**
      * Cetak rekap E-Logbook PDF ber-QR Code.
      */
-    public function exportPdf(InternshipApplication $application): mixed
+    public function exportPdf(Request $request, InternshipApplication $application): mixed
     {
         $user = Auth::user();
 
-        // Mahasiswa hanya bisa print milik sendiri; mentor & DPL bisa akses semua yg dibimbingnya
-        if ($user->role === 'mahasiswa' && !$application->group->members()->where('user_id', $user->id)->exists()) {
+        if ($user->role === 'mahasiswa') {
+            if (!$application->group->members()->where('user_id', $user->id)->exists()) {
+                abort(403);
+            }
+        } elseif ($user->role === 'mentor_mitra') {
+            if ($application->mentor_id !== $user->id) {
+                abort(403);
+            }
+        } elseif ($user->role === 'dpl') {
+            if ($application->dpl_id !== $user->id) {
+                abort(403);
+            }
+        } elseif (!in_array($user->role, ['koordinator', 'tu', 'kaprodi'])) {
             abort(403);
         }
 
-        // Jika mentor, pastikan adalah mentor_id pengajuan ini
-        if ($user->role === 'mentor_mitra' && $application->mentor_id !== $user->id) {
-            abort(403);
+        $logbookQuery = DailyLogbook::where('application_id', $application->id);
+        if ($user->role === 'mahasiswa') {
+            $logbookQuery->where('user_id', $user->id);
+            $targetStudent = $user;
+        } elseif ($request->filled('student_id')) {
+            $logbookQuery->where('user_id', (int) $request->input('student_id'));
+            $targetStudent = \App\Models\User::find($request->input('student_id')) ?? $application->group->leader;
+        } else {
+            $targetStudent = $application->group->leader ?? $user;
         }
 
-        $logbooks = DailyLogbook::where('application_id', $application->id)
-            ->where('user_id', $user->id)
-            ->orderBy('date')
-            ->get();
+        $logbooks = $logbookQuery->orderBy('date')->get();
 
-        $qrCode = "https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=" . urlencode(url("/verify-letter/" . \Illuminate\Support\Str::upper(\Illuminate\Support\Str::random(10))));
+        $verifyCode = Str::upper(Str::random(12));
+        $verifyUrl  = url("/verify-letter/{$verifyCode}");
+        $qrCode     = 'data:image/svg+xml;base64,' . QrCodeService::svgBase64($verifyUrl, 95);
+
+        DocumentVerification::updateOrCreate(
+            ['verification_code' => $verifyCode],
+            [
+                'document_type'   => 'rekap_logbook',
+                'document_title'  => 'Rekap E-Logbook Magang',
+                'document_number' => 'LOG/' . now()->format('Ymd') . "/{$application->id}",
+                'user_id'         => $targetStudent?->id ?? $user->id,
+                'student_name'    => $targetStudent?->name ?? $user->name,
+                'student_nim'     => $targetStudent?->nim ?? '-',
+                'student_prodi'   => $targetStudent?->prodi ?? 'Teknik Informatika',
+                'company_name'    => $application->company?->name ?? 'Mitra Program Magang',
+                'signatory_name'  => $application->mentor?->name ?? $user->name,
+                'signatory_title' => 'Mentor Industri / DPL',
+                'issued_at'       => now(),
+                'metadata'        => ['application_id' => $application->id],
+            ]
+        );
 
         $pdf = Pdf::loadView('logbook.print_pdf', [
             'logbooks'    => $logbooks,
-            'application' => $application->load(['user', 'company', 'mentor', 'dpl']),
+            'application' => $application->load(['group.leader', 'company', 'mentor', 'dpl']),
+            'student'     => $targetStudent,
+            'verifyCode'  => $verifyCode,
             'qrCode'      => $qrCode,
         ])->setPaper('a4', 'portrait');
 
-        $filename = "rekap-logbook-{$user->id}-" . now()->format('Ymd') . '.pdf';
+        $filename = "rekap-logbook-{$application->id}-" . now()->format('Ymd') . '.pdf';
         return response($pdf->output(), 200, [
             'Content-Type'        => 'application/pdf',
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",

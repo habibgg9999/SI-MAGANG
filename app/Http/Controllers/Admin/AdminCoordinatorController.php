@@ -63,6 +63,46 @@ class AdminCoordinatorController extends Controller
         // Jumlah usulan instansi yang pending review
         $pendingRequestsCount = CompanyRequest::pending()->count();
 
+        // Permintaan pembatalan magang (baik menunggu respon instansi maupun setelah diterima)
+        $cancelRequests = InternshipApplication::whereIn('status', ['menunggu', 'diterima'])
+            ->whereNotNull('cancel_requested_at')
+            ->with(['group.leader', 'company'])
+            ->latest('cancel_requested_at')
+            ->get();
+
+        // LOA diterima yang menunggu verifikasi Koordinator & pembuatan akun Mentor
+        $pendingLoas = InternshipApplication::whereNotNull('loa_file')
+            ->whereNull('mentor_id')
+            ->where(function ($q) {
+                $q->where('status', 'menunggu')
+                  ->orWhere(function ($q2) {
+                      $q2->where('status', 'diterima')
+                         ->where('notes', 'like', '%[MENTOR_DATA]%');
+                  });
+            })
+            ->with(['group.leader', 'company'])
+            ->latest('loa_uploaded_at')
+            ->get();
+
+        // Berkas kelompok (ketua) atau mahasiswa individu yang menunggu verifikasi koordinator
+        $pendingDocuments = \App\Models\InitialStudentDocument::with([
+                'user.activeGroups.activeMembers.user.initialDocument',
+                'user.activeGroups.latestApplication.company',
+            ])
+            ->where(function ($q) {
+                $q->where('status', 'submitted')
+                  ->orWhere(function ($q2) {
+                      $q2->where('status', 'draft')->whereNotNull('proposal_file');
+                  });
+            })
+            ->latest()
+            ->get()
+            ->filter(function ($doc) {
+                $group = $doc->user?->currentActiveGroup();
+                return !$group || $group->leader_id === $doc->user_id;
+            })
+            ->values();
+
         return view('admin.dashboard', compact(
             'totalStudents',
             'placedStudents',
@@ -73,7 +113,10 @@ class AdminCoordinatorController extends Controller
             'pendingGroups',
             'companyDistribution',
             'hangingApplications',
-            'pendingRequestsCount'
+            'pendingDocuments',
+            'pendingRequestsCount',
+            'cancelRequests',
+            'pendingLoas'
         ));
     }
 

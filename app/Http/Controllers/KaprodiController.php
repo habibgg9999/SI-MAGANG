@@ -23,10 +23,21 @@ class KaprodiController extends Controller
 
     public function dashboard()
     {
-        // ── Statistik Eksekutif ────────────────────────────────────────────
-        $totalMahasiswa  = User::where('role', 'mahasiswa')->count();
-        $totalDiterima   = InternshipApplication::where('status', 'diterima')->count();
-        $placementRate   = $totalMahasiswa > 0
+        // ── Statistik Eksekutif (scoped ke prodi Kaprodi jika tersedia) ────
+        $kaprodiProdi   = Auth::user()?->prodi;
+        $studentQuery   = User::where('role', 'mahasiswa')
+            ->when($kaprodiProdi, fn($q) => $q->where('prodi', $kaprodiProdi));
+        $totalMahasiswa = (clone $studentQuery)->count();
+        $totalDiterima  = \App\Models\GroupMember::where('status', 'aktif')
+            ->when($kaprodiProdi, fn($q) => $q->whereHas('user', fn($u) => $u->where('prodi', $kaprodiProdi)))
+            ->whereIn('group_id', function ($query) {
+                $query->select('group_id')
+                    ->from('internship_applications')
+                    ->where('status', 'diterima');
+            })
+            ->distinct('user_id')
+            ->count('user_id');
+        $placementRate  = $totalMahasiswa > 0
             ? round(($totalDiterima / $totalMahasiswa) * 100, 1)
             : 0;
 
@@ -117,7 +128,7 @@ class KaprodiController extends Controller
     public function academicReport(Request $request)
     {
         $angkatan = $request->input('angkatan');
-        $prodi    = $request->input('prodi');
+        $prodi    = $request->has('prodi') ? $request->input('prodi') : Auth::user()?->prodi;
 
         // Ambil semua mahasiswa yang sudah diterima/selesai
         $query = User::where('role', 'mahasiswa')
@@ -260,9 +271,11 @@ class KaprodiController extends Controller
     public function exportAcademicPdf(Request $request)
     {
         $angkatan = $request->input('angkatan');
+        $prodi    = $request->has('prodi') ? $request->input('prodi') : Auth::user()?->prodi;
 
         $students = User::where('role', 'mahasiswa')
             ->when($angkatan, fn($q) => $q->where('angkatan', $angkatan))
+            ->when($prodi, fn($q) => $q->where('prodi', 'like', "%{$prodi}%"))
             ->whereHas('groupMembers', function ($q) {
                 $q->whereHas('group', function ($g) {
                     $g->whereHas('applications', fn($a) => $a->whereIn('status', ['diterima', 'selesai']));

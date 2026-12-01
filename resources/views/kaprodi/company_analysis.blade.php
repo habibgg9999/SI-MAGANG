@@ -1,19 +1,19 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Analisis Instansi — Kaprodi')
 
 @section('content')
-<div class="min-h-screen" style="background-color: #F8FAF6;">
+<div class="min-h-screen" style="background-color: #F8FAFC;">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
         {{-- Header --}}
         <div class="mb-6">
             <div class="flex items-center gap-2 mb-1">
-                <a href="{{ route('kaprodi.dashboard') }}" class="text-sm font-medium hover:underline" style="color: #0E3D32;">
+                <a href="{{ route('kaprodi.dashboard') }}" class="text-sm font-medium hover:underline" style="color: #4338ca;">
                     ← Dashboard
                 </a>
             </div>
-            <h1 class="text-2xl font-bold" style="color: #0E3D32;">Analisis Instansi Mitra</h1>
+            <h1 class="text-2xl font-bold" style="color: #4338ca;">Analisis Instansi Mitra</h1>
             <p class="text-sm text-gray-500 mt-0.5">Distribusi mahasiswa & kualitas penilaian per instansi</p>
         </div>
 
@@ -22,7 +22,7 @@
 
             {{-- Top 5 by Kuantitas --}}
             <div class="bg-white rounded-3xl p-6 shadow-sm">
-                <h2 class="text-base font-bold mb-4" style="color: #0E3D32;">
+                <h2 class="text-base font-bold mb-4" style="color: #4338ca;">
                     🏆 Top 5 — Terbanyak Mahasiswa
                 </h2>
                 @forelse($top5Quantity as $i => $item)
@@ -30,11 +30,11 @@
                 <div class="mb-3">
                     <div class="flex justify-between text-xs text-gray-600 mb-1">
                         <span class="font-medium">{{ $item['company']->name }}</span>
-                        <span class="font-bold" style="color: #0E3D32;">{{ $item['mahasiswa'] }} mhs</span>
+                        <span class="font-bold" style="color: #4338ca;">{{ $item['mahasiswa'] }} mhs</span>
                     </div>
                     <div class="h-5 bg-gray-100 rounded-full overflow-hidden">
                         <div class="h-full rounded-full flex items-center pl-2 text-xs text-white font-semibold"
-                             style="width: {{ round(($item['mahasiswa']/$maxQ)*100) }}%; background-color: #0E3D32; min-width: 2rem;">
+                             style="width: {{ round(($item['mahasiswa']/$maxQ)*100) }}%; background-color: #4338ca; min-width: 2rem;">
                         </div>
                     </div>
                 </div>
@@ -45,7 +45,7 @@
 
             {{-- Top 5 by Kualitas --}}
             <div class="bg-white rounded-3xl p-6 shadow-sm">
-                <h2 class="text-base font-bold mb-4" style="color: #0E3D32;">
+                <h2 class="text-base font-bold mb-4" style="color: #4338ca;">
                     ⭐ Top 5 — Nilai Rata-rata Tertinggi
                 </h2>
                 @forelse($top5Quality as $i => $item)
@@ -69,11 +69,11 @@
         {{-- Distribusi Bidang --}}
         @if($fieldDistribution->isNotEmpty())
         <div class="bg-white rounded-3xl p-6 shadow-sm mb-8">
-            <h2 class="text-base font-bold mb-4" style="color: #0E3D32;">Distribusi Bidang Instansi</h2>
+            <h2 class="text-base font-bold mb-4" style="color: #4338ca;">Distribusi Bidang Instansi</h2>
             <div class="flex flex-wrap gap-2">
                 @foreach($fieldDistribution as $field => $count)
                 <span class="px-3 py-1.5 rounded-full text-xs font-semibold"
-                      style="background-color: #EAF2EC; color: #0E3D32;">
+                      style="background-color: #e2e8f0; color: #4338ca;">
                     {{ $field ?: 'Tidak Tercantum' }}
                     <span class="ml-1 font-bold">{{ $count }}</span>
                 </span>
@@ -95,11 +95,11 @@
             @else
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
-                    <thead style="background-color: #EAF2EC;">
+                    <thead style="background-color: #e2e8f0;">
                         <tr>
                             @foreach(['Nama Instansi','Kota','Tipe','Bidang','Mahasiswa','Avg Nilai','Kualitas'] as $col)
                             <th class="px-4 py-3 text-left text-xs font-semibold whitespace-nowrap"
-                                style="color: #0E3D32;">{{ $col }}</th>
+                                style="color: #4338ca;">{{ $col }}</th>
                             @endforeach
                         </tr>
                     </thead>
@@ -121,14 +121,14 @@
                             <td class="px-4 py-3 text-gray-600">{{ $item['company']->city ?? '—' }}</td>
                             <td class="px-4 py-3">
                                 <span class="text-xs px-2 py-1 rounded-full font-medium"
-                                      style="background-color: #EAF2EC; color: #0E3D32;">
+                                      style="background-color: #e2e8f0; color: #4338ca;">
                                     {{ $item['company']->type ?? '—' }}
                                 </span>
                             </td>
                             <td class="px-4 py-3 text-gray-600 max-w-[12rem] truncate">
                                 {{ $item['company']->field ?? '—' }}
                             </td>
-                            <td class="px-4 py-3 text-center font-bold" style="color: #0E3D32;">
+                            <td class="px-4 py-3 text-center font-bold" style="color: #4338ca;">
                                 {{ $item['mahasiswa'] }}
                             </td>
                             <td class="px-4 py-3 text-center font-semibold text-gray-700">

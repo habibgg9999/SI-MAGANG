@@ -39,6 +39,7 @@ class User extends Authenticatable
         'sks_lulus',
         'ipk',
         'role',
+        'is_active',
         'password',
         'avatar',
         'company_id',

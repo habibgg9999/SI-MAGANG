@@ -1,25 +1,25 @@
-@extends('layouts.app')
+﻿@extends('layouts.app')
 
 @section('title', 'Laporan Akademik — Kaprodi')
 
 @section('content')
-<div class="min-h-screen" style="background-color: #F8FAF6;">
+<div class="min-h-screen" style="background-color: #F8FAFC;">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
 
         {{-- Header --}}
         <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
                 <div class="flex items-center gap-2 mb-1">
-                    <a href="{{ route('kaprodi.dashboard') }}" class="text-sm font-medium hover:underline" style="color: #0E3D32;">
+                    <a href="{{ route('kaprodi.dashboard') }}" class="text-sm font-medium hover:underline" style="color: #4338ca;">
                         ← Dashboard
                     </a>
                 </div>
-                <h1 class="text-2xl font-bold" style="color: #0E3D32;">Laporan Akademik</h1>
+                <h1 class="text-2xl font-bold" style="color: #4338ca;">Laporan Akademik</h1>
                 <p class="text-sm text-gray-500 mt-0.5">Rekap nilai seluruh mahasiswa program magang</p>
             </div>
             <a href="{{ route('kaprodi.export_pdf', ['angkatan' => $angkatan]) }}"
                class="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white rounded-full"
-               style="background-color: #0E3D32;" target="_blank">
+               style="background-color: #4338ca;" target="_blank">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                           d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414A1 1 0 0119 9.414V19a2 2 0 01-2 2z"/>
@@ -35,7 +35,7 @@
                     <label class="block text-xs font-medium text-gray-500 mb-1">Angkatan</label>
                     <select name="angkatan"
                             class="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2"
-                            style="--tw-ring-color: #0E3D32;">
+                            style="--tw-ring-color: #4338ca;">
                         <option value="">Semua Angkatan</option>
                         @foreach($angkatanOptions as $opt)
                         <option value="{{ $opt }}" @selected($opt == $angkatan)>{{ $opt }}</option>
@@ -46,11 +46,11 @@
                     <label class="block text-xs font-medium text-gray-500 mb-1">Program Studi</label>
                     <input type="text" name="prodi" value="{{ $prodi }}" placeholder="cari prodi..."
                            class="border border-gray-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2"
-                           style="--tw-ring-color: #0E3D32;">
+                           style="--tw-ring-color: #4338ca;">
                 </div>
                 <button type="submit"
                         class="px-4 py-2 text-sm font-semibold text-white rounded-full"
-                        style="background-color: #0E3D32;">
+                        style="background-color: #4338ca;">
                     Terapkan Filter
                 </button>
                 @if($angkatan || $prodi)
@@ -76,11 +76,11 @@
             @else
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
-                    <thead style="background-color: #EAF2EC;">
+                    <thead style="background-color: #e2e8f0;">
                         <tr>
                             @foreach(['NIM','Nama','Instansi','Mentor','DPL','Nilai Mentor','Nilai DPL','Nilai Akhir','Huruf Mutu','SKS Konversi'] as $col)
                             <th class="px-4 py-3 text-left text-xs font-semibold whitespace-nowrap"
-                                style="color: #0E3D32;">{{ $col }}</th>
+                                style="color: #4338ca;">{{ $col }}</th>
                             @endforeach
                         </tr>
                     </thead>
@@ -119,7 +119,7 @@
                             <td class="px-4 py-3 text-center font-medium text-gray-700">
                                 {{ $eval?->dpl_final_score ? number_format($eval->dpl_final_score, 2) : '—' }}
                             </td>
-                            <td class="px-4 py-3 text-center font-bold" style="color: #0E3D32;">
+                            <td class="px-4 py-3 text-center font-bold" style="color: #4338ca;">
                                 {{ $eval?->final_combined_score ? number_format($eval->final_combined_score, 2) : '—' }}
                             </td>
                             <td class="px-4 py-3 text-center">

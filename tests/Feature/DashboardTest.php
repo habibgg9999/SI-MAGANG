@@ -66,7 +66,7 @@ class DashboardTest extends TestCase
         $response->assertSee('CyberOps Alpha');
         $response->assertSee('PT Telekomunikasi Indonesia');
         $response->assertSee('Menunggu Balasan');
-        $response->assertSee('Tahap 3 dari 4');
-        $response->assertSee('WhatsApp');
+        $response->assertSee('Tahap 2 dari 4');
+        $response->assertSee('Sedang ditinjau Koordinator');
     }
 }
