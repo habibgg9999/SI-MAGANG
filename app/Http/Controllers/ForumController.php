@@ -17,11 +17,6 @@ class ForumController extends Controller
      */
     public function index(Request $request): View
     {
-        $currentUser = Auth::user();
-        if (!$currentUser && app()->environment('local')) {
-            $currentUser = \App\Models\User::where('name', 'LIKE', '%Aditya%')->first();
-        }
-
         $filters = [
             'search' => $request->query('search'),
             'type'   => $request->query('type'), // cari_anggota, cari_kelompok, or null (semua)
@@ -92,9 +87,6 @@ class ForumController extends Controller
     public function create(Request $request): View|RedirectResponse
     {
         $currentUser = Auth::user();
-        if (!$currentUser && app()->environment('local')) {
-            $currentUser = \App\Models\User::where('name', 'LIKE', '%Aditya%')->first();
-        }
         if (!$currentUser) {
             return redirect()->route('forum.index')
                 ->with('error', 'Silakan masuk/login terlebih dahulu untuk membuat postingan forum.');
@@ -142,7 +134,7 @@ class ForumController extends Controller
         $slots = $validated['slots_needed'] ?? 1;
 
         if ($validated['type'] === 'cari_anggota') {
-            // VALIDASI: Tipe cari_anggota dibuat oleh ketua kelompok yang slot anggotanya belum penuh
+            // VALIDASI: Tipe cari_anggota dibuat oleh ketua kelompok yang slot anggotanya belum penuh & belum mengajukan
             $myGroup = $user->currentActiveGroup();
             if (!$myGroup || $myGroup->leader_id !== $user->id) {
                 return back()->withInput()->with('error', 'Postingan "Cari Anggota" hanya dapat dibuat oleh Ketua Kelompok yang aktif.');
@@ -152,10 +144,18 @@ class ForumController extends Controller
                 return back()->withInput()->with('error', "Kelompok Anda ({$myGroup->name}) sudah mencapai kapasitas maksimal ({$myGroup->max_members} anggota).");
             }
 
+            if ($myGroup->hasBlockingApplication()) {
+                return back()->withInput()->with('error', "Kelompok Anda ({$myGroup->name}) sudah memiliki pengajuan magang (Menunggu/Diterima/Selesai) sehingga tidak dapat mencari anggota baru.");
+            }
+
             $groupId = $myGroup->id;
             $remainingSlots = $myGroup->max_members - $myGroup->activeMembers()->count();
             $slots = min($slots, max(1, $remainingSlots));
         } else {
+            // VALIDASI: Mahasiswa yang sudah tergabung di kelompok aktif dilarang membuat post cari_kelompok
+            if ($user->hasActiveGroup()) {
+                return back()->withInput()->with('error', 'Anda sudah tergabung dalam kelompok aktif dan tidak dapat membuat postingan "Cari Kelompok".');
+            }
             // Tipe cari_kelompok dibuat oleh mahasiswa solo/mandiri
             $groupId = null;
             $slots = 1;

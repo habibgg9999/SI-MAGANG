@@ -89,7 +89,7 @@ class CompanyRadarTest extends TestCase
 
         $response->assertStatus(200);
         $response->assertSee($diskominfo->name);
-        $response->assertSee('DevForce Alpha');
+        $response->assertSee('Tim Nusantara SPBE');
         $response->assertSee('DITERIMA');
     }
 

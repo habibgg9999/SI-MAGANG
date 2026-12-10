@@ -57,6 +57,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/company-requests', [CompanyRequestController::class, 'index'])->name('company-requests.index');
     Route::get('/company-requests/create', [CompanyRequestController::class, 'create'])->name('company-requests.create');
     Route::post('/company-requests', [CompanyRequestController::class, 'store'])->name('company-requests.store');
+    Route::get('/company-requests/{companyRequest}/offer-letter', [CompanyRequestController::class, 'downloadOfferLetter'])->name('company-requests.offer-letter');
 
     // Nilai & Transkrip Magang Mahasiswa
     Route::get('/my-evaluations', [StudentEvaluationController::class, 'index'])->name('student.evaluations.index');

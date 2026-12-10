@@ -1,210 +1,214 @@
-﻿@extends('layouts.app')
-@section('title', 'Detail Mahasiswa – TU SIMAGANG')
+@extends('layouts.app')
+
+@section('title', 'Detail Mahasiswa — TU SIMAGANG')
 
 @section('content')
-<div style="background:#F8FAFC; min-height:100vh;" class="px-4 py-8">
-<div class="max-w-5xl mx-auto space-y-6">
-
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
     {{-- Header --}}
-    <div class="flex items-center gap-4">
-        <a href="{{ route('tu.students') }}"
-           class="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border transition hover:opacity-80"
-           style="border-color:#4338ca; color:#4338ca;">
-            ← Kembali
-        </a>
-        <div>
-            <h1 class="text-xl font-black" style="color:#4338ca;">Detail Mahasiswa</h1>
-            <p class="text-xs text-slate-500">{{ $user->name }}</p>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="min-w-0 space-y-1.5">
+            <a href="{{ route('tu.students') }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors">
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                </svg>
+                Kembali ke Daftar Mahasiswa
+            </a>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600">Admin Tata Usaha (TU)</p>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Detail Mahasiswa</h1>
+            <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Ringkasan biodata, kelengkapan dokumen, penempatan instansi, dan rekap nilai <span class="font-medium text-slate-800">{{ $user->name }}</span>.</p>
         </div>
     </div>
 
-    {{-- Profil & Akademik --}}
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-
+    {{-- Profil & Status Dokumen --}}
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
         {{-- Profil Card --}}
-        <div class="rounded-3xl p-6 shadow-sm md:col-span-1" style="background:white; border:1px solid #e2e8f0;">
-            <div class="flex flex-col items-center text-center">
-                <div class="w-20 h-20 rounded-full flex items-center justify-center text-3xl font-black text-white mb-4"
-                     style="background:#4338ca;">
+        <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-6">
+            <div class="flex flex-col items-center text-center min-w-0">
+                <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl font-bold mb-3 shadow-xs shrink-0">
                     {{ strtoupper(substr($user->name, 0, 1)) }}
                 </div>
-                <h2 class="font-black text-slate-900 text-base">{{ $user->name }}</h2>
-                <p class="text-xs text-slate-500 mt-0.5">{{ $user->email }}</p>
-                <div class="mt-3 w-full space-y-2 text-left">
-                    <div class="flex justify-between text-xs">
-                        <span class="text-slate-400 font-semibold">NIM</span>
-                        <span class="font-bold text-slate-800 font-mono">{{ $user->nim ?? '-' }}</span>
+                <h2 class="text-base font-semibold tracking-normal text-slate-900 break-words max-w-full">{{ $user->name }}</h2>
+                <p class="text-xs text-slate-500 mt-0.5 break-all max-w-full">{{ $user->email }}</p>
+
+                <div class="mt-5 pt-4 border-t border-slate-100 w-full space-y-2.5 text-left text-xs">
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-500">NIM</span>
+                        <span class="font-semibold font-mono tabular-nums text-slate-800">{{ $user->nim ?? '-' }}</span>
                     </div>
-                    <div class="flex justify-between text-xs">
-                        <span class="text-slate-400 font-semibold">Prodi</span>
-                        <span class="font-bold text-slate-800">{{ $user->prodi ?? '-' }}</span>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-500">Program Studi</span>
+                        <span class="font-medium text-slate-800 text-right break-words">{{ $user->prodi ?? '-' }}</span>
                     </div>
-                    <div class="flex justify-between text-xs">
-                        <span class="text-slate-400 font-semibold">Angkatan</span>
-                        <span class="font-bold text-slate-800">{{ $user->angkatan ?? '-' }}</span>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-500">Angkatan</span>
+                        <span class="font-semibold font-sans tabular-nums text-slate-800">{{ $user->angkatan ?? '-' }}</span>
                     </div>
-                    <div class="flex justify-between text-xs">
-                        <span class="text-slate-400 font-semibold">Semester</span>
-                        <span class="font-bold text-slate-800">{{ $user->semester ?? '-' }}</span>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-500">Semester</span>
+                        <span class="font-semibold font-sans tabular-nums text-slate-800">{{ $user->semester ?? '-' }}</span>
                     </div>
-                    <div class="flex justify-between text-xs">
-                        <span class="text-slate-400 font-semibold">Total Logbook</span>
-                        <span class="font-bold text-slate-800">{{ $logbookCount }} entri</span>
+                    <div class="flex justify-between gap-2">
+                        <span class="text-slate-500">Total Logbook</span>
+                        <span class="font-semibold font-sans tabular-nums text-indigo-600">{{ $logbookCount }} entri</span>
                     </div>
                 </div>
             </div>
         </div>
 
-        {{-- Status & Dokumen --}}
-        <div class="md:col-span-2 space-y-5">
+        {{-- Timeline Status Dokumen --}}
+        <div class="min-w-0 md:col-span-2 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-6 space-y-4">
+            <h3 class="text-base font-semibold tracking-normal text-slate-900">Status Dokumen Persyaratan</h3>
 
-            {{-- Timeline Status Dokumen --}}
-            <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
-                <h3 class="font-black text-sm mb-4" style="color:#4338ca;">📄 Status Dokumen Persyaratan</h3>
-                @php $doc = $user->initialDocument; @endphp
-                @if($doc)
-                <div class="space-y-3">
-                    @php
-                        $steps = [
-                            ['status' => 'draft', 'label' => 'Draft', 'icon' => '📝', 'desc' => 'Dokumen sedang disiapkan'],
-                            ['status' => 'submitted', 'label' => 'Submitted', 'icon' => '📤', 'desc' => 'Menunggu verifikasi koordinator'],
-                            ['status' => 'verified_koordinator', 'label' => 'Terverifikasi Koordinator', 'icon' => '✅', 'desc' => 'Siap diteruskan ke CDC'],
-                            ['status' => 'approved_cdc', 'label' => 'Disetujui CDC', 'icon' => '🎉', 'desc' => 'Surat pengantar diterbitkan'],
-                        ];
-                        $currentIdx = match($doc->status) {
-                            'draft' => 0, 'submitted' => 1, 'verified_koordinator' => 2, 'approved_cdc' => 3, 'rejected' => -1, default => -1
-                        };
-                    @endphp
+            @php $doc = $user->initialDocument; @endphp
+            @if($doc)
+                @php
+                    $steps = [
+                        ['status' => 'draft', 'label' => 'Draf Awal', 'desc' => 'Dokumen sedang disiapkan'],
+                        ['status' => 'submitted', 'label' => 'Diajukan', 'desc' => 'Menunggu verifikasi Koordinator Magang Program Studi'],
+                        ['status' => 'verified_koordinator', 'label' => 'Terverifikasi Koordinator', 'desc' => 'Siap diterbitkan Surat Pengantar TU ke CDC'],
+                        ['status' => 'approved_cdc', 'label' => 'Disetujui CDC', 'desc' => 'Surat Permohonan Magang (CDC) diterbitkan'],
+                    ];
+                    $currentIdx = match($doc->status) {
+                        'draft' => 0, 'submitted' => 1, 'verified_koordinator' => 2, 'approved_cdc' => 3, 'rejected' => -1, default => -1
+                    };
+                @endphp
 
-                    @if($doc->status === 'rejected')
-                        <div class="flex items-center gap-3 p-3 rounded-2xl bg-rose-50 border border-rose-100">
-                            <span class="text-xl">❌</span>
-                            <div>
-                                <p class="font-bold text-rose-700 text-sm">Dokumen Ditolak</p>
-                                <p class="text-xs text-rose-500">Mahasiswa perlu mengupload ulang dokumen</p>
-                            </div>
+                @if($doc->status === 'rejected')
+                    <div class="flex items-start gap-3 p-4 rounded-xl bg-rose-50 border border-rose-200/80">
+                        <svg class="w-5 h-5 text-rose-600 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <div>
+                            <p class="font-semibold text-rose-800 text-sm">Dokumen Ditolak</p>
+                            <p class="text-xs text-rose-600 mt-0.5">Mahasiswa perlu mengunggah ulang berkas perbaikan.</p>
                         </div>
-                    @else
-                        @foreach($steps as $si => $step)
-                        @php $done = $si <= $currentIdx; $active = $si === $currentIdx; @endphp
-                        <div class="flex items-center gap-3 p-3 rounded-2xl transition {{ $done ? 'bg-emerald-50 border border-emerald-100' : 'bg-slate-50 border border-slate-100' }}">
-                            <span class="text-xl">{{ $step['icon'] }}</span>
-                            <div class="flex-1">
-                                <p class="font-bold text-sm {{ $done ? 'text-emerald-700' : 'text-slate-400' }}">{{ $step['label'] }}</p>
-                                <p class="text-xs {{ $done ? 'text-emerald-500' : 'text-slate-400' }}">{{ $step['desc'] }}</p>
-                            </div>
-                            @if($done)
-                                <svg class="w-5 h-5 text-emerald-500" fill="currentColor" viewBox="0 0 20 20">
-                                    <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
-                                </svg>
-                            @endif
-                        </div>
-                        @endforeach
-                    @endif
-
-                    {{-- Kelengkapan Berkas --}}
-                    <div class="mt-3 grid grid-cols-2 gap-2 text-xs">
-                        @foreach([
-                            ['label' => 'KRS', 'value' => $doc->krs_file],
-                            ['label' => 'CV', 'value' => $doc->cv_file],
-                            ['label' => 'Proposal', 'value' => $doc->proposal_file],
-                            ['label' => 'Bukti UKT', 'value' => $doc->ukt_proof_file],
-                        ] as $berkas)
-                        <div class="flex items-center gap-2 p-2 rounded-xl {{ $berkas['value'] ? 'bg-emerald-50' : 'bg-rose-50' }}">
-                            <span>{{ $berkas['value'] ? '✅' : '❌' }}</span>
-                            <span class="font-semibold {{ $berkas['value'] ? 'text-emerald-700' : 'text-rose-600' }}">{{ $berkas['label'] }}</span>
-                        </div>
-                        @endforeach
                     </div>
-                </div>
                 @else
-                    <div class="py-6 text-center text-slate-400">
-                        <p class="text-2xl mb-2">📭</p>
-                        <p class="font-semibold text-sm">Belum ada dokumen yang diupload.</p>
+                    <div class="space-y-2.5">
+                        @foreach($steps as $si => $step)
+                            @php $done = $si <= $currentIdx; @endphp
+                            <div class="flex items-center gap-3 p-3 rounded-xl border {{ $done ? 'bg-emerald-50/70 border-emerald-200/80' : 'bg-slate-50/70 border-slate-200/60' }}">
+                                <div class="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 {{ $done ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-500' }}">
+                                    @if($done)
+                                        <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                        </svg>
+                                    @else
+                                        <span class="text-xs font-semibold tabular-nums">{{ $si + 1 }}</span>
+                                    @endif
+                                </div>
+                                <div class="flex-1">
+                                    <p class="font-semibold text-sm {{ $done ? 'text-emerald-900' : 'text-slate-500' }}">{{ $step['label'] }}</p>
+                                    <p class="text-xs {{ $done ? 'text-emerald-700' : 'text-slate-400' }}">{{ $step['desc'] }}</p>
+                                </div>
+                            </div>
+                        @endforeach
                     </div>
                 @endif
-            </div>
 
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
+                    @foreach([
+                        ['label' => 'KRS', 'value' => $doc->krs_file],
+                        ['label' => 'CV', 'value' => $doc->cv_file],
+                        ['label' => 'Proposal', 'value' => $doc->proposal_file],
+                        ['label' => 'Bukti UKT', 'value' => $doc->ukt_proof_file],
+                    ] as $berkas)
+                        <div class="flex items-center gap-2 p-2.5 rounded-xl border text-xs font-medium {{ $berkas['value'] ? 'bg-emerald-50/70 border-emerald-200/70 text-emerald-700' : 'bg-rose-50/70 border-rose-200/70 text-rose-700' }}">
+                            @if($berkas['value'])
+                                <svg class="w-4 h-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            @else
+                                <svg class="w-4 h-4 shrink-0 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                </svg>
+                            @endif
+                            <span>{{ $berkas['label'] }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            @else
+                <div class="py-8 text-center text-slate-400 space-y-1.5">
+                    <p class="font-medium text-sm text-slate-600">Belum ada dokumen yang diunggah.</p>
+                </div>
+            @endif
         </div>
     </div>
 
-    {{-- Info Kelompok & Pengajuan --}}
-    <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
-        <h3 class="font-black text-sm mb-4" style="color:#4338ca;">🏢 Kelompok & Pengajuan Magang</h3>
+    {{-- Kelompok & Pengajuan --}}
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-6 space-y-4">
+        <h3 class="text-base font-semibold tracking-normal text-slate-900">Kelompok &amp; Pengajuan Magang</h3>
         @if($latestApplication)
-        @php $app = $latestApplication; @endphp
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <div class="p-4 rounded-2xl" style="background:#e2e8f0;">
-                <p class="text-xs text-slate-500 font-bold mb-1">Instansi</p>
-                <p class="font-black" style="color:#4338ca;">{{ $app->company?->name ?? '-' }}</p>
-                <p class="text-xs text-slate-400">{{ $app->company?->city ?? '' }}</p>
+            @php $app = $latestApplication; @endphp
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="p-4 rounded-xl bg-slate-50/70 border border-slate-200/70 min-w-0">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Instansi Mitra</p>
+                    <p class="font-semibold text-slate-900 text-sm line-clamp-1">{{ $app->company?->name ?? '-' }}</p>
+                    <p class="text-xs text-slate-500 line-clamp-1">{{ $app->company?->city ?? '' }}</p>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-50/70 border border-slate-200/70">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Status Pengajuan</p>
+                    @php
+                        $appBadge = match($app->status ?? '') {
+                            'menunggu'   => 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20',
+                            'diterima'   => 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20',
+                            'ditolak'    => 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20',
+                            'selesai'    => 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20',
+                            default      => 'bg-slate-100 text-slate-600',
+                        };
+                    @endphp
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 {{ $appBadge }}">
+                        {{ ucfirst($app->status) }}
+                    </span>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-50/70 border border-slate-200/70 min-w-0">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Dosen Pembimbing Lapangan (DPL)</p>
+                    <p class="font-semibold text-slate-800 text-xs line-clamp-1">{{ $app->dpl?->name ?? 'Belum Ditugaskan' }}</p>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-50/70 border border-slate-200/70 min-w-0">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Mentor Industri</p>
+                    <p class="font-semibold text-slate-800 text-xs line-clamp-1">{{ $app->mentor?->name ?? 'Belum Ditugaskan' }}</p>
+                </div>
             </div>
-            <div class="p-4 rounded-2xl" style="background:#e2e8f0;">
-                <p class="text-xs text-slate-500 font-bold mb-1">Status Pengajuan</p>
-                @php
-                    $appBadge = match($app->status ?? '') {
-                        'menunggu'   => 'bg-amber-100 text-amber-700',
-                        'diterima'   => 'bg-emerald-100 text-emerald-700',
-                        'ditolak'    => 'bg-rose-100 text-rose-700',
-                        'dibatalkan' => 'bg-slate-100 text-slate-500',
-                        default      => 'bg-slate-100 text-slate-500',
-                    };
-                @endphp
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold {{ $appBadge }}">
-                    {{ ucfirst($app->status) }}
-                </span>
-            </div>
-            <div class="p-4 rounded-2xl" style="background:#e2e8f0;">
-                <p class="text-xs text-slate-500 font-bold mb-1">DPL</p>
-                <p class="font-bold text-slate-800 text-xs">{{ $app->dpl?->name ?? 'Belum Ditugaskan' }}</p>
-            </div>
-            <div class="p-4 rounded-2xl" style="background:#e2e8f0;">
-                <p class="text-xs text-slate-500 font-bold mb-1">Mentor</p>
-                <p class="font-bold text-slate-800 text-xs">{{ $app->mentor?->name ?? 'Belum Ditugaskan' }}</p>
-            </div>
-        </div>
         @else
-            <div class="py-6 text-center text-slate-400">
-                <p class="text-2xl mb-2">📋</p>
-                <p class="font-semibold text-sm">Belum ada pengajuan magang.</p>
-            </div>
+            <div class="py-6 text-center text-sm text-slate-500">Belum ada pengajuan magang.</div>
         @endif
     </div>
 
     {{-- Nilai Akhir --}}
-    <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
-        <h3 class="font-black text-sm mb-4" style="color:#4338ca;">📊 Nilai Akhir Magang</h3>
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-6 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-base font-semibold tracking-normal text-slate-900">Nilai Akhir Magang</h3>
+            @if($evaluation)
+                <span class="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0">
+                    Konversi SKS: <span class="font-semibold font-sans tabular-nums text-slate-800">{{ $evaluation->mbkm_credits_converted ?? '-' }} SKS</span>
+                </span>
+            @endif
+        </div>
+
         @if($evaluation)
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
-            <div class="p-4 rounded-2xl text-center" style="background:#e2e8f0;">
-                <p class="text-xs text-slate-500 font-bold mb-1">Softskills Mentor</p>
-                <p class="text-2xl font-black" style="color:#4338ca;">{{ $evaluation->mentor_softskills_score ?? '-' }}</p>
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="min-w-0 p-4 rounded-xl bg-slate-50/70 border border-slate-200/70 text-center">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Softskills Mentor</p>
+                    <p class="text-2xl font-bold tracking-tight font-sans tabular-nums text-slate-900">{{ $evaluation->mentor_softskills_score ?? '-' }}</p>
+                </div>
+                <div class="min-w-0 p-4 rounded-xl bg-slate-50/70 border border-slate-200/70 text-center">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Hardskills Mentor</p>
+                    <p class="text-2xl font-bold tracking-tight font-sans tabular-nums text-slate-900">{{ $evaluation->mentor_hardskills_score ?? '-' }}</p>
+                </div>
+                <div class="min-w-0 p-4 rounded-xl bg-slate-50/70 border border-slate-200/70 text-center">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Nilai DPL</p>
+                    <p class="text-2xl font-bold tracking-tight font-sans tabular-nums text-slate-900">{{ $evaluation->dpl_final_score ?? '-' }}</p>
+                </div>
+                <div class="min-w-0 p-4 rounded-xl bg-indigo-50/70 border border-indigo-200 text-center">
+                    <p class="text-[11px] font-semibold uppercase tracking-wider text-indigo-700 mb-1">Nilai Akhir</p>
+                    <p class="text-2xl font-bold tracking-tight font-sans tabular-nums text-indigo-700">{{ $evaluation->final_combined_score ?? '-' }}</p>
+                    <p class="text-xs font-semibold font-sans text-emerald-700 mt-0.5">Mutu: {{ $evaluation->grade_letter ?? '-' }}</p>
+                </div>
             </div>
-            <div class="p-4 rounded-2xl text-center" style="background:#e2e8f0;">
-                <p class="text-xs text-slate-500 font-bold mb-1">Hardskills Mentor</p>
-                <p class="text-2xl font-black" style="color:#4338ca;">{{ $evaluation->mentor_hardskills_score ?? '-' }}</p>
-            </div>
-            <div class="p-4 rounded-2xl text-center" style="background:#e2e8f0;">
-                <p class="text-xs text-slate-500 font-bold mb-1">Nilai DPL</p>
-                <p class="text-2xl font-black" style="color:#4338ca;">{{ $evaluation->dpl_final_score ?? '-' }}</p>
-            </div>
-            <div class="p-4 rounded-2xl text-center border-2" style="border-color:#4338ca; background:#e2e8f0;">
-                <p class="text-xs text-slate-500 font-bold mb-1">Nilai Akhir</p>
-                <p class="text-3xl font-black" style="color:#4338ca;">{{ $evaluation->final_combined_score ?? '-' }}</p>
-                <p class="text-sm font-black text-emerald-600">{{ $evaluation->grade_letter ?? '-' }}</p>
-            </div>
-        </div>
-        <div class="mt-3 text-xs text-slate-400 text-right">
-            SKS Dikonversi: <span class="font-bold text-slate-600">{{ $evaluation->mbkm_credits_converted ?? '-' }} SKS</span>
-        </div>
         @else
-            <div class="py-6 text-center text-slate-400">
-                <p class="text-2xl mb-2">📊</p>
-                <p class="font-semibold text-sm">Nilai akhir belum tersedia.</p>
-            </div>
+            <div class="py-6 text-center text-sm text-slate-500">Nilai akhir belum tersedia.</div>
         @endif
     </div>
-
-</div>
 </div>
 @endsection

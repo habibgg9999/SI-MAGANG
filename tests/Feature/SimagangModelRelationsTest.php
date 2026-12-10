@@ -90,7 +90,7 @@ class SimagangModelRelationsTest extends TestCase
         $this->assertEquals('cari_anggota', $postAnggota->type);
         $this->assertNotNull($postAnggota->user);
         $this->assertNotNull($postAnggota->group);
-        $this->assertEquals('DevForce Alpha', $postAnggota->group->name);
+        $this->assertEquals('CyberShield Squad', $postAnggota->group->name);
 
         $postKelompok = ForumPost::cariKelompok()->first();
         $this->assertNotNull($postKelompok);

@@ -107,6 +107,14 @@ class InternshipApplication extends Model
     }
 
     /**
+     * Laporan akhir magang terkait pengajuan ini.
+     */
+    public function report(): HasOne
+    {
+        return $this->hasOne(InternshipReport::class, 'application_id');
+    }
+
+    /**
      * Scope pengajuan yang masih menunggu konfirmasi.
      */
     public function scopePending(Builder $query): Builder

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\InternshipApplication;
 use App\Models\User;
+use App\Services\FileResponseService;
 use App\Services\QrCodeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -22,14 +23,14 @@ class DplPlottingController extends Controller
     public function index(): View
     {
         // Pengajuan yang diterima dan belum punya DPL
-        $unassigned = InternshipApplication::with(['group.members', 'company'])
+        $unassigned = InternshipApplication::with(['group.activeUsers', 'group.activeMembers.user', 'company'])
             ->where('status', 'diterima')
             ->whereNull('dpl_id')
             ->latest()
             ->get();
 
         // Pengajuan yang sudah punya DPL
-        $assigned = InternshipApplication::with(['group.members', 'company', 'dpl'])
+        $assigned = InternshipApplication::with(['group.activeUsers', 'group.activeMembers.user', 'company', 'dpl'])
             ->where('status', 'diterima')
             ->whereNotNull('dpl_id')
             ->latest()
@@ -70,7 +71,8 @@ class DplPlottingController extends Controller
             // Hapus surat tugas lama jika ada agar tidak menumpuk di storage/notes
             if (preg_match('/\[DPL_LETTER\]:(.+)/', $application->notes ?? '', $oldMatch)) {
                 $oldPath = trim($oldMatch[1]);
-                if ($oldPath !== $letterPath && Storage::disk('public')->exists($oldPath)) {
+                if ($oldPath !== $letterPath) {
+                    Storage::disk('local')->delete($oldPath);
                     Storage::disk('public')->delete($oldPath);
                 }
             }
@@ -114,15 +116,12 @@ class DplPlottingController extends Controller
         preg_match('/\[DPL_LETTER\]:(.+)/', $application->notes ?? '', $matches);
         $path = isset($matches[1]) ? trim($matches[1]) : null;
 
-        if (!$path || !Storage::disk('public')->exists($path)) {
+        if (!$path) {
             return back()->with('error', 'Surat tugas belum tersedia.');
         }
 
-        $filename = basename($path);
-        return response(Storage::disk('public')->get($path), 200, [
-            'Content-Type'        => 'application/pdf',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ]);
+        return FileResponseService::streamFile($path, "Surat_Tugas_DPL_{$application->id}")
+            ?? back()->with('error', 'Surat tugas belum tersedia.');
     }
 
     // ── Helper ───────────────────────────────────────────────────────────────
@@ -137,10 +136,10 @@ class DplPlottingController extends Controller
             $qrCode = QrCodeService::svgBase64($verifyUrl, 95);
 
             $pdf = Pdf::loadView('pdf.surat_tugas_dpl', [
-                'application'    => $application->load(['group.members', 'company']),
+                'application'    => $application->load(['group.activeUsers', 'group.activeMembers.user', 'company']),
                 'dpl'            => $dpl,
                 'company'        => $application->company,
-                'group'          => $application->group()->with('members')->first(),
+                'group'          => $application->group()->with(['activeUsers', 'activeMembers.user'])->first(),
                 'verifyCode'     => $verifyCode,
                 'verifyUrl'      => $verifyUrl,
                 'qrCode'         => $qrCode,
@@ -152,7 +151,7 @@ class DplPlottingController extends Controller
 
             $filename  = "surat-tugas-dpl-{$dpl->id}-app-{$application->id}.pdf";
             $path      = "dpl-letters/{$filename}";
-            Storage::disk('public')->put($path, $pdf->output());
+            Storage::disk('local')->put($path, $pdf->output());
 
             return $path;
         } catch (\Exception $e) {

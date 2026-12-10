@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\InternshipApplication;
 use App\Models\InternshipReport;
+use App\Services\FileResponseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -47,13 +48,13 @@ class InternshipReportController extends Controller
 
         $validated = $request->validate([
             'title'       => ['required', 'string', 'min:5', 'max:255'],
-            'report_file' => ['required', 'file', 'mimes:pdf', 'max:20480'], // max 20MB
+            'report_file' => ['required', 'file', 'mimes:pdf,doc,docx', 'max:20480'], // max 20MB
             'repo_url'    => ['nullable', 'url', 'max:255'],
             'demo_url'    => ['nullable', 'url', 'max:255'],
         ], [
             'title.required'       => 'Judul laporan akhir magang wajib diisi.',
-            'report_file.required' => 'File laporan akhir format PDF wajib diunggah.',
-            'report_file.mimes'    => 'File laporan harus berformat PDF.',
+            'report_file.required' => 'File laporan akhir wajib diunggah.',
+            'report_file.mimes'    => 'File laporan harus berformat PDF, DOC, atau DOCX.',
             'report_file.max'      => 'Ukuran file laporan maksimal 20 MB.',
         ]);
 
@@ -63,7 +64,11 @@ class InternshipReportController extends Controller
             return back()->with('error', 'Laporan akhir tidak dapat diubah karena sudah masuk tahap pendaftaran/penjadwalan sidang.');
         }
 
-        $filePath = $request->file('report_file')->store("reports/{$application->id}", 'local');
+        $filePath = FileResponseService::storePrivateFile(
+            $request->file('report_file'),
+            "reports/{$application->id}",
+            ['pdf', 'doc', 'docx']
+        );
 
         if ($report && $report->report_file) {
             Storage::disk('local')->delete($report->report_file);
@@ -125,7 +130,7 @@ class InternshipReportController extends Controller
 
         $report->update([
             'mentor_approval_status' => $validated['status'],
-            'mentor_feedback'        => $validated['feedback'],
+            'mentor_feedback'        => $validated['feedback'] ?? null,
             'mentor_approved_at'     => $validated['status'] === 'approved' ? now() : null,
         ]);
 
@@ -153,7 +158,7 @@ class InternshipReportController extends Controller
 
         $report->update([
             'dpl_approval_status' => $validated['status'],
-            'dpl_feedback'        => $validated['feedback'],
+            'dpl_feedback'        => $validated['feedback'] ?? null,
             'dpl_approved_at'     => $validated['status'] === 'approved' ? now() : null,
         ]);
 
@@ -294,13 +299,7 @@ class InternshipReportController extends Controller
             return back()->with('error', 'File laporan belum tersedia.');
         }
 
-        if (Storage::disk('local')->exists($path)) {
-            return Storage::disk('local')->response($path);
-        }
-        if (Storage::disk('public')->exists($path)) {
-            return Storage::disk('public')->response($path);
-        }
-
-        return back()->with('error', 'File laporan tidak ditemukan.');
+        return FileResponseService::streamFile($path, "Laporan_Akhir_{$report->id}")
+            ?? back()->with('error', 'File laporan tidak ditemukan.');
     }
 }

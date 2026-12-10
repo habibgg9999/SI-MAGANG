@@ -116,7 +116,7 @@ class EndToEndWorkflowTest extends TestCase
         $this->actingAs($tu)->post(route('tu.documents.issue-cdc-letter', $doc))->assertRedirect();
         $doc->refresh();
         $this->assertNotNull($doc->tu_letter_issued_at);
-        Storage::disk('public')->assertExists($doc->tu_letter_path);
+        Storage::disk('local')->assertExists($doc->tu_letter_path);
 
         // 6a. CDC menolak proposal pada pemeriksaan ulang -> mahasiswa revisi proposal
         $this->actingAs($cdc)->post(route('cdc.reject-document', $doc), [
@@ -137,7 +137,7 @@ class EndToEndWorkflowTest extends TestCase
         $this->actingAs($cdc)->post(route('cdc.issue-letter', $doc))->assertRedirect();
         $doc->refresh();
         $this->assertEquals(InitialStudentDocument::STATUS_APPROVED_CDC, $doc->status);
-        Storage::disk('public')->assertExists($doc->introduction_letter_path);
+        Storage::disk('local')->assertExists($doc->introduction_letter_path);
 
         // Pastikan mahasiswa dapat mengakses /documents/upload & mengunduh surat CDC
         $this->actingAs($leader)->get(route('documents.upload'))->assertStatus(200);

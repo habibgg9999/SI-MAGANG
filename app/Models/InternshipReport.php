@@ -54,6 +54,14 @@ class InternshipReport extends Model
     }
 
     /**
+     * Cek apakah laporan sudah disetujui Mentor Mitra.
+     */
+    public function isApprovedByMentor(): bool
+    {
+        return $this->mentor_approval_status === 'approved';
+    }
+
+    /**
      * Cek apakah laporan sudah disetujui DPL (syarat daftar sidang).
      */
     public function isApprovedByDpl(): bool

@@ -57,12 +57,15 @@ class ApplicationController extends Controller
             return back()->with('error', 'Silakan unggah Proposal Magang terlebih dahulu sebelum mengajukan ke instansi.');
         }
 
+        $applyType = $validated['apply_type'] ?? 'kelompok';
+
         $application = $this->submissionService->submitApplication(
-            groupId: $validated['group_id'],
-            companyId: $validated['company_id'],
+            groupId: isset($validated['group_id']) ? (int) $validated['group_id'] : null,
+            companyId: (int) $validated['company_id'],
             notes: $validated['notes'] ?? null,
             actor: $user,
-            idempotencyKey: $idempotencyKey
+            idempotencyKey: $idempotencyKey,
+            applyType: $applyType
         );
 
         if ($request->expectsJson()) {
@@ -73,13 +76,16 @@ class ApplicationController extends Controller
         }
 
         $company = Company::find($validated['company_id']);
-        $group = Group::find($validated['group_id']);
+        $group = $application->group;
 
         $fallbackRedirect = $request->route('company') 
             ? redirect()->route('companies.show', $validated['company_id']) 
-            : redirect()->route('groups.show', $validated['group_id']);
+            : redirect()->route('groups.show', $group->id);
 
-        $successMsg = "Permohonan magang kelompok '{$group->name}' ke {$company->name} berhasil dikirim! Status: MENUNGGU.";
+        $jalurLabel = $application->apply_type === 'individu'
+            ? 'jalur individu (Solo)'
+            : "kelompok '{$group->name}'";
+        $successMsg = "Permohonan magang {$jalurLabel} ke {$company->name} berhasil dikirim! Status: MENUNGGU.";
         if ($company->quota_status['level'] === 'red') {
             $successMsg .= " (Catatan: Instansi berstatus Merah, konfirmasi seleksi mungkin memerlukan waktu ekstra).";
         }

@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Company extends Model
 {
@@ -94,18 +95,21 @@ class Company extends Model
 
     /**
      * Scope eager calculate kuota terisi & pending via subquery.
+     * Menyertakan status 'selesai' apabila berada dalam periode berjalan.
      */
     public function scopeWithQuotaCounts(Builder $query): Builder
     {
+        $activePeriod = InternshipPeriod::currentActive();
+
         return $query
             ->select('companies.*')
-            ->selectSub(function ($sub) {
+            ->selectSub(function ($sub) use ($activePeriod) {
                 $sub->selectRaw('COALESCE(COUNT(gm.id), 0)')
                     ->from('group_members as gm')
                     ->join('internship_applications as ia', 'ia.group_id', '=', 'gm.group_id')
                     ->whereColumn('ia.company_id', 'companies.id')
-                    ->where('ia.status', 'diterima')
                     ->where('gm.status', 'aktif');
+                self::applyAcceptedQuotaStatusFilter($sub, $activePeriod, 'ia');
             }, 'accepted_members_count')
             ->selectSub(function ($sub) {
                 $sub->selectRaw('COALESCE(COUNT(gm.id), 0)')
@@ -154,7 +158,8 @@ class Company extends Model
     }
 
     /**
-     * Hitung jumlah mahasiswa dari kelompok yang status pengajuannya 'diterima'.
+     * Hitung jumlah mahasiswa dari kelompok yang status pengajuannya 'diterima'
+     * atau 'selesai' dalam periode berjalan.
      */
     public function getAcceptedMembersCountAttribute(): int
     {
@@ -162,14 +167,39 @@ class Company extends Model
             return (int) $this->attributes['accepted_members_count'];
         }
 
+        $activePeriod = InternshipPeriod::currentActive();
+
         return (int) GroupMember::where('status', 'aktif')
-            ->whereIn('group_id', function ($query) {
-                $query->select('group_id')
-                    ->from('internship_applications')
-                    ->where('company_id', $this->id)
-                    ->where('status', 'diterima');
+            ->whereIn('group_id', function ($query) use ($activePeriod) {
+                $query->select('ia.group_id')
+                    ->from('internship_applications as ia')
+                    ->where('ia.company_id', $this->id);
+                self::applyAcceptedQuotaStatusFilter($query, $activePeriod, 'ia');
             })
             ->count();
+    }
+
+    /**
+     * Helper terpadu untuk menghitung status penempatan aktif ('diterima')
+     * serta 'selesai' pada periode berjalan.
+     */
+    private static function applyAcceptedQuotaStatusFilter($query, ?InternshipPeriod $activePeriod, string $prefix = 'ia'): void
+    {
+        $query->where(function ($statusQ) use ($activePeriod, $prefix) {
+            $statusQ->where("{$prefix}.status", 'diterima')
+                ->orWhere(function ($doneQ) use ($activePeriod, $prefix) {
+                    $doneQ->where("{$prefix}.status", 'selesai');
+                    if ($activePeriod && $activePeriod->registration_start && $activePeriod->internship_end) {
+                        $startDate = $activePeriod->internship_start && $activePeriod->internship_start->lt($activePeriod->registration_start)
+                            ? $activePeriod->internship_start
+                            : $activePeriod->registration_start;
+                        $doneQ->whereBetween(
+                            DB::raw("COALESCE({$prefix}.responded_at, {$prefix}.applied_at, {$prefix}.created_at)"),
+                            [$startDate->copy()->startOfDay(), $activePeriod->internship_end->copy()->endOfDay()]
+                        );
+                    }
+                });
+        });
     }
 
     /**

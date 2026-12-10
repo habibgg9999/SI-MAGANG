@@ -107,11 +107,23 @@ class Group extends Model
     }
 
     /**
-     * Scope kelompok yang masih membuka anggota baru.
+     * Scope kelompok yang masih membuka pendaftaran anggota baru
+     * (is_open = true, belum penuh, dan tidak sedang mengajukan/diterima/selesai).
      */
     public function scopeOpen(Builder $query): Builder
     {
-        return $query->where('is_open', true)->where('is_active', true);
+        return $query->where('is_active', true)
+            ->where('is_open', true)
+            ->whereRaw('(SELECT COUNT(*) FROM group_members WHERE group_members.group_id = groups.id AND group_members.status = ?) < groups.max_members', ['aktif'])
+            ->whereDoesntHave('applications', fn (Builder $q) => $q->whereIn('status', ['menunggu', 'diterima', 'selesai']));
+    }
+
+    /**
+     * Cek apakah kelompok memiliki pengajuan yang menutup rekrutmen anggota.
+     */
+    public function hasBlockingApplication(): bool
+    {
+        return $this->applications()->whereIn('status', ['menunggu', 'diterima', 'selesai'])->exists();
     }
 
     /**
@@ -127,7 +139,7 @@ class Group extends Model
      */
     public function canAcceptMoreMembers(): bool
     {
-        return $this->is_open && $this->is_active && !$this->isFull();
+        return $this->is_open && $this->is_active && !$this->isFull() && !$this->hasBlockingApplication();
     }
 
     /**

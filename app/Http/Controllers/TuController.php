@@ -7,6 +7,7 @@ use App\Models\InitialStudentDocument;
 use App\Models\InternshipApplication;
 use App\Models\InternshipEvaluation;
 use App\Models\User;
+use App\Services\FileResponseService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -27,9 +28,11 @@ class TuController extends Controller
             InitialStudentDocument::STATUS_APPROVED_CDC,
         ])->count();
 
-        $dokumenPending = InitialStudentDocument::where('status', InitialStudentDocument::STATUS_SUBMITTED)->count();
+        $dokumenPending = InitialStudentDocument::where('status', InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR)
+            ->whereNull('tu_letter_issued_at')
+            ->count();
 
-        $totalInstansiAktif = Company::count();
+        $totalInstansiAktif = Company::where('is_active', true)->where('is_approved', true)->count();
 
         $mahasiswaSuratPengantar = InitialStudentDocument::where('status', InitialStudentDocument::STATUS_APPROVED_CDC)->count();
 
@@ -46,10 +49,19 @@ class TuController extends Controller
             'nilaiLengkap'
         );
 
-        $recentDocuments = InitialStudentDocument::with('user')
-            ->where('status', '!=', InitialStudentDocument::STATUS_DRAFT)
+        $pendingTuDocuments = InitialStudentDocument::with('user')
+            ->where('status', InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR)
+            ->whereNull('tu_letter_issued_at')
             ->latest()
             ->take(10)
+            ->get();
+
+        $recentDocuments = InitialStudentDocument::with('user')
+            ->where('status', '!=', InitialStudentDocument::STATUS_DRAFT)
+            ->orderByRaw('CASE WHEN tu_letter_path IS NOT NULL OR introduction_letter_path IS NOT NULL THEN 0 ELSE 1 END')
+            ->latest('updated_at')
+            ->latest('id')
+            ->take(20)
             ->get();
 
         $recentApplications = InternshipApplication::with(['group.leader', 'company'])
@@ -57,7 +69,7 @@ class TuController extends Controller
             ->take(10)
             ->get();
 
-        return view('tu.dashboard', compact('stats', 'recentDocuments', 'recentApplications'));
+        return view('tu.dashboard', compact('stats', 'pendingTuDocuments', 'recentDocuments', 'recentApplications'));
     }
 
     // ── Students ─────────────────────────────────────────────────────────────
@@ -134,7 +146,11 @@ class TuController extends Controller
                 ->orWhere('nim', 'like', "%{$search}%"));
         }
 
-        $documents = $query->latest()->paginate(15)->withQueryString();
+        $documents = $query->orderByRaw('CASE WHEN tu_letter_path IS NOT NULL OR introduction_letter_path IS NOT NULL THEN 0 ELSE 1 END')
+            ->latest('updated_at')
+            ->latest('id')
+            ->paginate(20)
+            ->withQueryString();
 
         $docStatuses = [
             InitialStudentDocument::STATUS_DRAFT                => 'Draft',
@@ -161,31 +177,58 @@ class TuController extends Controller
         }
 
         $student = $document->user;
-        $companyName = $student->currentActiveGroup()?->latestApplication?->company?->name ?? 'Instansi Tujuan';
+        if (!$student) {
+            return back()->with('error', 'Data mahasiswa pemilik berkas tidak ditemukan.');
+        }
+
+        $activeGroup = $student->currentActiveGroup();
+        $groupMembers = $activeGroup
+            ? $activeGroup->activeMembers()->with('user')->get()->pluck('user')->filter()
+                ->sortByDesc(fn ($member) => (int) $member->id === (int) $student->id)
+                ->values()
+            : collect([$student])->filter()->values();
+        $companyName = $activeGroup?->latestApplication?->company?->name ?? 'Instansi Tujuan';
 
         $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.surat_pengantar_cdc', [
-            'student'     => $student,
-            'document'    => $document,
-            'companyName' => $companyName,
-            'issuedAt'    => now()->translatedFormat('d F Y'),
-            'issuedBy'    => Auth::user()->name,
+            'student'      => $student,
+            'document'     => $document,
+            'groupMembers' => $groupMembers,
+            'companyName'  => $companyName,
+            'issuedAt'     => now()->translatedFormat('d F Y'),
+            'issuedBy'     => Auth::user()->name,
         ])->setPaper('a4', 'portrait');
 
-        $filename = "surat-pengantar-cdc-{$student->nim}-" . now()->format('YmdHis') . '.pdf';
+        $safeNim     = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($student->nim ?? $student->id)) ?: (string) $student->id;
+        $filename    = "surat-pengantar-cdc-{$safeNim}-" . now()->format('YmdHis') . '.pdf';
         $storagePath = "tu-letters/{$student->id}/{$filename}";
-        \Illuminate\Support\Facades\Storage::disk('public')->put($storagePath, $pdf->output());
+
+        if ($document->tu_letter_path && $document->tu_letter_path !== $storagePath) {
+            \Illuminate\Support\Facades\Storage::disk('local')->delete($document->tu_letter_path);
+            \Illuminate\Support\Facades\Storage::disk('public')->delete($document->tu_letter_path);
+        }
+
+        \Illuminate\Support\Facades\Storage::disk('local')->put($storagePath, $pdf->output());
 
         $document->tu_letter_path = $storagePath;
         $document->tu_letter_issued_at = now();
         $document->save();
 
-        \App\Models\AppNotification::notifyUser(
-            $student->id,
-            'Surat Pengantar TU ke CDC Terbit',
-            'Admin Tata Usaha telah menerbitkan Surat Pengantar ke CDC. Proposal Anda sedang diteruskan untuk pemeriksaan CDC.',
-            'info',
-            route('documents.upload')
-        );
+        // Kirim notifikasi ke pemilik berkas serta seluruh anggota aktif kelompoknya
+        $recipientIds = collect([$student->id]);
+        if ($activeGroup) {
+            $memberIds = $activeGroup->activeMembers()->pluck('user_id');
+            $recipientIds = $recipientIds->merge($memberIds);
+        }
+
+        $recipientIds->filter()->unique()->each(function ($recipientId) use ($companyName) {
+            \App\Models\AppNotification::notifyUser(
+                (int) $recipientId,
+                'Surat Pengantar TU Dikirim ke CDC',
+                "Surat Pengantar TU ke CDC untuk pengajuan ke {$companyName} sudah diterbitkan dan dikirim ke CDC. Saat ini berkas Anda sedang menunggu verifikasi dan penerbitan Surat Permohonan Magang dari CDC.",
+                'info',
+                route('documents.upload')
+            );
+        });
 
         User::where('role', 'cdc')->pluck('id')->each(function ($cdcId) use ($student, $companyName) {
             \App\Models\AppNotification::notifyUser(
@@ -197,26 +240,24 @@ class TuController extends Controller
             );
         });
 
-        return back()->with('success', "Surat Pengantar ke CDC untuk {$student->name} berhasil diterbitkan.");
+        return back()->with('success', "Surat Pengantar ke CDC untuk {$student->name} berhasil diterbitkan, dikirim ke CDC, dan notifikasi telah dikirim ke mahasiswa.");
     }
 
-    public function downloadCdcLetter(InitialStudentDocument $document): Response|\Illuminate\Http\RedirectResponse
+    public function downloadCdcLetter(InitialStudentDocument $document): mixed
     {
         $user = Auth::user();
-        $isStaff = in_array($user->role, ['tu', 'cdc', 'koordinator', 'kaprodi']);
-        if (!$isStaff && $document->user_id !== $user->id) {
+        if (!$document->isAccessibleBy($user, ['tu', 'cdc', 'koordinator', 'kaprodi'])) {
             abort(403);
         }
 
-        if (!$document->tu_letter_path || !\Illuminate\Support\Facades\Storage::disk('public')->exists($document->tu_letter_path)) {
+        if (!$document->tu_letter_path) {
             return back()->with('error', 'File Surat Pengantar TU belum tersedia.');
         }
 
-        $filename = basename($document->tu_letter_path);
-        return response(\Illuminate\Support\Facades\Storage::disk('public')->get($document->tu_letter_path), 200, [
-            'Content-Type'        => 'application/pdf',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ]);
+        $nim = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($document->student?->nim ?? $document->user_id)) ?: (string) $document->user_id;
+
+        return FileResponseService::streamFile($document->tu_letter_path, "Surat_Pengantar_TU_{$nim}")
+            ?? back()->with('error', 'File Surat Pengantar TU belum tersedia.');
     }
 
     // ── Applications ─────────────────────────────────────────────────────────
@@ -236,8 +277,11 @@ class TuController extends Controller
         }
 
         if ($search = $request->input('search')) {
-            $query->whereHas('group.leader', fn ($q) => $q->where('name', 'like', "%{$search}%"))
-                  ->orWhereHas('company', fn ($q) => $q->where('name', 'like', "%{$search}%"));
+            $query->where(function ($q) use ($search) {
+                $q->whereHas('group', fn ($sub) => $sub->where('name', 'like', "%{$search}%"))
+                  ->orWhereHas('group.leader', fn ($sub) => $sub->where('name', 'like', "%{$search}%"))
+                  ->orWhereHas('company', fn ($sub) => $sub->where('name', 'like', "%{$search}%"));
+            });
         }
 
         $applications = $query->latest()->paginate(15)->withQueryString();
@@ -245,6 +289,7 @@ class TuController extends Controller
         $appStatuses = [
             'menunggu'   => 'Menunggu',
             'diterima'   => 'Diterima',
+            'selesai'    => 'Selesai',
             'ditolak'    => 'Ditolak',
             'dibatalkan' => 'Dibatalkan',
         ];

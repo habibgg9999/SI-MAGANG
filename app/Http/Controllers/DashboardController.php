@@ -54,6 +54,9 @@ class DashboardController extends Controller
         }
 
         $latestApp = $myGroup ? $myGroup->latestApplication : null;
+        $leaderDocument = $myGroup
+            ? \App\Models\InitialStudentDocument::where('user_id', $myGroup->leader_id)->latest()->first()
+            : null;
 
         // Hitung Stepper Progress Magang:
         // 1. Bentuk Kelompok
@@ -83,7 +86,8 @@ class DashboardController extends Controller
             'myGroup',
             'latestApp',
             'currentStep',
-            'recommendedCompanies'
+            'recommendedCompanies',
+            'leaderDocument'
         ));
     }
 }

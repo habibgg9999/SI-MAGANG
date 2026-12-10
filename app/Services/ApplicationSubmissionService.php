@@ -6,6 +6,7 @@ use App\Exceptions\IllegalStateTransitionException;
 use App\Exceptions\QuotaExceededException;
 use App\Models\ApplicationStatusLog;
 use App\Models\Company;
+use App\Models\ForumPost;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\InternshipApplication;
@@ -21,12 +22,15 @@ class ApplicationSubmissionService
      * Ajukan pendaftaran magang dengan Distributed Locking, DB Transaction Retry, dan Idempotency Engine.
      */
     public function submitApplication(
-        int $groupId,
+        ?int $groupId,
         int $companyId,
         ?string $notes,
         User $actor,
-        ?string $idempotencyKey = null
+        ?string $idempotencyKey = null,
+        string $applyType = 'kelompok'
     ): InternshipApplication {
+        $effectiveApplyType = in_array($applyType, ['individu', 'kelompok'], true) ? $applyType : 'kelompok';
+
         // 1. Idempotency Check (Pilar 2): Cegah duplicate submission saat network timeout / double-click
         if ($idempotencyKey) {
             $cachedAppId = Cache::get("idempotency_app_submit:{$idempotencyKey}");
@@ -39,11 +43,9 @@ class ApplicationSubmissionService
         $lockKey = "company_quota_lock_{$companyId}";
         $lock = Cache::lock($lockKey, 10);
 
-        return $lock->block(5, function () use ($groupId, $companyId, $notes, $actor, $idempotencyKey) {
+        return $lock->block(5, function () use ($groupId, $companyId, $notes, $actor, $idempotencyKey, $effectiveApplyType) {
             // 3. Database Transaction dengan Retry hingga 5x saat deadlock
-            return DB::transaction(function () use ($groupId, $companyId, $notes, $actor, $idempotencyKey) {
-                // Pessimistic Row Locking pada Group dan Company
-                $group = Group::where('id', $groupId)->lockForUpdate()->firstOrFail();
+            return DB::transaction(function () use ($groupId, $companyId, $notes, $actor, $idempotencyKey, $effectiveApplyType) {
                 $company = Company::where('id', $companyId)->lockForUpdate()->firstOrFail();
 
                 // Validasi Invariant: Perusahaan harus aktif & disetujui
@@ -51,6 +53,44 @@ class ApplicationSubmissionService
                     throw ValidationException::withMessages([
                         'company_id' => 'Instansi tujuan tidak ditemukan, belum disetujui, atau sedang non-aktif.',
                     ]);
+                }
+
+                // Resolusi Kelompok: pakai kelompok yang ada ATAU auto-create kelompok solo untuk jalur individu
+                if ($groupId !== null) {
+                    $group = Group::where('id', $groupId)->lockForUpdate()->firstOrFail();
+                } else {
+                    if ($effectiveApplyType !== 'individu') {
+                        throw ValidationException::withMessages([
+                            'group_id' => 'Kelompok pengusul wajib dipilih.',
+                        ]);
+                    }
+
+                    $lockedActor = User::where('id', $actor->id)->lockForUpdate()->firstOrFail();
+                    if ($lockedActor->hasActiveGroup()) {
+                        $existingGroup = $lockedActor->currentActiveGroup();
+                        throw ValidationException::withMessages([
+                            'group_id' => "Anda sudah tergabung dalam kelompok aktif ('{$existingGroup->name}').",
+                        ]);
+                    }
+
+                    $soloBaseName = 'Individu - ' . $lockedActor->name;
+                    $soloGroupName = $soloBaseName;
+                    $suffix = 1;
+                    while (Group::where('name', $soloGroupName)->exists()) {
+                        $soloGroupName = "{$soloBaseName} ({$suffix})";
+                        $suffix++;
+                    }
+
+                    $group = Group::create([
+                        'name'        => $soloGroupName,
+                        'leader_id'   => $lockedActor->id,
+                        'max_members' => 1,
+                        'is_open'     => false,
+                        'description' => 'Kelompok jalur individu (Solo) - ' . ($lockedActor->prodi ?? 'Mahasiswa'),
+                        'is_active'   => true,
+                    ]);
+
+                    \App\Domain\GroupAggregate::for($group)->addMember($lockedActor);
                 }
 
                 // Validasi Periode Magang & Syarat Akademik (jika ada periode aktif)
@@ -122,6 +162,7 @@ class ApplicationSubmissionService
                     'group_id' => $group->id,
                     'company_id' => $company->id,
                     'status' => 'menunggu',
+                    'apply_type' => $effectiveApplyType,
                     'applied_at' => now(),
                     'responded_at' => null,
                     'notes' => ($notes ?? '') . $warningNote,
@@ -129,13 +170,17 @@ class ApplicationSubmissionService
                 ]);
 
                 // Catat mutasi awal dengan rantai kriptografis
+                $actorRoleLabel = $effectiveApplyType === 'individu' ? 'Mahasiswa Jalur Individu (Solo)' : 'Ketua Kelompok';
                 ApplicationStatusLog::recordMutation(
                     application: $application,
                     statusBefore: null,
                     statusAfter: 'menunggu',
                     actor: $actor,
-                    reason: 'Pengajuan proposal pendaftaran magang awal oleh Ketua Kelompok (' . $actor->name . ')' . $warningNote
+                    reason: "Pengajuan proposal pendaftaran magang awal oleh {$actorRoleLabel} ({$actor->name}){$warningNote}"
                 );
+
+                // Tutup rekrutmen kelompok dan penuhi postingan forum 'cari_anggota' otomatis
+                $this->closeGroupRecruitment($group);
 
                 // Simpan Idempotency Key selama 120 detik (Pilar 2)
                 if ($idempotencyKey) {
@@ -224,6 +269,10 @@ class ApplicationSubmissionService
                 // Eksekusi mutasi status via State Pattern Engine
                 $updatedApp = $lockedApp->transitionTo($targetStatus, $actor, $reason);
 
+                if ($targetStatus === 'diterima' && $lockedApp->group) {
+                    $this->closeGroupRecruitment($lockedApp->group);
+                }
+
                 // Simpan Idempotency Key (120 detik)
                 if ($idempotencyKey) {
                     Cache::put("idempotency_app_status:{$idempotencyKey}", $targetStatus, 120);
@@ -232,5 +281,20 @@ class ApplicationSubmissionService
                 return $updatedApp;
             }, 5);
         });
+    }
+
+    /**
+     * Tutup status pencarian anggota kelompok (is_open = false) dan tandai postingan forum terpenuhi.
+     */
+    private function closeGroupRecruitment(Group $group): void
+    {
+        if ($group->is_open) {
+            $group->update(['is_open' => false]);
+        }
+
+        ForumPost::where('group_id', $group->id)
+            ->where('type', 'cari_anggota')
+            ->where('is_fulfilled', false)
+            ->update(['is_fulfilled' => true]);
     }
 }

@@ -59,11 +59,11 @@ class ForumMatchmakingTest extends TestCase
 
     public function test_group_leader_can_post_cari_anggota(): void
     {
-        $habib = User::where('email', 'habib@mahasiswa.ac.id')->first();
-        $group = Group::where('leader_id', $habib->id)->first();
+        $budi = User::where('email', 'budi@mahasiswa.ac.id')->first();
+        $group = Group::where('leader_id', $budi->id)->first();
         $this->assertNotNull($group);
 
-        $response = $this->actingAs($habib)->post(route('forum.store'), [
+        $response = $this->actingAs($budi)->post(route('forum.store'), [
             'type' => 'cari_anggota',
             'title' => 'Dibutuhkan 1 Backend Go / Laravel',
             'body' => 'Kelompok kami fokus pada integrasi API instansi SPBE.',
@@ -76,7 +76,7 @@ class ForumMatchmakingTest extends TestCase
         $response->assertSessionHas('success');
 
         $this->assertDatabaseHas('forum_posts', [
-            'user_id' => $habib->id,
+            'user_id' => $budi->id,
             'group_id' => $group->id,
             'type' => 'cari_anggota',
             'title' => 'Dibutuhkan 1 Backend Go / Laravel',
@@ -153,20 +153,20 @@ class ForumMatchmakingTest extends TestCase
 
     public function test_author_can_toggle_fulfilled_and_delete_post(): void
     {
-        $habib = User::where('email', 'habib@mahasiswa.ac.id')->first();
-        $post = ForumPost::where('user_id', $habib->id)->first();
+        $budi = User::where('email', 'budi@mahasiswa.ac.id')->first();
+        $post = ForumPost::where('user_id', $budi->id)->first();
         $this->assertNotNull($post);
         $this->assertFalse($post->is_fulfilled);
 
         // 1. Toggle fulfilled
-        $responseToggle = $this->actingAs($habib)->patch(route('forum.toggle', $post));
+        $responseToggle = $this->actingAs($budi)->patch(route('forum.toggle', $post));
         $responseToggle->assertSessionHas('success');
 
         $post->refresh();
         $this->assertTrue($post->is_fulfilled);
 
         // 2. Delete post
-        $responseDelete = $this->actingAs($habib)->delete(route('forum.destroy', $post));
+        $responseDelete = $this->actingAs($budi)->delete(route('forum.destroy', $post));
         $responseDelete->assertSessionHas('success');
 
         $this->assertDatabaseMissing('forum_posts', [

@@ -110,11 +110,12 @@
         <thead>
             <tr>
                 <th width="5%" class="text-center">No</th>
-                <th width="12%" class="text-center">Tanggal</th>
-                <th width="10%" class="text-center">Masuk</th>
-                <th width="10%" class="text-center">Pulang</th>
-                <th width="10%" class="text-center">Status</th>
-                <th width="43%">Deskripsi Kegiatan</th>
+                <th width="11%" class="text-center">Tanggal</th>
+                <th width="8%" class="text-center">Masuk</th>
+                <th width="8%" class="text-center">Pulang</th>
+                <th width="9%" class="text-center">Status</th>
+                <th width="36%">Deskripsi Kegiatan</th>
+                <th width="13%" class="text-center">Foto Bukti</th>
                 <th width="10%" class="text-center">Validasi</th>
             </tr>
         </thead>
@@ -135,11 +136,20 @@
                     <td class="text-center">{{ $log->time_out ? \Illuminate\Support\Str::substr($log->time_out, 0, 5) : '-' }}</td>
                     <td class="text-center {{ $cls }}">{{ ucfirst($log->attendance_status) }}</td>
                     <td>{{ $log->activity_description }}</td>
+                    <td class="text-center">
+                        @if(!empty($log->photo_data_uri))
+                            <img src="{{ $log->photo_data_uri }}" alt="Bukti" style="max-width:56px; max-height:44px; border-radius:4px; border:1px solid #cbd5e1;">
+                        @elseif(!empty($log->photo_proof))
+                            <span style="font-size:8px; color:#475569;">Terlampir di Web</span>
+                        @else
+                            -
+                        @endif
+                    </td>
                     <td class="text-center">{{ $log->is_acknowledged ? 'Diakui' : 'Menunggu' }}</td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="text-center" style="padding: 18px; color: #64748b;">Belum ada entri logbook yang tercatat.</td>
+                    <td colspan="8" class="text-center" style="padding: 18px; color: #64748b;">Belum ada entri logbook yang tercatat.</td>
                 </tr>
             @endforelse
         </tbody>

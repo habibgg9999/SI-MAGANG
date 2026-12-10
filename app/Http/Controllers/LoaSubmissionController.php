@@ -6,6 +6,7 @@ use App\Mail\MentorAccountCreatedMail;
 use App\Models\Company;
 use App\Models\InternshipApplication;
 use App\Models\User;
+use App\Services\FileResponseService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -59,7 +60,7 @@ class LoaSubmissionController extends Controller
 
         $rules = [
             'decision'         => ['nullable', 'in:diterima,ditolak'],
-            'loa_file'         => ['required', 'file', 'mimes:pdf,jpg,png', 'max:5120'],
+            'loa_file'         => ['required', 'file', 'mimes:pdf,jpg,jpeg,png,webp,doc,docx', 'max:5120'],
             'rejection_reason' => ['nullable', 'string', 'max:500'],
         ];
 
@@ -72,7 +73,7 @@ class LoaSubmissionController extends Controller
 
         $request->validate($rules, [
             'loa_file.required' => 'File surat LOA / bukti penolakan wajib diunggah.',
-            'loa_file.mimes'    => 'File harus berformat PDF, JPG, atau PNG.',
+            'loa_file.mimes'    => 'File harus berformat PDF, JPG, JPEG, PNG, WEBP, DOC, atau DOCX.',
         ]);
 
         // Hapus file LOA/bukti lama jika diunggah ulang
@@ -81,8 +82,10 @@ class LoaSubmissionController extends Controller
             Storage::disk('public')->delete($application->loa_file);
         }
 
-        $loaPath = $request->file('loa_file')->store(
-            "loa/{$application->id}", 'local'
+        $loaPath = FileResponseService::storePrivateFile(
+            $request->file('loa_file'),
+            "loa/{$application->id}",
+            ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx']
         );
 
         $application->loa_file        = $loaPath;
@@ -167,6 +170,20 @@ class LoaSubmissionController extends Controller
         // Parsing data mentor dari notes (opsional jika mahasiswa belum mendapat data mentor saat LOA)
         $mentorData = $this->parseMentorData($application->notes);
 
+        // Cek konflik akun mentor terlebih dahulu sebelum mengubah status aplikasi menjadi 'diterima'
+        $mentor = null;
+        if ($mentorData) {
+            $mentor = User::where('email', $mentorData['email'])->first();
+            if ($mentor) {
+                if ($mentor->role !== 'mentor_mitra') {
+                    return back()->with('error', "Email {$mentor->email} sudah terdaftar dengan role '{$mentor->role}' dan tidak dapat dijadikan akun Mentor Mitra.");
+                }
+                if ($mentor->company_id !== null && (int) $mentor->company_id !== (int) $application->company_id) {
+                    return back()->with('error', "Akun Mentor Mitra dengan email {$mentor->email} sudah terikat pada instansi mitra lain dan tidak dapat ditimpa.");
+                }
+            }
+        }
+
         if ($application->status === 'menunggu') {
             try {
                 $submissionService->updateApplicationStatus(
@@ -195,9 +212,6 @@ class LoaSubmissionController extends Controller
             return back()->with('success', 'LOA disetujui dan status pengajuan resmi DITERIMA. Data mentor belum diisi dan dapat dilengkapi menyusul.');
         }
 
-        // Cek apakah akun mentor sudah ada (by email)
-        $mentor = User::where('email', $mentorData['email'])->first();
-
         if (!$mentor) {
             // Auto-create akun mentor dengan password acak
             $randomPassword = Str::password(16, true, true, false);
@@ -220,11 +234,7 @@ class LoaSubmissionController extends Controller
                 // Jangan pernah mencatat password plaintext ke file log
                 \Illuminate\Support\Facades\Log::warning("Mentor account created for {$mentor->email}, but welcome email failed to send: {$e->getMessage()}");
             }
-        } else {
-            if ($mentor->role !== 'mentor_mitra') {
-                return back()->with('error', "Email {$mentor->email} sudah terdaftar dengan role '{$mentor->role}' dan tidak dapat dijadikan akun Mentor Mitra.");
-            }
-            // Update company_id jika mentor sudah ada
+        } elseif ($mentor->company_id === null) {
             $mentor->company_id = $application->company_id;
             $mentor->save();
         }
@@ -265,14 +275,8 @@ class LoaSubmissionController extends Controller
             return back()->with('error', 'File LOA belum tersedia.');
         }
 
-        if (Storage::disk('local')->exists($path)) {
-            return Storage::disk('local')->response($path);
-        }
-        if (Storage::disk('public')->exists($path)) {
-            return Storage::disk('public')->response($path);
-        }
-
-        return back()->with('error', 'File LOA tidak ditemukan.');
+        return FileResponseService::streamFile($path, "LOA_Kelompok_{$application->id}")
+            ?? back()->with('error', 'File LOA tidak ditemukan.');
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────

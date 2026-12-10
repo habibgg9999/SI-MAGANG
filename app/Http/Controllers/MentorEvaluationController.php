@@ -22,7 +22,7 @@ class MentorEvaluationController extends Controller
         $mentor = Auth::user();
 
         // Ambil semua pengajuan di mana mentor ini ditugaskan
-        $applications = InternshipApplication::with(['group.activeUsers', 'company'])
+        $applications = InternshipApplication::with(['group.activeUsers', 'company', 'report'])
             ->where('mentor_id', $mentor->id)
             ->whereIn('status', ['diterima', 'selesai'])
             ->get();
@@ -30,7 +30,7 @@ class MentorEvaluationController extends Controller
         // Siapkan data mahasiswa + logbook ringkas per mahasiswa
         $students = collect();
         foreach ($applications as $app) {
-            foreach ($app->group->activeUsers as $member) {
+            foreach ($app->group?->activeUsers ?? [] as $member) {
                 $logbookCount = DailyLogbook::where('application_id', $app->id)
                     ->where('user_id', $member->id)->count();
 
@@ -40,6 +40,7 @@ class MentorEvaluationController extends Controller
                 $students->push([
                     'student'      => $member,
                     'application'  => $app,
+                    'report'       => $app->report,
                     'logbook_count' => $logbookCount,
                     'evaluation'   => $evaluation,
                     'is_scored'    => $evaluation && $evaluation->mentor_evaluated_at !== null,
@@ -60,7 +61,7 @@ class MentorEvaluationController extends Controller
         // Data binding ketat
         if ($application->mentor_id !== $mentor->id) abort(403);
 
-        $isMember = $application->group->members()->where('user_id', $student->id)->exists();
+        $isMember = $application->group?->members()->where('user_id', $student->id)->exists() ?? false;
         if (!$isMember) abort(403);
 
         $evaluation = InternshipEvaluation::firstOrNew([
@@ -87,6 +88,9 @@ class MentorEvaluationController extends Controller
     {
         $mentor = Auth::user();
         if ($application->mentor_id !== $mentor->id) abort(403);
+        if (!$application->group || !$application->group->members()->where('user_id', $student->id)->exists()) {
+            abort(403);
+        }
 
         $request->validate([
             'mentor_softskills_score' => ['required', 'integer', 'min:0', 'max:100'],
@@ -273,7 +277,7 @@ class MentorEvaluationController extends Controller
 
         $records = collect();
         foreach ($applications as $app) {
-            foreach ($app->group->activeUsers as $student) {
+            foreach ($app->group?->activeUsers ?? [] as $student) {
                 $eval = InternshipEvaluation::where('application_id', $app->id)
                     ->where('student_id', $student->id)
                     ->first();

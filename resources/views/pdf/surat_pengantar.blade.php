@@ -80,12 +80,46 @@
 </div>
 
 <table class="identitas">
-  <tr><td class="label">Nama</td><td class="titik">:</td><td><strong>{{ $student->name }}</strong></td></tr>
-  <tr><td class="label">NIM</td><td class="titik">:</td><td>{{ $student->nim ?? '-' }}</td></tr>
-  <tr><td class="label">Program Studi</td><td class="titik">:</td><td>{{ $student->prodi ?? 'Teknologi Informasi' }}</td></tr>
-  <tr><td class="label">Semester</td><td class="titik">:</td><td>{{ $student->semester ?? '-' }}</td></tr>
-  <tr><td class="label">No. WhatsApp</td><td class="titik">:</td><td>{{ $student->whatsapp ?? '-' }}</td></tr>
+  <tr><td class="label">Nama</td><td class="titik">:</td><td><strong>{{ $student?->name ?? 'Mahasiswa' }}</strong></td></tr>
+  <tr><td class="label">NIM</td><td class="titik">:</td><td>{{ $student?->nim ?? '-' }}</td></tr>
+  <tr><td class="label">Program Studi</td><td class="titik">:</td><td>{{ $student?->prodi ?? 'Teknologi Informasi' }}</td></tr>
+  <tr><td class="label">Semester</td><td class="titik">:</td><td>{{ $student?->semester ?? '-' }}</td></tr>
+  <tr><td class="label">No. WhatsApp</td><td class="titik">:</td><td>{{ $student?->phone ?? '-' }}</td></tr>
 </table>
+
+@php
+  $pdfGroupMembers = isset($groupMembers)
+      ? collect($groupMembers)->filter()->values()
+      : ($student?->currentActiveGroup()?->activeMembers()->with('user')->get()->pluck('user')->filter()
+          ->sortByDesc(fn ($member) => (int) ($member->id ?? 0) === (int) ($student?->id ?? 0))
+          ->values() ?? collect());
+@endphp
+
+@if($pdfGroupMembers->isNotEmpty())
+  <div style="font-size: 11.5pt; margin: 6px 0 6px 0; font-weight: bold;">
+    Daftar Peserta Kelompok Magang ({{ $pdfGroupMembers->count() }} Mahasiswa):
+  </div>
+  <table style="width: 100%; border-collapse: collapse; margin: 4px 0 14px 0; font-size: 11pt;">
+    <thead>
+      <tr style="background: #f1f5f9;">
+        <th style="border: 1px solid #333; padding: 5px 8px; width: 36px; text-align: center;">No</th>
+        <th style="border: 1px solid #333; padding: 5px 8px; text-align: left;">Nama</th>
+        <th style="border: 1px solid #333; padding: 5px 8px; width: 130px; text-align: left;">NIM</th>
+        <th style="border: 1px solid #333; padding: 5px 8px; width: 175px; text-align: left;">Program Studi</th>
+      </tr>
+    </thead>
+    <tbody>
+      @foreach($pdfGroupMembers as $idx => $member)
+        <tr>
+          <td style="border: 1px solid #333; padding: 5px 8px; text-align: center;">{{ $idx + 1 }}</td>
+          <td style="border: 1px solid #333; padding: 5px 8px;">{{ $member->name ?? '-' }}</td>
+          <td style="border: 1px solid #333; padding: 5px 8px;">{{ $member->nim ?? '-' }}</td>
+          <td style="border: 1px solid #333; padding: 5px 8px;">{{ $member->prodi ?? 'Teknologi Informasi' }}</td>
+        </tr>
+      @endforeach
+    </tbody>
+  </table>
+@endif
 
 <div class="pembuka">
   adalah mahasiswa aktif pada Program Studi Teknologi Informasi dan bermaksud melaksanakan
@@ -94,7 +128,7 @@
 </div>
 
 <div class="kotak-info">
-  Mahasiswa tersebut di atas telah <strong>memenuhi persyaratan akademik</strong> magang
+  {{ $pdfGroupMembers->count() > 1 ? 'Para mahasiswa tersebut di atas' : 'Mahasiswa tersebut di atas' }} telah <strong>memenuhi persyaratan akademik</strong> magang
   yang ditetapkan oleh Program Studi.
   Kami mohon kesediaan Bapak/Ibu untuk dapat menerima yang bersangkutan dalam program magang.
 </div>

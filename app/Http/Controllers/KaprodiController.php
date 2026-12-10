@@ -33,7 +33,7 @@ class KaprodiController extends Controller
             ->whereIn('group_id', function ($query) {
                 $query->select('group_id')
                     ->from('internship_applications')
-                    ->where('status', 'diterima');
+                    ->whereIn('status', ['diterima', 'selesai']);
             })
             ->distinct('user_id')
             ->count('user_id');
@@ -44,7 +44,7 @@ class KaprodiController extends Controller
         $avgIpk = User::where('role', 'mahasiswa')
             ->whereHas('groupMembers', function ($q) {
                 $q->whereHas('group', function ($g) {
-                    $g->whereHas('applications', fn($a) => $a->where('status', 'diterima'));
+                    $g->whereHas('applications', fn($a) => $a->whereIn('status', ['diterima', 'selesai']));
                 });
             })
             ->avg('ipk');
@@ -53,7 +53,7 @@ class KaprodiController extends Controller
             ->avg('final_combined_score');
 
         $totalDplAktif = User::where('role', 'dpl')
-            ->whereHas('supervisedApplications', fn($q) => $q->where('status', 'diterima'))
+            ->whereHas('supervisedApplications', fn($q) => $q->whereIn('status', ['diterima', 'selesai']))
             ->count();
 
         $totalInstansiMitra = Company::where('is_active', true)->where('is_approved', true)->count();
@@ -79,10 +79,10 @@ class KaprodiController extends Controller
         // ── DPL Monitoring (ringkas, 10 baris) ────────────────────────────
         $dplList = User::where('role', 'dpl')
             ->withCount([
-                'supervisedApplications as active_bimbingan' => fn($q) => $q->where('status', 'diterima'),
+                'supervisedApplications as active_bimbingan' => fn($q) => $q->whereIn('status', ['diterima', 'selesai']),
             ])
             ->with(['supervisedApplications' => function ($q) {
-                $q->where('status', 'diterima')
+                $q->whereIn('status', ['diterima', 'selesai'])
                   ->with('evaluations');
             }])
             ->orderByDesc('active_bimbingan')

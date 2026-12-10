@@ -1,72 +1,63 @@
-﻿@extends('layouts.app')
-@section('title', 'Daftar Pengajuan Magang – Tata Usaha')
+@extends('layouts.app')
+
+@section('title', 'Daftar Pengajuan Magang — Tata Usaha')
 
 @section('content')
-<div style="background:#F8FAFC; min-height:100vh;" class="px-4 py-8">
-<div class="max-w-7xl mx-auto space-y-7">
-
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
     {{-- Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-            <div class="flex items-center gap-2 text-xs text-slate-500 mb-1">
-                <a href="{{ route('tu.dashboard') }}" class="hover:underline" style="color:#4338ca;">Portal TU</a>
-                <span>›</span>
-                <span class="font-bold text-slate-700">Daftar Pengajuan Magang</span>
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="min-w-0 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-2 text-[11px] font-semibold uppercase tracking-wider">
+                <a href="{{ route('tu.dashboard') }}" class="text-indigo-600 hover:text-indigo-700 transition-colors">Admin Tata Usaha (TU)</a>
+                <span class="text-slate-300">/</span>
+                <span class="text-slate-500">Daftar Pengajuan Magang</span>
             </div>
-            <h1 class="text-2xl font-black tracking-tight" style="color:#4338ca;">Pengajuan Magang Mahasiswa</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Monitoring permohonan magang, plotting pembimbing, dan status penempatan mitra</p>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Monitoring Pengajuan Magang</h1>
+            <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Pantau status pengajuan kelompok, instansi mitra tujuan, serta penugasan Dosen Pembimbing Lapangan (DPL) dan Pembimbing Lapangan (Mentor Industri).</p>
         </div>
-        <div class="flex items-center gap-3">
-            <a href="{{ route('tu.dashboard') }}"
-               class="px-4 py-2 rounded-full text-xs font-bold transition hover:bg-slate-200"
-               style="background:#e2e8f0; color:#4338ca;">
-                ← Kembali ke Dashboard TU
-            </a>
-        </div>
+        <a href="{{ route('tu.dashboard') }}"
+           class="inline-flex items-center gap-1.5 h-10 px-4 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs self-start sm:self-auto whitespace-nowrap shrink-0">
+            <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+            </svg>
+            Kembali ke Dashboard
+        </a>
     </div>
 
-    {{-- Filter Card --}}
-    <div class="rounded-3xl p-6 shadow-sm" style="background:white; border:1px solid #e2e8f0;">
-        <form method="GET" action="{{ route('tu.applications') }}" class="flex flex-wrap gap-4 items-end">
-            {{-- Search input --}}
-            <div class="flex-1 min-w-[220px]">
-                <label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">Cari Kelompok / Instansi</label>
+    {{-- Filter & Search --}}
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-4">
+        <form method="GET" action="{{ route('tu.applications') }}" class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-end">
+            <div class="flex-1 min-w-0">
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Cari Kelompok / Instansi</label>
                 <div class="relative">
-                    <input type="text" name="search" value="{{ request('search') }}"
-                           placeholder="Ketik nama ketua kelompok atau instansi..."
-                           class="w-full pl-10 pr-4 py-2.5 rounded-2xl text-sm border focus:ring-2 focus:outline-none"
-                           style="border-color:#D0E0D4; background:#F8FAFC;">
-                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
                     </svg>
+                    <input type="text" name="search" value="{{ request('search') }}"
+                           placeholder="Nama kelompok, ketua, atau instansi tujuan..."
+                           class="w-full h-10 pl-10 pr-4 text-sm bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
                 </div>
             </div>
 
-            {{-- Status dropdown --}}
-            <div class="w-full sm:w-56">
-                <label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">Status Pengajuan</label>
+            <div class="sm:w-52">
+                <label class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Status Pengajuan</label>
                 <select name="status"
-                        class="w-full px-4 py-2.5 rounded-2xl text-sm border focus:ring-2 focus:outline-none"
-                        style="border-color:#D0E0D4; background:#F8FAFC;">
+                        class="w-full h-10 bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
                     <option value="">Semua Status</option>
                     @foreach($appStatuses as $key => $label)
-                        <option value="{{ $key }}" {{ request('status') === $key ? 'selected' : '' }}>
-                            {{ $label }}
-                        </option>
+                        <option value="{{ $key }}" @selected(request('status') === $key)>{{ $label }}</option>
                     @endforeach
                 </select>
             </div>
 
-            {{-- Action buttons --}}
-            <div class="flex gap-2">
+            <div class="flex items-center gap-2 shrink-0">
                 <button type="submit"
-                        class="px-5 py-2.5 rounded-full text-xs font-bold text-white transition hover:opacity-90"
-                        style="background:#4338ca;">
-                    Filter
+                        class="h-10 px-5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition whitespace-nowrap shrink-0">
+                    Terapkan Filter
                 </button>
                 @if(request()->hasAny(['search', 'status']))
                     <a href="{{ route('tu.applications') }}"
-                       class="px-4 py-2.5 rounded-full text-xs font-bold text-slate-600 hover:bg-slate-100 border border-slate-200">
+                       class="inline-flex items-center h-10 px-4 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200/70 rounded-xl transition whitespace-nowrap shrink-0">
                         Reset
                     </a>
                 @endif
@@ -74,116 +65,109 @@
         </form>
     </div>
 
-    {{-- Tabel Pengajuan --}}
-    <div class="rounded-3xl shadow-sm overflow-hidden" style="background:white; border:1px solid #e2e8f0;">
-        <div class="px-6 py-4 flex items-center justify-between border-b" style="border-color:#e2e8f0;">
-            <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full" style="background:#4338ca;"></span>
-                <h3 class="text-sm font-bold text-slate-800">Daftar Pengajuan Magang</h3>
-            </div>
-            <span class="text-xs font-bold text-slate-500">
-                Total: {{ $applications->total() }} Pengajuan
+    {{-- Applications Table --}}
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-base font-semibold tracking-normal text-slate-900">Daftar Pengajuan Magang</h3>
+            <span class="px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 whitespace-nowrap shrink-0">
+                Total: <span class="font-semibold font-sans tabular-nums">{{ $applications->total() }}</span> Pengajuan
             </span>
         </div>
 
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="text-xs uppercase tracking-wider font-bold text-slate-500 border-b"
-                        style="background:#F8FAFC; border-color:#e2e8f0;">
-                        <th class="py-3.5 px-6">Kelompok / Mahasiswa</th>
-                        <th class="py-3.5 px-4">Instansi Mitra</th>
-                        <th class="py-3.5 px-4">Tipe</th>
-                        <th class="py-3.5 px-4">DPL (Dosen)</th>
-                        <th class="py-3.5 px-4">Mentor Mitra</th>
-                        <th class="py-3.5 px-4">Status</th>
-                        <th class="py-3.5 px-4">Tgl Pengajuan</th>
+            <table class="min-w-full divide-y divide-slate-200/80 text-sm">
+                <thead class="bg-slate-50/80 border-b border-slate-200/80">
+                    <tr>
+                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Kelompok / Mahasiswa</th>
+                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Instansi Mitra</th>
+                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Tipe</th>
+                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">DPL</th>
+                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mentor Industri</th>
+                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Status</th>
+                        <th class="px-5 py-3.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Tgl Pengajuan</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y" style="border-color:#e2e8f0;">
+                <tbody class="divide-y divide-slate-100">
                     @forelse($applications as $app)
                         @php
                             $leader = $app->group?->leader;
                             $membersCount = $app->group?->activeMembers?->count() ?? 1;
+                            $appBadge = match($app->status) {
+                                'menunggu'   => ['pill' => 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20', 'dot' => 'bg-amber-500', 'label' => 'Menunggu'],
+                                'diterima'   => ['pill' => 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20', 'dot' => 'bg-emerald-500', 'label' => 'Diterima'],
+                                'selesai'    => ['pill' => 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20', 'dot' => 'bg-indigo-500', 'label' => 'Selesai'],
+                                'ditolak'    => ['pill' => 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20', 'dot' => 'bg-rose-500', 'label' => 'Ditolak'],
+                                'dibatalkan' => ['pill' => 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300/60', 'dot' => 'bg-slate-400', 'label' => 'Dibatalkan'],
+                                default      => ['pill' => 'bg-slate-100 text-slate-600', 'dot' => 'bg-slate-400', 'label' => ucfirst($app->status)],
+                            };
                         @endphp
-                        <tr class="hover:bg-slate-50/80 transition">
-                            {{-- Info Kelompok --}}
-                            <td class="py-4 px-6">
-                                <div class="font-bold text-slate-900">{{ $app->group?->name ?? 'Kelompok Mandiri' }}</div>
-                                <div class="text-xs text-slate-500">
+                        <tr class="hover:bg-slate-50/70 transition">
+                            <td class="px-5 py-3.5 min-w-0 max-w-xs">
+                                <p class="font-semibold text-slate-900 break-words">{{ $app->group?->name ?? 'Kelompok Mandiri' }}</p>
+                                <p class="text-xs text-slate-500 break-words">
                                     Ketua: {{ $leader?->name ?? 'Tidak Ada' }}
                                     @if($membersCount > 1)
-                                        • <span class="text-emerald-700 font-semibold">{{ $membersCount }} anggota</span>
+                                        <span class="mx-1 text-slate-300">|</span>
+                                        <span class="text-emerald-700 font-semibold font-sans tabular-nums">{{ $membersCount }} anggota</span>
                                     @endif
-                                </div>
+                                </p>
                             </td>
 
-                            {{-- Instansi --}}
-                            <td class="py-4 px-4">
-                                <div class="font-bold text-slate-900">{{ $app->company?->name ?? 'Instansi Mandiri' }}</div>
-                                <div class="text-xs text-slate-500">{{ $app->company?->city ?? 'Indonesia' }}</div>
+                            <td class="px-5 py-3.5 min-w-0 max-w-xs">
+                                <p class="font-semibold text-slate-900 break-words">{{ $app->company?->name ?? 'Instansi Mandiri' }}</p>
+                                <p class="text-xs text-slate-500 break-words">{{ $app->company?->city ?? 'Indonesia' }}</p>
                             </td>
 
-                            {{-- Tipe --}}
-                            <td class="py-4 px-4">
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider {{ ($app->apply_type ?? 'individu') === 'kelompok' ? 'bg-purple-100 text-purple-800' : 'bg-blue-100 text-blue-800' }}">
+                            <td class="px-5 py-3.5">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium uppercase tracking-wider whitespace-nowrap shrink-0 {{ ($app->apply_type ?? 'individu') === 'kelompok' ? 'bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/20' : 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/20' }}">
                                     {{ $app->apply_type ?? 'individu' }}
                                 </span>
                             </td>
 
-                            {{-- DPL --}}
-                            <td class="py-4 px-4">
+                            <td class="px-5 py-3.5">
                                 @if($app->dpl)
-                                    <div class="font-medium text-slate-900">{{ $app->dpl->name }}</div>
-                                    <div class="text-xs text-slate-400">NIP: {{ $app->dpl->nip ?? '-' }}</div>
+                                    <p class="font-medium text-slate-900 text-xs">{{ $app->dpl->name }}</p>
+                                    <p class="text-xs font-mono tabular-nums text-slate-500">NIP: {{ $app->dpl->nip ?? '-' }}</p>
                                 @else
-                                    <span class="text-xs font-semibold text-amber-600 bg-amber-50 px-2.5 py-1 rounded-xl">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20 whitespace-nowrap shrink-0">
                                         Belum Ditugaskan
                                     </span>
                                 @endif
                             </td>
 
-                            {{-- Mentor --}}
-                            <td class="py-4 px-4">
+                            <td class="px-5 py-3.5">
                                 @if($app->mentor)
-                                    <div class="font-medium text-slate-900">{{ $app->mentor->name }}</div>
-                                    <div class="text-xs text-slate-400">{{ $app->mentor->jabatan ?? 'Mentor' }}</div>
+                                    <p class="font-medium text-slate-900 text-xs">{{ $app->mentor->name }}</p>
+                                    <p class="text-xs text-slate-500">{{ $app->mentor->jabatan ?? 'Mentor Industri' }}</p>
                                 @else
-                                    <span class="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-xl">
+                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 whitespace-nowrap shrink-0">
                                         Menunggu LoA
                                     </span>
                                 @endif
                             </td>
 
-                            {{-- Status --}}
-                            <td class="py-4 px-4">
-                                @php
-                                    $appBadge = match($app->status) {
-                                        'menunggu' => ['bg' => 'bg-amber-100', 'text' => 'text-amber-800', 'label' => 'Menunggu'],
-                                        'diterima' => ['bg' => 'bg-emerald-100', 'text' => 'text-emerald-800', 'label' => 'Diterima'],
-                                        'selesai' => ['bg' => 'bg-blue-100', 'text' => 'text-blue-800', 'label' => 'Selesai'],
-                                        'ditolak' => ['bg' => 'bg-rose-100', 'text' => 'text-rose-800', 'label' => 'Ditolak'],
-                                        'dibatalkan' => ['bg' => 'bg-slate-100', 'text' => 'text-slate-700', 'label' => 'Dibatalkan'],
-                                        default => ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'label' => $app->status],
-                                    };
-                                @endphp
-                                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold {{ $appBadge['bg'] }} {{ $appBadge['text'] }}">
+                            <td class="px-5 py-3.5">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 {{ $appBadge['pill'] }}">
+                                    <span class="w-1.5 h-1.5 rounded-full {{ $appBadge['dot'] }}"></span>
                                     {{ $appBadge['label'] }}
                                 </span>
                             </td>
 
-                            {{-- Tanggal --}}
-                            <td class="py-4 px-4 text-xs text-slate-500">
+                            <td class="px-5 py-3.5 text-right text-xs font-sans tabular-nums text-slate-500 whitespace-nowrap">
                                 {{ $app->applied_at ? $app->applied_at->format('d M Y') : $app->created_at->format('d M Y') }}
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="py-12 text-center text-slate-400">
+                            <td colspan="7" class="py-14 px-6 text-center text-slate-500">
                                 <div class="max-w-xs mx-auto space-y-2">
-                                    <div class="text-3xl">📂</div>
-                                    <p class="font-bold text-slate-700">Tidak ada pengajuan ditemukan</p>
-                                    <p class="text-xs text-slate-400">Belum ada pengajuan magang yang sesuai dengan filter pencarian.</p>
+                                    <div class="w-10 h-10 mx-auto rounded-xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                                        <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z" />
+                                        </svg>
+                                    </div>
+                                    <p class="font-semibold text-sm text-slate-800">Tidak ada pengajuan ditemukan</p>
+                                    <p class="text-xs text-slate-500">Belum ada pengajuan magang yang sesuai dengan filter pencarian.</p>
                                 </div>
                             </td>
                         </tr>
@@ -193,12 +177,10 @@
         </div>
 
         @if($applications->hasPages())
-            <div class="px-6 py-4 border-t" style="border-color:#e2e8f0;">
+            <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/40">
                 {{ $applications->links() }}
             </div>
         @endif
     </div>
-
-</div>
 </div>
 @endsection

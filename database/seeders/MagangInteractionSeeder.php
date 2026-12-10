@@ -108,17 +108,20 @@ class MagangInteractionSeeder extends Seeder
         }
 
         // 1. Buat Kelompok Magang
-        // Group 1: DevForce Alpha (Leader: Habib)
+        // Group 1: DevForce Alpha (Leader: Habib) - sudah mengajukan & diterima, rekrutmen tertutup
         $group1 = Group::firstOrCreate(
             ['name' => 'DevForce Alpha'],
             [
                 'leader_id' => $mhs1->id,
                 'max_members' => 4,
-                'is_open' => true,
+                'is_open' => false,
                 'description' => 'Kelompok fokus pada pengembangan Web Application dan Cloud di PT Telkom atau Diskominfo.',
                 'is_active' => true,
             ]
         );
+        if ($group1->is_open) {
+            $group1->update(['is_open' => false]);
+        }
 
         // Group 2: CyberShield Squad (Leader: Budi)
         $group2 = Group::firstOrCreate(
@@ -176,11 +179,55 @@ class MagangInteractionSeeder extends Seeder
             [
                 'leader_id' => $mhsHanging->id,
                 'max_members' => 3,
-                'is_open' => true,
+                'is_open' => false,
                 'description' => 'Pengembangan smart city sensor and IoT dashboard integration.',
                 'is_active' => true,
             ]
         );
+        if ($group5->is_open) {
+            $group5->update(['is_open' => false]);
+        }
+
+        // Group 6: Tim Nusantara SPBE (Khusus penempatan Diskominfo agar Single-Apply DevForce Alpha terjaga)
+        $spbeStudents = [
+            ['nim' => '21081010021', 'name' => 'Arif Nugroho',   'email' => 'spbe1@mahasiswa.ac.id'],
+            ['nim' => '21081010022', 'name' => 'Bella Kartika',  'email' => 'spbe2@mahasiswa.ac.id'],
+            ['nim' => '21081010023', 'name' => 'Candra Wijaya',  'email' => 'spbe3@mahasiswa.ac.id'],
+        ];
+        $spbeUserModels = [];
+        foreach ($spbeStudents as $item) {
+            $spbeUserModels[] = User::firstOrCreate(
+                ['email' => $item['email']],
+                [
+                    'nim'      => $item['nim'],
+                    'name'     => $item['name'],
+                    'phone'    => '082198765421',
+                    'prodi'    => 'Teknik Informatika',
+                    'angkatan' => '2021',
+                    'role'     => 'mahasiswa',
+                    'password' => Hash::make('password123'),
+                ]
+            );
+        }
+        $groupSpbe = Group::firstOrCreate(
+            ['name' => 'Tim Nusantara SPBE'],
+            [
+                'leader_id'   => $spbeUserModels[0]->id,
+                'max_members' => 3,
+                'is_open'     => false,
+                'description' => 'Tim pengembangan layanan e-Government dan portal SPBE.',
+                'is_active'   => true,
+            ]
+        );
+        if ($groupSpbe->is_open) {
+            $groupSpbe->update(['is_open' => false]);
+        }
+        foreach ($spbeUserModels as $sm) {
+            GroupMember::firstOrCreate(
+                ['group_id' => $groupSpbe->id, 'user_id' => $sm->id],
+                ['status' => 'aktif', 'joined_at' => Carbon::now()->subDays(18)]
+            );
+        }
 
         GroupMember::firstOrCreate(
             ['group_id' => $group5->id, 'user_id' => $mhsHanging->id],
@@ -253,10 +300,17 @@ class MagangInteractionSeeder extends Seeder
             ]
         );
 
-        // Case B: Diskominfo (Quota: 6) -> Status: diterima (3 anggota) => 3/6 = 50% 🟡 Kuning
+        // Bersihkan kemungkinan pengajuan ganda historis pada DevForce Alpha (konsisten Single-Apply)
+        if ($diskominfo) {
+            InternshipApplication::where('group_id', $group1->id)
+                ->where('company_id', $diskominfo->id)
+                ->delete();
+        }
+
+        // Case B: Diskominfo (Quota: 6) -> Tim Nusantara SPBE diterima (3 anggota) => 3/6 = 50% 🟡 Kuning
         if ($diskominfo) {
             $appDiskominfo = InternshipApplication::firstOrCreate(
-                ['group_id' => $group1->id, 'company_id' => $diskominfo->id],
+                ['group_id' => $groupSpbe->id, 'company_id' => $diskominfo->id],
                 [
                     'status' => 'diterima',
                     'applied_at' => Carbon::now()->subDays(14),
@@ -269,7 +323,7 @@ class MagangInteractionSeeder extends Seeder
                 ['application_id' => $appDiskominfo->id, 'status_after' => 'diterima'],
                 [
                     'status_before' => 'menunggu',
-                    'changed_by' => $koordinator ? $koordinator->id : $mhs1->id,
+                    'changed_by' => $koordinator ? $koordinator->id : $spbeUserModels[0]->id,
                     'reason' => 'Surat balasan resmi diterima dan disetujui koordinator.',
                     'changed_at' => Carbon::now()->subDays(2),
                 ]
@@ -369,18 +423,19 @@ class MagangInteractionSeeder extends Seeder
             );
         }
 
-        // 4. Forum Posts
-        ForumPost::firstOrCreate(
+        // 4. Forum Posts — Gunakan kelompok berstatus 'Belum Mengajukan' & belum penuh (CyberShield Squad)
+        ForumPost::where('title', 'Butuh 2 Anggota Cyber Security & Digital Banking (Belum Mengajukan)')->delete();
+        ForumPost::updateOrCreate(
             ['title' => 'Dicari 1 Anggota untuk Posisi Frontend Engineer'],
             [
-                'user_id' => $mhs1->id,
-                'group_id' => $group1->id,
-                'type' => 'cari_anggota',
-                'body' => 'Kelompok DevForce Alpha masih membutuhkan 1 anggota dengan minat Frontend (Vue / React / Tailwind) untuk kolaborasi proyek magang.',
-                'target_company' => 'PT Telkom Indonesia / Diskominfo',
-                'field' => 'Frontend Developer',
-                'slots_needed' => 1,
-                'is_fulfilled' => false,
+                'user_id'        => $mhs4->id,
+                'group_id'       => $group2->id,
+                'type'           => 'cari_anggota',
+                'body'           => 'Kelompok CyberShield Squad (Belum Mengajukan) membutuhkan anggota baru dengan minat Frontend / Information Security (Vue / React / Tailwind) untuk kolaborasi proyek magang.',
+                'target_company' => 'PT Telkom Indonesia / Bank Rakyat Indonesia',
+                'field'          => 'Frontend Developer',
+                'slots_needed'   => 2,
+                'is_fulfilled'   => false,
             ]
         );
 

@@ -1,165 +1,169 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 @section('title', 'Plotting DPL — SIMAGANG Admin')
 
 @section('content')
-<div style="background:#F8FAFC; min-height:100vh;" class="px-4 py-8">
-<div class="max-w-6xl mx-auto space-y-7">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
 
     {{-- Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-            <h1 class="text-2xl font-black tracking-tight" style="color:#4338ca;">Plotting DPL Manual</h1>
-            <p class="text-sm text-slate-500">Penetapan Dosen Pembimbing Lapangan per kelompok magang yang sudah diterima</p>
+        <div class="min-w-0">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600">Koordinator Magang Program Studi</span>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug mt-1">Plotting Dosen Pembimbing Lapangan (DPL)</h1>
+            <p class="text-sm text-slate-600 leading-relaxed max-w-2xl mt-1">Penetapan Dosen Pembimbing Lapangan (DPL) untuk kelompok magang yang telah diterima instansi mitra.</p>
         </div>
         <a href="{{ route('admin.dashboard') }}"
-           class="px-5 py-2.5 rounded-full text-sm font-bold border inline-flex items-center gap-1.5"
-           style="border-color:#4338ca; color:#4338ca;">
-            ← Kembali ke Admin
+           class="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-xl bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold border border-slate-200/80 shadow-2xs transition-all whitespace-nowrap shrink-0">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/></svg>
+            <span>Kembali ke Admin</span>
         </a>
     </div>
 
-    {{-- Flash --}}
-    @if(session('success'))
-        <div class="rounded-3xl px-5 py-3 text-sm font-semibold text-emerald-800"
-             style="background:#D1FAE5; border:1px solid #6EE7B7;">✅ {{ session('success') }}</div>
-    @endif
-    @if(session('error'))
-        <div class="rounded-3xl px-5 py-3 text-sm font-semibold text-rose-700"
-             style="background:#FEE2E2; border:1px solid #FCA5A5;">⚠️ {{ session('error') }}</div>
-    @endif
-
     {{-- Belum Punya DPL --}}
-    <div class="rounded-3xl shadow-sm overflow-hidden" style="background:white; border:1px solid #e2e8f0;">
-        <div class="px-6 py-5 border-b flex items-center justify-between" style="border-color:#e2e8f0; background:#e2e8f0;">
-            <div>
-                <h2 class="font-black text-base" style="color:#4338ca;">
-                    ⏳ Belum Ada DPL
-                    <span class="ml-2 px-2.5 py-0.5 rounded-full text-xs font-bold text-white"
-                          style="background:#4338ca;">{{ $unassigned->count() }}</span>
-                </h2>
-                <p class="text-xs text-slate-500 mt-0.5">Kelompok yang sudah diterima namun belum ditetapkan DPL-nya.</p>
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] overflow-hidden">
+        <div class="px-6 py-4 bg-slate-50/80 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+            <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="text-base font-semibold tracking-normal text-slate-900">Belum Ada DPL</h2>
+                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold font-sans tabular-nums bg-indigo-600 text-white whitespace-nowrap shrink-0">{{ $unassigned->count() }}</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-0.5">Kelompok yang sudah diterima namun belum ditetapkan DPL-nya.</p>
             </div>
         </div>
 
         @if($unassigned->isEmpty())
-            <div class="py-10 text-center text-slate-400">
-                <p class="text-3xl mb-2">🎉</p>
-                <p class="font-semibold">Semua kelompok sudah memiliki DPL.</p>
+            <div class="py-10 text-center text-slate-400 space-y-2">
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                </div>
+                <p class="text-sm font-semibold text-slate-700">Semua kelompok sudah memiliki DPL.</p>
             </div>
         @else
-        <div class="divide-y" style="divide-color:#e2e8f0;">
-            @foreach($unassigned as $app)
-            <div class="px-6 py-5">
-                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-                    <div class="space-y-1">
-                        <div class="flex items-center gap-2 flex-wrap">
-                            <span class="font-black text-slate-900">{{ $app->group->name }}</span>
-                            <span class="text-xs px-2 py-0.5 rounded-full font-semibold text-emerald-700"
-                                  style="background:#D1FAE5;">Diterima</span>
-                            @if($app->loa_file)
-                                <span class="text-xs px-2 py-0.5 rounded-full font-semibold text-blue-700"
-                                      style="background:#DBEAFE;">📄 LOA Ada</span>
-                            @endif
+            <div class="divide-y divide-slate-100">
+                @foreach($unassigned as $app)
+                    <div class="px-6 py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 hover:bg-slate-50/40 transition-colors">
+                        <div class="space-y-1.5 min-w-0 flex-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="font-semibold text-sm text-slate-900 break-words">{{ $app->group?->name ?? '-' }}</span>
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 whitespace-nowrap shrink-0">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                                    <span>Diterima</span>
+                                </span>
+                                @if($app->loa_file)
+                                    <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20 whitespace-nowrap shrink-0">
+                                        LoA (Surat Diterima) Ada
+                                    </span>
+                                @endif
+                            </div>
+                            <p class="text-xs text-slate-600 break-words">{{ $app->company?->name ?? '-' }} &bull; {{ $app->company?->city ?? '-' }}</p>
+                            <div class="flex gap-1.5 flex-wrap pt-1">
+                                @php
+                                    $unassignedMembers = ($app->group?->activeUsers?->isNotEmpty() ?? false)
+                                        ? $app->group->activeUsers
+                                        : ($app->group?->members?->map->user?->filter()->values() ?? collect());
+                                @endphp
+                                @foreach($unassignedMembers as $m)
+                                    <span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 whitespace-nowrap">{{ $m->name }}</span>
+                                @endforeach
+                            </div>
                         </div>
-                        <p class="text-sm text-slate-600">🏢 {{ $app->company->name }} — {{ $app->company->city }}</p>
-                        <div class="flex gap-1 flex-wrap mt-1">
-                            @foreach($app->group->members as $m)
-                                <span class="text-xs px-2 py-0.5 rounded-full text-slate-600"
-                                      style="background:#e2e8f0;">{{ $m->name }}</span>
-                            @endforeach
-                        </div>
-                    </div>
 
-                    {{-- Form Assign DPL --}}
-                    <form action="{{ route('admin.plotting-dpl.assign', $app) }}" method="POST"
-                          class="flex items-center gap-2 shrink-0">
-                        @csrf
-                        <select name="dpl_id" required
-                                class="text-sm rounded-2xl px-3 py-2.5 border focus:outline-none"
-                                style="background:#F8FAFC; border-color:#e2e8f0; color:#111; min-width:200px;"
-                                onfocus="this.style.borderColor='#4338ca'" onblur="this.style.borderColor='#e2e8f0'">
-                            <option value="">— Pilih DPL —</option>
-                            @foreach($dplUsers as $dpl)
-                                <option value="{{ $dpl->id }}">{{ $dpl->name }}</option>
-                            @endforeach
-                        </select>
-                        <button type="submit"
-                                class="px-4 py-2.5 rounded-full text-xs font-extrabold text-white shadow whitespace-nowrap"
-                                style="background:#4338ca;">
-                            ✅ Tugaskan
-                        </button>
-                    </form>
-                </div>
+                        <form action="{{ route('admin.plotting-dpl.assign', $app) }}" method="POST"
+                              class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
+                            @csrf
+                            <select name="dpl_id" required
+                                    class="h-10 text-xs sm:text-sm rounded-xl px-3.5 bg-slate-50/70 focus:bg-white border border-slate-200 text-slate-900 min-w-[220px] focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
+                                <option value="">-- Pilih DPL --</option>
+                                @foreach($dplUsers as $dpl)
+                                    <option value="{{ $dpl->id }}">{{ $dpl->name }}</option>
+                                @endforeach
+                            </select>
+                            <button type="submit"
+                                    class="inline-flex items-center justify-center gap-1.5 px-4 h-10 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition-colors whitespace-nowrap shrink-0">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                <span>Tugaskan</span>
+                            </button>
+                        </form>
+                    </div>
+                @endforeach
             </div>
-            @endforeach
-        </div>
         @endif
     </div>
 
     {{-- Sudah Ada DPL --}}
-    <div class="rounded-3xl shadow-sm overflow-hidden" style="background:white; border:1px solid #e2e8f0;">
-        <div class="px-6 py-5 border-b" style="border-color:#e2e8f0;">
-            <h2 class="font-black text-base" style="color:#4338ca;">✅ Sudah Memiliki DPL</h2>
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-200/80 flex items-center justify-between">
+            <h2 class="font-semibold text-base text-slate-900 tracking-normal">Sudah Memiliki DPL</h2>
         </div>
         @if($assigned->isEmpty())
-            <div class="py-8 text-center text-sm text-slate-400">Belum ada kelompok yang memiliki DPL.</div>
+            <div class="py-10 text-center text-xs text-slate-400">Belum ada kelompok yang memiliki DPL.</div>
         @else
-        <div class="overflow-x-auto">
-        <table class="w-full text-sm">
-            <thead style="background:#F8FAFC;">
-                <tr>
-                    @foreach(['Kelompok', 'Instansi', 'DPL', 'Mahasiswa', 'Surat Tugas'] as $h)
-                    <th class="px-5 py-3 text-left text-xs font-extrabold uppercase tracking-widest text-slate-500">{{ $h }}</th>
-                    @endforeach
-                </tr>
-            </thead>
-            <tbody class="divide-y" style="divide-color:#e2e8f0;">
-                @foreach($assigned as $app)
-                <tr class="hover:bg-slate-50">
-                    <td class="px-5 py-4 font-bold text-slate-900">{{ $app->group->name }}</td>
-                    <td class="px-5 py-4 text-xs text-slate-600">{{ $app->company->name }}</td>
-                    <td class="px-5 py-4">
-                        <p class="font-semibold text-slate-900">{{ $app->dpl->name }}</p>
-                        <p class="text-xs text-slate-400">{{ $app->dpl->email }}</p>
-                    </td>
-                    <td class="px-5 py-4">
-                        <div class="flex gap-1 flex-wrap">
-                            @foreach($app->group->members->take(3) as $m)
-                                <span class="text-xs px-2 py-0.5 rounded-full text-slate-600"
-                                      style="background:#e2e8f0;">{{ $m->name }}</span>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs sm:text-sm text-left">
+                    <thead class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                        <tr>
+                            @foreach(['Kelompok', 'Instansi', 'DPL', 'Mahasiswa', 'Surat Tugas'] as $h)
+                                <th class="px-5 py-3.5">{{ $h }}</th>
                             @endforeach
-                            @if($app->group->members->count() > 3)
-                                <span class="text-xs text-slate-400">+{{ $app->group->members->count() - 3 }} lainnya</span>
-                            @endif
-                        </div>
-                    </td>
-                    <td class="px-5 py-4">
-                        @if(str_contains($app->notes ?? '', '[DPL_LETTER]'))
-                            <a href="{{ route('admin.plotting-dpl.download-letter', $app) }}"
-                               class="text-xs font-bold underline" style="color:#4338ca;">⬇️ Download</a>
-                        @else
-                            <span class="text-xs text-slate-400">—</span>
-                        @endif
-                    </td>
-                </tr>
-                @endforeach
-            </tbody>
-        </table>
-        </div>
-        <div class="px-6 py-4">{{ $assigned->links() }}</div>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        @foreach($assigned as $app)
+                            <tr class="hover:bg-slate-50/60 transition-colors">
+                                <td class="px-5 py-4 font-semibold text-slate-900 min-w-0 max-w-xs break-words">{{ $app->group?->name ?? '-' }}</td>
+                                <td class="px-5 py-4 text-xs text-slate-600 min-w-0 max-w-xs break-words">{{ $app->company?->name ?? '-' }}</td>
+                                <td class="px-5 py-4 min-w-0 max-w-xs">
+                                    <p class="font-semibold text-slate-900 break-words">{{ $app->dpl?->name ?? '-' }}</p>
+                                    <p class="text-xs text-slate-500 break-all">{{ $app->dpl?->email ?? '-' }}</p>
+                                </td>
+                                <td class="px-5 py-4">
+                                    <div class="flex gap-1.5 flex-wrap">
+                                        @php
+                                            $groupMembers = ($app->group?->activeUsers?->isNotEmpty() ?? false)
+                                                ? $app->group->activeUsers
+                                                : ($app->group?->members?->map->user?->filter()->values() ?? collect());
+                                        @endphp
+                                        @foreach($groupMembers->take(3) as $m)
+                                            <span class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 whitespace-nowrap">{{ $m->name }}</span>
+                                        @endforeach
+                                        @if($groupMembers->count() > 3)
+                                            <span class="text-[11px] text-slate-400 tabular-nums">+{{ $groupMembers->count() - 3 }} lainnya</span>
+                                        @endif
+                                    </div>
+                                </td>
+                                <td class="px-5 py-4 whitespace-nowrap">
+                                    @if(str_contains($app->notes ?? '', '[DPL_LETTER]'))
+                                        <a href="{{ route('admin.plotting-dpl.download-letter', $app) }}"
+                                           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20 text-xs font-semibold hover:bg-indigo-100 transition-colors whitespace-nowrap shrink-0">
+                                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                            <span>Unduh Surat Tugas</span>
+                                        </a>
+                                    @else
+                                        <span class="text-xs text-slate-400">&mdash;</span>
+                                    @endif
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <div class="px-6 py-4 border-t border-slate-100">{{ $assigned->links() }}</div>
         @endif
     </div>
 
-    {{-- Info: Tambah DPL baru --}}
-    <div class="rounded-3xl p-5 text-sm" style="background:#e2e8f0; border:1px solid #c3dfc9;">
-        <p class="font-bold mb-1" style="color:#4338ca;">💡 Belum ada DPL di sistem?</p>
-        <p class="text-slate-600 text-xs">
-            Tambahkan akun dosen dengan role <code class="font-mono">dpl</code> melalui halaman
-            <a href="{{ route('admin.dashboard') }}" class="underline font-semibold" style="color:#4338ca;">manajemen pengguna</a>.
-            DPL akan otomatis muncul di dropdown di atas.
-        </p>
+    {{-- Info Card --}}
+    <div class="bg-indigo-50/70 ring-1 ring-inset ring-indigo-600/20 rounded-2xl p-5 flex items-start gap-3 text-xs">
+        <svg class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <div>
+            <p class="font-bold text-indigo-900">Belum ada DPL di sistem?</p>
+            <p class="text-indigo-900/80 mt-0.5 leading-relaxed">
+                Tambahkan akun dosen dengan role <code class="font-mono bg-white/80 px-1.5 py-0.5 rounded">dpl</code> melalui halaman
+                <a href="{{ route('admin.users.index') }}" class="underline font-semibold text-indigo-700">manajemen pengguna</a>.
+                DPL akan otomatis muncul di daftar dropdown penugasan.
+            </p>
+        </div>
     </div>
 
-</div>
 </div>
 @endsection

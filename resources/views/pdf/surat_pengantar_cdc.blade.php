@@ -38,11 +38,35 @@
 Berdasarkan hasil verifikasi berkas oleh Koordinator Program Magang, Tata Usaha meneruskan pengajuan dan proposal magang mahasiswa berikut untuk dilakukan pemeriksaan lebih lanjut oleh pihak CDC:</p>
 
 <table class="identitas">
-  <tr><td class="label">Nama Mahasiswa</td><td>: <strong>{{ $student->name }}</strong></td></tr>
-  <tr><td class="label">NIM</td><td>: {{ $student->nim ?? '-' }}</td></tr>
-  <tr><td class="label">Program Studi</td><td>: {{ $student->prodi ?? '-' }}</td></tr>
+  <tr><td class="label">{{ isset($groupMembers) && $groupMembers->count() > 1 ? 'Ketua Kelompok' : 'Nama Mahasiswa' }}</td><td>: <strong>{{ $student?->name ?? 'Mahasiswa' }}</strong></td></tr>
+  <tr><td class="label">NIM</td><td>: {{ $student?->nim ?? '-' }}</td></tr>
+  <tr><td class="label">Program Studi</td><td>: {{ $student?->prodi ?? '-' }}</td></tr>
   <tr><td class="label">Instansi Tujuan</td><td>: <strong>{{ $companyName }}</strong></td></tr>
 </table>
+
+@if(isset($groupMembers) && $groupMembers->count() > 1)
+<p style="margin: 8px 0 4px 0;"><strong>Daftar Anggota Kelompok:</strong></p>
+<table class="identitas" style="border: 1px solid #CBD5E1; margin-top: 4px;">
+  <thead>
+    <tr style="background-color: #F1F5F9;">
+      <th style="padding: 4px 6px; border: 1px solid #CBD5E1; text-align: left; width: 30px;">No</th>
+      <th style="padding: 4px 6px; border: 1px solid #CBD5E1; text-align: left;">Nama Mahasiswa</th>
+      <th style="padding: 4px 6px; border: 1px solid #CBD5E1; text-align: left; width: 130px;">NIM</th>
+      <th style="padding: 4px 6px; border: 1px solid #CBD5E1; text-align: left;">Program Studi</th>
+    </tr>
+  </thead>
+  <tbody>
+    @foreach($groupMembers as $idx => $member)
+      <tr>
+        <td style="padding: 4px 6px; border: 1px solid #CBD5E1;">{{ $idx + 1 }}</td>
+        <td style="padding: 4px 6px; border: 1px solid #CBD5E1;">{{ $member?->name ?? '-' }}</td>
+        <td style="padding: 4px 6px; border: 1px solid #CBD5E1;">{{ $member?->nim ?? '-' }}</td>
+        <td style="padding: 4px 6px; border: 1px solid #CBD5E1;">{{ $member?->prodi ?? '-' }}</td>
+      </tr>
+    @endforeach
+  </tbody>
+</table>
+@endif
 
 <p>Demikian surat pengantar ini dibuat agar berkas dan proposal magang yang bersangkutan dapat diproses ke tahap penerbitan Surat Permohonan Magang ke instansi tujuan.</p>
 

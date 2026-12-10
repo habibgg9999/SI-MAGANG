@@ -145,7 +145,7 @@
             <!-- CONTENT -->
             <div class="content">
                 <div class="badge-warning">
-                    ⚠️ Pengajuan Menggantung &ge; 14 Hari
+                    PERHATIAN: Pengajuan Menggantung &ge; 14 Hari
                 </div>
 
                 <h2 class="greeting">

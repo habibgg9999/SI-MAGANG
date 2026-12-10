@@ -1,203 +1,208 @@
 @extends('layouts.app')
-@section('title', 'Penjadwalan Sidang Magang — Panel Koordinator')
+
+@section('title', 'Jadwal & Pendaftaran Sidang Magang')
 
 @section('content')
-<div style="background:#F8FAF6; min-height:100vh;" class="px-4 py-8">
-<div class="max-w-7xl mx-auto space-y-7">
-
-    {{-- Breadcrumb & Header --}}
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-            <div class="flex items-center gap-2 text-xs text-slate-500 mb-1">
-                <a href="{{ route('admin.dashboard') }}" class="hover:underline" style="color:#0E3D32;">Panel Koordinator</a>
-                <span>›</span>
-                <span class="font-bold text-slate-700">Penjadwalan Sidang Magang</span>
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    {{-- Header --}}
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div class="min-w-0 space-y-1">
+            <div class="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
+                <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                </svg>
+                <span>Koordinator Magang Program Studi</span>
             </div>
-            <h1 class="text-2xl font-black tracking-tight" style="color:#0E3D32;">Antrean & Penjadwalan Sidang Magang</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Plotting tanggal, jam, ruangan, dan pembimbing penguji untuk mahasiswa yang telah lolos review laporan</p>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Jadwal &amp; Pendaftaran Sidang Magang</h1>
+            <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Kelola pendaftaran seminar hasil magang, verifikasi draf laporan akhir, dan tetapkan ruang sidang kelompok.</p>
         </div>
-        <div class="flex items-center gap-3">
-            <a href="{{ route('admin.dashboard') }}"
-               class="px-4 py-2 rounded-full text-xs font-bold transition hover:bg-slate-200"
-               style="background:#EAF2EC; color:#0E3D32;">
-                ← Kembali ke Dashboard
-            </a>
-        </div>
-    </div>
-
-    {{-- Alert Messages --}}
-    @if(session('success'))
-        <div class="rounded-3xl px-5 py-3 text-sm font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300">
-            ✓ {{ session('success') }}
-        </div>
-    @endif
-    @if(session('error'))
-        <div class="rounded-3xl px-5 py-3 text-sm font-semibold text-rose-800 bg-rose-100 border border-rose-300">
-            ⚠️ {{ session('error') }}
-        </div>
-    @endif
-
-    {{-- Filter Tab Bar --}}
-    <div class="bg-white rounded-3xl p-4 border shadow-sm flex flex-wrap gap-2" style="border-color:#EAF2EC;">
-        <a href="{{ route('admin.defenses.index') }}"
-           class="px-4 py-2 rounded-full text-xs font-bold transition {{ !$status ? 'text-white' : 'text-slate-600 hover:bg-slate-100' }}"
-           style="{{ !$status ? 'background:#0E3D32;' : '' }}">
-            Semua Pendaftar
-        </a>
-        <a href="{{ route('admin.defenses.index', ['status' => 'terdaftar']) }}"
-           class="px-4 py-2 rounded-full text-xs font-bold transition {{ $status === 'terdaftar' ? 'text-white' : 'text-slate-600 hover:bg-slate-100' }}"
-           style="{{ $status === 'terdaftar' ? 'background:#0E3D32;' : '' }}">
-            Menunggu Jadwal (Terdaftar)
-        </a>
-        <a href="{{ route('admin.defenses.index', ['status' => 'terjadwal']) }}"
-           class="px-4 py-2 rounded-full text-xs font-bold transition {{ $status === 'terjadwal' ? 'text-white' : 'text-slate-600 hover:bg-slate-100' }}"
-           style="{{ $status === 'terjadwal' ? 'background:#0E3D32;' : '' }}">
-            Sudah Terjadwal
-        </a>
-        <a href="{{ route('admin.defenses.index', ['status' => 'selesai']) }}"
-           class="px-4 py-2 rounded-full text-xs font-bold transition {{ $status === 'selesai' ? 'text-white' : 'text-slate-600 hover:bg-slate-100' }}"
-           style="{{ $status === 'selesai' ? 'background:#0E3D32;' : '' }}">
-            Sidang Selesai
+        <a href="{{ route('admin.dashboard') }}"
+           class="inline-flex items-center gap-2 px-4 h-10 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs self-start sm:self-auto whitespace-nowrap shrink-0">
+            <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+            </svg>
+            Kembali ke Dashboard
         </a>
     </div>
 
-    {{-- Tabel Antrean Sidang --}}
-    <div class="bg-white rounded-3xl border shadow-sm overflow-hidden" style="border-color:#EAF2EC;">
-        <div class="px-6 py-4 border-b flex items-center justify-between" style="border-color:#EAF2EC;">
-            <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full" style="background:#0E3D32;"></span>
-                <h3 class="text-sm font-bold text-slate-800">Daftar Pendaftar Sidang</h3>
-            </div>
-            <span class="text-xs font-bold text-slate-500">
-                Total: {{ $defenses->total() }} Kelompok
-            </span>
+    {{-- Filter Tabs --}}
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5">
+            @php
+                $tabs = [
+                    null => 'Semua Pendaftaran',
+                    'terdaftar' => 'Menunggu Jadwal',
+                    'terjadwal' => 'Terjadwal',
+                    'selesai' => 'Selesai',
+                ];
+            @endphp
+            @foreach ($tabs as $tabKey => $tabLabel)
+                @php $active = ($status ?? null) === $tabKey; @endphp
+                <a href="{{ route('admin.defenses.index', $tabKey ? ['status' => $tabKey] : []) }}"
+                   class="px-3.5 py-2 rounded-xl text-xs font-semibold transition whitespace-nowrap shrink-0 {{ $active ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                    {{ $tabLabel }}
+                </a>
+            @endforeach
         </div>
+        <span class="px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs font-medium text-slate-600 font-sans tabular-nums whitespace-nowrap shrink-0">
+            Total: <span class="font-semibold text-slate-900">{{ $defenses->total() }}</span> pendaftar
+        </span>
+    </div>
 
-        <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="text-xs uppercase tracking-wider font-bold text-slate-500 border-b"
-                        style="background:#F8FAF6; border-color:#EAF2EC;">
-                        <th class="py-3.5 px-6">Kelompok / Mahasiswa</th>
-                        <th class="py-3.5 px-4">Instansi Mitra</th>
-                        <th class="py-3.5 px-4">DPL (Penguji)</th>
-                        <th class="py-3.5 px-4">Naskah Laporan</th>
-                        <th class="py-3.5 px-4">Status Sidang</th>
-                        <th class="py-3.5 px-4">Waktu & Tempat</th>
-                        <th class="py-3.5 px-4 text-right">Aksi Penjadwalan</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y" style="border-color:#EAF2EC;">
-                    @forelse($defenses as $def)
-                        @php
-                            $group = $def->application?->group;
-                            $leader = $group?->leader;
-                        @endphp
-                        <tr class="hover:bg-slate-50/80 transition">
-                            <td class="py-4 px-6">
-                                <div class="font-bold text-slate-900">{{ $group?->name ?? 'Kelompok Mandiri' }}</div>
-                                <div class="text-xs text-slate-500">Ketua: {{ $leader?->name ?? '-' }} ({{ $leader?->nim ?? '-' }})</div>
-                            </td>
-
-                            <td class="py-4 px-4">
-                                <div class="font-bold text-slate-800">{{ $def->application?->company?->name ?? 'Mitra Magang' }}</div>
-                                <div class="text-xs text-slate-500">{{ $def->application?->company?->city ?? 'Indonesia' }}</div>
-                            </td>
-
-                            <td class="py-4 px-4">
-                                <div class="font-bold text-slate-800">{{ $def->application?->dpl?->name ?? 'Belum Ditugaskan' }}</div>
-                                <div class="text-xs text-slate-500">NIP: {{ $def->application?->dpl?->nip ?? '-' }}</div>
-                            </td>
-
-                            <td class="py-4 px-4">
-                                @if($def->report_file)
-                                    <a href="{{ asset('storage/' . $def->report_file) }}" target="_blank"
-                                       class="inline-flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 transition">
-                                        📄 Baca Laporan
-                                    </a>
-                                @else
-                                    <span class="text-xs text-slate-400">-</span>
-                                @endif
-                            </td>
-
-                            <td class="py-4 px-4">
-                                @php
-                                    $sBadge = match($def->defense_status) {
-                                        'terjadwal' => ['bg' => 'bg-blue-100', 'text' => 'text-blue-800', 'label' => 'Terjadwal'],
-                                        'terdaftar' => ['bg' => 'bg-amber-100', 'text' => 'text-amber-800', 'label' => 'Menunggu Jadwal'],
-                                        'selesai'   => ['bg' => 'bg-emerald-100', 'text' => 'text-emerald-800', 'label' => 'Selesai'],
-                                        default     => ['bg' => 'bg-slate-100', 'text' => 'text-slate-600', 'label' => $def->defense_status],
-                                    };
-                                @endphp
-                                <span class="px-2.5 py-1 rounded-full text-xs font-bold {{ $sBadge['bg'] }} {{ $sBadge['text'] }}">
-                                    {{ $sBadge['label'] }}
-                                </span>
-                            </td>
-
-                            <td class="py-4 px-4">
-                                @if($def->defense_date)
-                                    <div class="font-bold text-slate-800">{{ $def->defense_date->translatedFormat('d M Y, H:i') }}</div>
-                                    <div class="text-xs text-slate-500">Ruang: {{ $def->defense_room ?? 'TBA' }}</div>
-                                @else
-                                    <span class="text-xs text-slate-400 font-medium">Belum Diatur</span>
-                                @endif
-                            </td>
-
-                            <td class="py-4 px-4 text-right">
-                                {{-- Form Penjadwalan Cepat --}}
-                                <details class="inline-block text-left">
-                                    <summary class="cursor-pointer px-3.5 py-1.5 rounded-full text-xs font-bold transition hover:opacity-90 inline-flex items-center gap-1"
-                                             style="background:#EAF2EC; color:#0E3D32;">
-                                        <span>⚙️ {{ $def->defense_date ? 'Ubah Jadwal' : 'Atur Jadwal' }}</span>
-                                    </summary>
-                                    <div class="absolute right-8 mt-2 w-72 bg-white rounded-2xl p-4 shadow-xl border border-slate-200 z-50 space-y-3">
-                                        <p class="font-bold text-xs text-slate-800">Plotting Jadwal Sidang</p>
-                                        <form action="{{ route('admin.defenses.schedule', $def) }}" method="POST" class="space-y-2.5">
-                                            @csrf
-                                            <div>
-                                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Waktu Sidang</label>
-                                                <input type="datetime-local" name="defense_date" required
-                                                       value="{{ $def->defense_date ? $def->defense_date->format('Y-m-d\TH:i') : '' }}"
-                                                       class="w-full text-xs px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500">
-                                            </div>
-                                            <div>
-                                                <label class="block text-[10px] font-bold uppercase text-slate-500 mb-1">Ruangan / Link</label>
-                                                <input type="text" name="defense_room" placeholder="Contoh: Lab Jaringan / Zoom" required
-                                                       value="{{ $def->defense_room }}"
-                                                       class="w-full text-xs px-2.5 py-1.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-500">
-                                            </div>
-                                            <button type="submit"
-                                                    class="w-full py-2 rounded-full text-xs font-bold text-white transition hover:opacity-90"
-                                                    style="background:#0E3D32;">
-                                                Simpan Jadwal
-                                            </button>
-                                        </form>
-                                    </div>
-                                </details>
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="py-12 text-center text-slate-400">
-                                <div class="max-w-xs mx-auto space-y-2">
-                                    <div class="text-3xl">📋</div>
-                                    <p class="font-bold text-slate-700">Tidak ada data pendaftaran sidang</p>
-                                    <p class="text-xs text-slate-400">Belum ada mahasiswa yang mengajukan jadwal sidang magang.</p>
+    {{-- Defenses Table / List --}}
+    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] overflow-hidden">
+        @if ($defenses->isEmpty())
+            <div class="py-16 px-6 text-center space-y-3">
+                <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                    </svg>
+                </div>
+                <p class="text-sm font-semibold text-slate-900">Tidak ada data pendaftaran sidang</p>
+                <p class="text-xs text-slate-500">Belum ada kelompok yang mendaftar sidang pada kategori status ini.</p>
+            </div>
+        @else
+            <div class="divide-y divide-slate-100">
+                @foreach ($defenses as $def)
+                    @php
+                        $group = $def->application?->group;
+                        $leader = $group?->leader;
+                        $company = $def->application?->company;
+                        $dpl = $def->application?->dpl;
+                        $statusBadge = match ($def->defense_status) {
+                            'terjadwal' => 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20',
+                            'selesai' => 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20',
+                            default => 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20',
+                        };
+                        $statusDot = match ($def->defense_status) {
+                            'terjadwal' => 'bg-indigo-500',
+                            'selesai' => 'bg-emerald-500',
+                            default => 'bg-amber-500',
+                        };
+                        $statusLabel = match ($def->defense_status) {
+                            'terjadwal' => 'Terjadwal',
+                            'selesai' => 'Selesai',
+                            default => 'Menunggu Jadwal',
+                        };
+                    @endphp
+                    <div class="p-5 sm:p-6 hover:bg-slate-50/50 transition">
+                        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                            <div class="min-w-0 flex-1 space-y-2">
+                                <div class="flex flex-wrap items-center gap-2.5">
+                                    <h3 class="text-base font-semibold tracking-normal text-slate-900 break-words">{{ $group?->name ?? 'Kelompok #' . $def->id }}</h3>
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 {{ $statusBadge }}">
+                                        <span class="w-1.5 h-1.5 rounded-full {{ $statusDot }}"></span>
+                                        {{ $statusLabel }}
+                                    </span>
                                 </div>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
 
-        @if($defenses->hasPages())
-            <div class="px-6 py-4 border-t" style="border-color:#EAF2EC;">
-                {{ $defenses->links() }}
+                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-1.5 text-xs text-slate-600">
+                                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                        <span class="text-slate-400">Ketua:</span>
+                                        <span class="font-medium text-slate-800 break-words">{{ $leader?->name ?? '-' }}</span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                        <span class="text-slate-400">Mitra:</span>
+                                        <span class="font-medium text-slate-800 break-words">{{ $company?->name ?? '-' }}</span>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                        <span class="text-slate-400">DPL:</span>
+                                        <span class="font-medium text-slate-800 break-words">{{ $dpl?->name ?? 'Belum ditetapkan' }}</span>
+                                    </div>
+                                </div>
+
+                                @if ($def->defense_date || $def->defense_room)
+                                    <div class="inline-flex flex-wrap items-center gap-3 pt-1 text-xs text-indigo-700 bg-indigo-50/70 border border-indigo-100 rounded-xl px-3 py-1.5 tabular-nums">
+                                        <span class="inline-flex items-center gap-1.5 font-medium">
+                                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                            </svg>
+                                            {{ $def->defense_date?->format('d M Y, H:i') ?? 'Waktu belum ditentukan' }}
+                                        </span>
+                                        <span class="text-indigo-300">|</span>
+                                        <span class="inline-flex items-center gap-1.5 font-medium">
+                                            <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M15 10.5a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 10.5c0 7.142-7.5 11.25-7.5 11.25S4.5 17.642 4.5 10.5a7.5 7.5 0 1115 0z" />
+                                            </svg>
+                                            Ruang: {{ $def->defense_room ?? '-' }}
+                                        </span>
+                                    </div>
+                                @endif
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+                                @if ($def->report_file)
+                                    <a href="{{ route('reports.download', $def) }}" target="_blank"
+                                       class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition whitespace-nowrap shrink-0">
+                                        <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                                        </svg>
+                                        Unduh Draf Laporan
+                                    </a>
+                                @endif
+                                @if (in_array($def->defense_status, ['terdaftar', 'terjadwal']))
+                                    <form action="{{ route('admin.defenses.complete', $def) }}" method="POST"
+                                          onsubmit="return confirm('Tandai sidang dan magang kelompok ini selesai?')">
+                                        @csrf
+                                        <button type="submit"
+                                                class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100 transition whitespace-nowrap shrink-0">
+                                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                            </svg>
+                                            Tandai Selesai
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
+                        </div>
+
+                        {{-- Inline Schedule Form via <details> --}}
+                        <details class="mt-4 pt-4 border-t border-slate-100 group">
+                            <summary class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold cursor-pointer list-none select-none transition {{ $def->defense_date ? 'bg-slate-100 text-slate-700 hover:bg-slate-200/70' : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs' }}">
+                                <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                                </svg>
+                                {{ $def->defense_date ? 'Ubah Jadwal Sidang' : 'Atur Jadwal Sidang' }}
+                            </summary>
+
+                            <form action="{{ route('admin.defenses.schedule', $def) }}" method="POST"
+                                  class="mt-3 p-4 bg-slate-50/70 rounded-xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                                @csrf
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Tanggal & Jam Sidang</label>
+                                    <input type="datetime-local" name="defense_date" required
+                                           value="{{ $def->defense_date?->format('Y-m-d\TH:i') }}"
+                                           class="w-full tabular-nums bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-700 mb-1">Ruangan / Tautan Sidang</label>
+                                    <input type="text" name="defense_room" required
+                                           value="{{ $def->defense_room }}"
+                                           placeholder="Contoh: Ruang Sidang TI-201"
+                                           class="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
+                                </div>
+                                <div>
+                                    <button type="submit"
+                                            class="w-full inline-flex justify-center items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition">
+                                        <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                                        </svg>
+                                        Simpan Jadwal
+                                    </button>
+                                </div>
+                            </form>
+                        </details>
+                    </div>
+                @endforeach
             </div>
+
+            @if ($defenses->hasPages())
+                <div class="px-6 py-4 border-t border-slate-100 bg-slate-50/40">
+                    {{ $defenses->links() }}
+                </div>
+            @endif
         @endif
     </div>
-
-</div>
 </div>
 @endsection

@@ -106,6 +106,34 @@ class InitialStudentDocument extends Model
             || (!empty($this->krs_file) && !empty($this->cv_file) && !empty($this->ukt_proof_file));
     }
 
+    /**
+     * Cek apakah user yang diberikan adalah pemilik dokumen, staf kampus berwenang,
+     * atau anggota aktif pada kelompok aktif yang sama dengan pemilik dokumen.
+     *
+     * @param  array<int, string>  $staffRoles
+     */
+    public function isAccessibleBy(User $user, array $staffRoles = ['cdc', 'koordinator', 'tu', 'kaprodi']): bool
+    {
+        if (in_array($user->role, $staffRoles, true) || (int) $this->user_id === (int) $user->id) {
+            return true;
+        }
+
+        if ($user->role !== 'mahasiswa') {
+            return false;
+        }
+
+        return Group::where('is_active', true)
+            ->where(function ($q) {
+                $q->where('leader_id', $this->user_id)
+                    ->orWhereHas('activeMembers', fn ($m) => $m->where('user_id', $this->user_id));
+            })
+            ->where(function ($q) use ($user) {
+                $q->where('leader_id', $user->id)
+                    ->orWhereHas('activeMembers', fn ($m) => $m->where('user_id', $user->id));
+            })
+            ->exists();
+    }
+
     public function getStatusLabelAttribute(): string
     {
         return match ($this->status) {

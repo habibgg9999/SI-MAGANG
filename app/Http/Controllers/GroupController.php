@@ -19,13 +19,11 @@ class GroupController extends Controller
     public function index(Request $request): View
     {
         $currentUser = Auth::user();
-        if (!$currentUser && app()->environment('local')) {
-            $currentUser = User::where('name', 'LIKE', '%Aditya%')->first();
-        }
         $myGroup = $currentUser ? $currentUser->currentActiveGroup() : null;
 
         $search = $request->query('search');
         $filterStatus = $request->query('status'); // open, full
+        $filterProdi = $request->query('prodi');
 
         $query = Group::query()
             ->active()
@@ -41,13 +39,24 @@ class GroupController extends Controller
             });
         }
 
+        if ($filterProdi) {
+            $query->whereHas('leader', fn($q) => $q->where('prodi', $filterProdi));
+        }
+
         if ($filterStatus === 'open') {
-            $query->where('is_open', true);
+            $query->open();
         }
 
         $groups = $query->latest()->paginate(9)->withQueryString();
+        $openGroupsCount = Group::open()->count();
+        $availableProdis = User::where('role', 'mahasiswa')
+            ->whereNotNull('prodi')
+            ->where('prodi', '!=', '')
+            ->distinct()
+            ->orderBy('prodi')
+            ->pluck('prodi');
 
-        return view('groups.index', compact('groups', 'myGroup', 'currentUser', 'search', 'filterStatus'));
+        return view('groups.index', compact('groups', 'myGroup', 'currentUser', 'search', 'filterStatus', 'filterProdi', 'availableProdis', 'openGroupsCount'));
     }
 
     /**
@@ -56,27 +65,27 @@ class GroupController extends Controller
     public function create(): View|RedirectResponse
     {
         $user = Auth::user();
-        if (!$user && app()->environment('local')) {
-            $user = User::where('role', 'mahasiswa')->whereDoesntHave('groups')->first()
-                ?: User::where('name', 'LIKE', '%Aditya%')->first();
-        }
 
         if (!$user) {
-            return redirect()->route('groups.index')
+            return redirect()->route('login')
                 ->with('error', 'Silakan masuk/login terlebih dahulu untuk membuat kelompok.');
         }
 
-        // VALIDASI: Mahasiswa yang sudah tergabung dalam kelompok aktif (diabaikan jika local dev preview)
-        if (!app()->environment('local') && $user->hasActiveGroup()) {
+        // VALIDASI: Mahasiswa yang sudah tergabung dalam kelompok aktif tidak dapat membuat kelompok baru
+        if ($user->hasActiveGroup()) {
             $activeGroup = $user->currentActiveGroup();
             return redirect()->route('groups.show', $activeGroup)
                 ->with('error', "Anda sudah tergabung dalam kelompok aktif '{$activeGroup->name}'. Mahasiswa tidak dapat membuat kelompok baru sebelum keluar dari kelompok saat ini.");
         }
 
+        $assignedUserIds = GroupMember::where('status', 'aktif')->pluck('user_id');
+
         $availableStudents = User::where('role', 'mahasiswa')
             ->where('id', '!=', $user->id)
-            ->whereDoesntHave('groups')
-            ->select('id', 'name', 'nim', 'email', 'prodi')
+            ->whereNotIn('id', $assignedUserIds)
+            ->when(filled($user->prodi), fn ($q) => $q->where('prodi', $user->prodi))
+            ->when(filled($user->angkatan), fn ($q) => $q->where('angkatan', $user->angkatan))
+            ->select('id', 'name', 'nim', 'email', 'prodi', 'angkatan')
             ->orderBy('name')
             ->get();
 
@@ -102,22 +111,24 @@ class GroupController extends Controller
 
         $validated = $request->validate([
             'name'                 => ['required', 'string', 'max:100', 'unique:groups,name'],
-            'max_members'          => ['required', 'integer', 'min:2', 'max:10'],
+            'max_members'          => ['required', 'integer', 'min:1', 'max:10'],
             'description'          => ['nullable', 'string', 'max:1000'],
             'member_identifiers'   => ['nullable', 'array'],
             'member_identifiers.*' => ['string', 'max:150'],
         ], [
             'name.unique' => 'Nama kelompok sudah digunakan, silakan pilih nama kelompok lain.',
-            'max_members.min' => 'Batas minimal anggota adalah 2 mahasiswa.',
+            'max_members.min' => 'Batas minimal anggota adalah 1 mahasiswa.',
             'max_members.max' => 'Batas maksimal anggota adalah 10 mahasiswa.',
         ]);
 
         $group = DB::transaction(function () use ($validated, $user) {
+            $maxMembers = (int) ($validated['max_members'] ?? 5);
+
             $group = Group::create([
                 'name' => $validated['name'],
                 'leader_id' => $user->id,
-                'max_members' => $validated['max_members'] ?? 5,
-                'is_open' => true,
+                'max_members' => $maxMembers,
+                'is_open' => $maxMembers > 1,
                 'description' => $validated['description'] ?? null,
                 'is_active' => true,
             ]);
@@ -136,11 +147,16 @@ class GroupController extends Controller
                     ->where(fn($q) => $q->where('nim', $identifier)->orWhere('email', $identifier))
                     ->first();
 
-                if ($invited && !$invited->hasActiveGroup()) {
-                    try {
-                        $aggregate->addMember($invited);
-                    } catch (\Throwable $e) {
-                        // Lewati jika kuota kelompok sudah penuh
+                if ($invited) {
+                    // Validasi wajib 1 Prodi & 1 Angkatan dengan Ketua Kelompok
+                    \App\Domain\GroupAggregate::assertSameCohort($user, $invited, 'member_identifiers');
+
+                    if (!$invited->hasActiveGroup()) {
+                        try {
+                            $aggregate->addMember($invited);
+                        } catch (\Throwable $e) {
+                            // Lewati jika kuota kelompok sudah penuh
+                        }
                     }
                 }
             }
@@ -174,14 +190,18 @@ class GroupController extends Controller
         $isMember = $currentUser && $group->activeMembers->contains('user_id', $currentUser->id);
         $canJoin = $currentUser && !$currentUser->hasActiveGroup() && $group->canAcceptMoreMembers();
 
-        // Ambil daftar mahasiswa yang belum memiliki kelompok aktif untuk dropdown tambah anggota
+        // Ambil daftar mahasiswa yang belum memiliki kelompok aktif & sesuai Prodi + Angkatan Ketua
         $availableStudents = collect();
         if ($isLeader && !$group->isFull()) {
+            $leader = $group->leader;
             $assignedUserIds = GroupMember::where('status', 'aktif')->pluck('user_id');
             $availableStudents = User::where('role', 'mahasiswa')
+                ->where('id', '!=', $group->leader_id)
                 ->whereNotIn('id', $assignedUserIds)
+                ->when(filled($leader?->prodi), fn ($q) => $q->where('prodi', $leader->prodi))
+                ->when(filled($leader?->angkatan), fn ($q) => $q->where('angkatan', $leader->angkatan))
                 ->orderBy('name')
-                ->get(['id', 'name', 'nim', 'prodi', 'email']);
+                ->get(['id', 'name', 'nim', 'prodi', 'angkatan', 'email']);
         }
 
         // Cek pengajuan yang aktif
@@ -220,6 +240,9 @@ class GroupController extends Controller
 
         try {
             $targetUser = User::findOrFail($validated['user_id']);
+
+            // Validasi aturan 1 Prodi & 1 Angkatan dengan Ketua Kelompok
+            \App\Domain\GroupAggregate::assertSameCohort($group->leader ?? $currentUser, $targetUser);
 
             if ($group->hasAcceptedApplication()) {
                 return redirect()->route('groups.show', $group)
@@ -328,7 +351,19 @@ class GroupController extends Controller
                 ->with('error', 'Hanya Ketua Kelompok yang dapat mengatur status pendaftaran anggota.');
         }
 
-        $group->update(['is_open' => !$group->is_open]);
+        $targetOpen = !$group->is_open;
+        if ($targetOpen) {
+            if ($group->isFull()) {
+                return redirect()->route('groups.show', $group)
+                    ->with('error', "Kuota anggota kelompok '{$group->name}' sudah penuh ({$group->max_members} orang).");
+            }
+            if ($group->hasBlockingApplication()) {
+                return redirect()->route('groups.show', $group)
+                    ->with('error', 'Rekrutmen tidak dapat dibuka saat kelompok memiliki pengajuan berstatus Menunggu, Diterima, atau Selesai.');
+            }
+        }
+
+        $group->update(['is_open' => $targetOpen]);
         $statusStr = $group->is_open ? 'TERBUKA untuk anggota baru' : 'DITUTUP untuk anggota baru';
 
         return redirect()->route('groups.show', $group)

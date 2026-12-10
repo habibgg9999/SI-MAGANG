@@ -76,10 +76,10 @@
 </div>
 
 <table class="identitas">
-  <tr><td class="label">Nama DPL</td><td class="titik">:</td><td><strong>{{ $dpl->name }}</strong></td></tr>
-  <tr><td class="label">NIDN</td><td class="titik">:</td><td>{{ $dpl->nip ?? '-' }}</td></tr>
-  <tr><td class="label">Jabatan Fungsional</td><td class="titik">:</td><td>{{ $dpl->jabatan ?? 'Dosen Tetap' }}</td></tr>
-  <tr><td class="label">Email</td><td class="titik">:</td><td>{{ $dpl->email }}</td></tr>
+  <tr><td class="label">Nama DPL</td><td class="titik">:</td><td><strong>{{ $dpl?->name ?? '-' }}</strong></td></tr>
+  <tr><td class="label">NIDN</td><td class="titik">:</td><td>{{ $dpl?->nip ?? '-' }}</td></tr>
+  <tr><td class="label">Jabatan Fungsional</td><td class="titik">:</td><td>{{ $dpl?->jabatan ?? 'Dosen Tetap' }}</td></tr>
+  <tr><td class="label">Email</td><td class="titik">:</td><td>{{ $dpl?->email ?? '-' }}</td></tr>
 </table>
 
 <div class="pembuka">
@@ -97,17 +97,21 @@
     </tr>
   </thead>
   <tbody>
-    @foreach($group->members ?? [] as $i => $member)
+    @php
+      $pdfGroupUsers = ($group?->activeUsers?->isNotEmpty() ?? false)
+          ? $group->activeUsers
+          : ($group?->members?->map->user?->filter()->values() ?? collect());
+    @endphp
+    @forelse($pdfGroupUsers as $i => $member)
     <tr>
       <td style="text-align:center;">{{ $i + 1 }}</td>
-      <td>{{ $member->name }}</td>
-      <td style="font-family:monospace;">{{ $member->nim ?? '-' }}</td>
-      <td>{{ $member->prodi ?? 'Teknologi Informasi' }}</td>
+      <td>{{ $member?->name ?? '-' }}</td>
+      <td style="font-family:monospace;">{{ $member?->nim ?? '-' }}</td>
+      <td>{{ $member?->prodi ?? 'Teknologi Informasi' }}</td>
     </tr>
-    @endforeach
-    @if(empty($group->members) || $group->members->isEmpty())
+    @empty
     <tr><td colspan="4" style="text-align:center;color:#888;padding:10px;">Data mahasiswa tidak tersedia.</td></tr>
-    @endif
+    @endforelse
   </tbody>
 </table>
 

@@ -123,7 +123,7 @@ return [
         'store' => env('APP_MAINTENANCE_STORE', 'database'),
     ],
 
-    'coordinator_registration_code' => env('COORDINATOR_REGISTRATION_CODE', 'KOORDINATOR2026'),
+    'coordinator_registration_code' => env('COORDINATOR_REGISTRATION_CODE') ?: (env('APP_ENV', 'production') === 'production' ? null : 'KOORDINATOR2026'),
     'kota_kampus' => env('APP_KOTA_KAMPUS', 'Surabaya'),
 
 ];

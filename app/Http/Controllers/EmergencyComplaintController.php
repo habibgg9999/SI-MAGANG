@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\EmergencyComplaint;
 use App\Models\InternshipApplication;
+use App\Services\FileResponseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -123,14 +124,7 @@ class EmergencyComplaintController extends Controller
             return back()->with('error', 'Lampiran tidak tersedia.');
         }
 
-        if (Storage::disk('local')->exists($path)) {
-            return Storage::disk('local')->download($path);
-        }
-
-        if (Storage::disk('public')->exists($path)) {
-            return Storage::disk('public')->download($path);
-        }
-
-        return back()->with('error', 'File lampiran tidak ditemukan.');
+        return FileResponseService::streamFile($path, "Lampiran_Pengaduan_{$complaint->id}")
+            ?? back()->with('error', 'File lampiran tidak ditemukan.');
     }
 }

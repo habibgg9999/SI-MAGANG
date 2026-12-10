@@ -27,12 +27,12 @@ class AdminCoordinatorController extends Controller
         // 1. STATISTIK UTAMA: Total mahasiswa vs mahasiswa yang sudah dapat tempat magang
         $totalStudents = User::where('role', 'mahasiswa')->count();
 
-        // Mahasiswa yang tergabung dalam kelompok berstatus 'diterima' pada suatu instansi
+        // Mahasiswa yang tergabung dalam kelompok berstatus 'diterima' atau 'selesai' pada suatu instansi
         $placedStudents = GroupMember::where('status', 'aktif')
             ->whereIn('group_id', function ($query) {
                 $query->select('group_id')
                       ->from('internship_applications')
-                      ->where('status', 'diterima');
+                      ->whereIn('status', ['diterima', 'selesai']);
             })
             ->distinct('user_id')
             ->count('user_id');
@@ -42,7 +42,7 @@ class AdminCoordinatorController extends Controller
 
         // Total kelompok
         $totalGroups = Group::active()->count();
-        $placedGroups = Group::active()->whereHas('applications', fn($q) => $q->where('status', 'diterima'))->count();
+        $placedGroups = Group::active()->whereHas('applications', fn($q) => $q->whereIn('status', ['diterima', 'selesai']))->count();
         $pendingGroups = Group::active()->whereHas('applications', fn($q) => $q->where('status', 'menunggu'))->count();
 
         // 2. PERSEBARAN MAHASISWA PER INSTANSI
@@ -166,17 +166,17 @@ class AdminCoordinatorController extends Controller
 
             // Otomatis masukkan ke katalog companies aktif
             Company::create([
-                'name' => $companyRequest->name,
-                'address' => $companyRequest->address,
-                'type' => $companyRequest->type ?? 'swasta',
-                'field' => $companyRequest->field,
-                'city' => $companyRequest->city,
-                'quota' => $companyRequest->quota_estimate ?? 2,
-                'contact_person' => $companyRequest->contact_person,
-                'contact_phone' => null,
-                'is_active' => true,
-                'is_approved' => true,
-                'requested_by' => $companyRequest->requested_by,
+                'name'           => $companyRequest->name,
+                'address'        => $companyRequest->address,
+                'type'           => $companyRequest->type ?? 'swasta',
+                'field'          => $companyRequest->field,
+                'city'           => $companyRequest->city,
+                'quota'          => $companyRequest->quota_estimate ?? 2,
+                'contact_person' => $companyRequest->pic_name ?: $companyRequest->contact_person,
+                'contact_phone'  => $companyRequest->pic_phone,
+                'is_active'      => true,
+                'is_approved'    => true,
+                'requested_by'   => $companyRequest->requested_by,
             ]);
         });
 

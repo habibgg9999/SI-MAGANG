@@ -204,6 +204,58 @@ class DailyLogbookController extends Controller
 
         $logbooks = $logbookQuery->orderBy('date')->get();
 
+        $hasGd = extension_loaded('gd') && function_exists('imagecreatefrompng') && function_exists('imagepng');
+
+        // Konversi thumbnail foto bukti ke Base64 data URI agar aman & tampil di Dompdf
+        $logbooks->transform(function ($log) use ($hasGd) {
+            $log->photo_data_uri = null;
+
+            if ($log->photo_proof && Storage::disk('public')->exists($log->photo_proof)) {
+                try {
+                    $fullPath = Storage::disk('public')->path($log->photo_proof);
+                    $rawBytes = is_file($fullPath) ? file_get_contents($fullPath) : Storage::disk('public')->get($log->photo_proof);
+                    if ($rawBytes !== false && $rawBytes !== null && $rawBytes !== '') {
+                        $imgInfo = @getimagesizefromstring($rawBytes);
+                        $detectedMime = $imgInfo['mime'] ?? null;
+                        $ext = strtolower(pathinfo($log->photo_proof, PATHINFO_EXTENSION));
+                        $mime = $detectedMime ?: match ($ext) {
+                            'jpg', 'jpeg' => 'image/jpeg',
+                            'png'         => 'image/png',
+                            'gif'         => 'image/gif',
+                            'webp'        => 'image/webp',
+                            default       => 'image/jpeg',
+                        };
+
+                        if (!$hasGd && $mime !== 'image/jpeg') {
+                            // Anti-crash Dompdf apabila PHP GD tidak aktif untuk format PNG/GIF/WebP
+                            $log->photo_data_uri = null;
+                        } elseif ($mime === 'image/jpeg') {
+                            $log->photo_data_uri = 'data:image/jpeg;base64,' . base64_encode($rawBytes);
+                        } else {
+                            if ($mime === 'image/webp' && function_exists('imagecreatefromstring')) {
+                                $img = @imagecreatefromstring($rawBytes);
+                                if ($img !== false) {
+                                    ob_start();
+                                    imagepng($img);
+                                    $pngBytes = ob_get_clean();
+                                    imagedestroy($img);
+                                    if ($pngBytes) {
+                                        $rawBytes = $pngBytes;
+                                        $mime = 'image/png';
+                                    }
+                                }
+                            }
+                            $log->photo_data_uri = 'data:' . $mime . ';base64,' . base64_encode($rawBytes);
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    $log->photo_data_uri = null;
+                }
+            }
+
+            return $log;
+        });
+
         $verifyCode = Str::upper(Str::random(12));
         $verifyUrl  = url("/verify-letter/{$verifyCode}");
         $qrCode     = 'data:image/svg+xml;base64,' . QrCodeService::svgBase64($verifyUrl, 95);

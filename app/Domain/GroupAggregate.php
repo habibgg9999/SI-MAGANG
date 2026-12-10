@@ -42,6 +42,34 @@ class GroupAggregate
     }
 
     /**
+     * Validasi aturan 1 Program Studi & 1 Angkatan dalam kelompok (null-safe untuk data uji lama).
+     *
+     * @throws ValidationException
+     */
+    public static function assertSameCohort(?User $leader, User $candidate, string $errorKey = 'user_id'): void
+    {
+        if (!$leader || $leader->id === $candidate->id) {
+            return;
+        }
+
+        $leaderProdi = trim((string) ($leader->prodi ?? ''));
+        $candidateProdi = trim((string) ($candidate->prodi ?? ''));
+        if ($leaderProdi !== '' && $candidateProdi !== '' && mb_strtolower($leaderProdi) !== mb_strtolower($candidateProdi)) {
+            throw ValidationException::withMessages([
+                $errorKey => "Anggota kelompok wajib berasal dari Program Studi yang sama dengan Ketua ({$leader->prodi}).",
+            ]);
+        }
+
+        $leaderAngkatan = trim((string) ($leader->angkatan ?? ''));
+        $candidateAngkatan = trim((string) ($candidate->angkatan ?? ''));
+        if ($leaderAngkatan !== '' && $candidateAngkatan !== '' && $leaderAngkatan !== $candidateAngkatan) {
+            throw ValidationException::withMessages([
+                $errorKey => "Anggota kelompok wajib berasal dari Angkatan yang sama dengan Ketua ({$leader->angkatan}).",
+            ]);
+        }
+    }
+
+    /**
      * Tambahkan anggota ke dalam kelompok dengan pemenuhan Invariant Domain dan Pessimistic Locking.
      *
      * @throws ValidationException
@@ -50,7 +78,7 @@ class GroupAggregate
     {
         return DB::transaction(function () use ($user, $requireOpen) {
             // Pessimistic Row Lock pada Group dan User untuk mencegah race conditions
-            $lockedGroup = Group::where('id', $this->group->id)->lockForUpdate()->firstOrFail();
+            $lockedGroup = Group::with('leader')->where('id', $this->group->id)->lockForUpdate()->firstOrFail();
             $lockedUser = User::where('id', $user->id)->lockForUpdate()->firstOrFail();
 
             // Invariant 1: Ghost Quota - Kelompok yang sudah diterima terkunci susunan anggotanya
@@ -67,14 +95,17 @@ class GroupAggregate
                 ]);
             }
 
-            // Invariant 3: Kapasitas maksimal kelompok
+            // Invariant 3: Aturan 1 Program Studi & 1 Angkatan dengan Ketua Kelompok
+            self::assertSameCohort($lockedGroup->leader, $lockedUser, 'user_id');
+
+            // Invariant 4: Kapasitas maksimal kelompok
             if ($lockedGroup->isFull()) {
                 throw ValidationException::withMessages([
                     'group' => "Kelompok sudah mencapai batas kuota maksimal ({$lockedGroup->max_members} anggota).",
                 ]);
             }
 
-            // Invariant 4: Anti-Phantom Member - Mahasiswa dilarang punya kelompok aktif lain
+            // Invariant 5: Anti-Phantom Member - Mahasiswa dilarang punya kelompok aktif lain
             if ($lockedUser->hasActiveGroup()) {
                 $otherGroup = $lockedUser->currentActiveGroup();
                 throw ValidationException::withMessages([

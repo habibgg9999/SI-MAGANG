@@ -22,6 +22,9 @@ class StoreApplicationRequest extends FormRequest
 
         $groupId = $this->input('group_id');
         if (!$groupId) {
+            if ($this->input('apply_type') === 'individu') {
+                return $user->isMahasiswa();
+            }
             return true; // Let validation handle missing group_id
         }
 
@@ -54,8 +57,9 @@ class StoreApplicationRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'group_id' => ['required', 'exists:groups,id'],
+            'group_id' => ['required_unless:apply_type,individu', 'nullable', 'exists:groups,id'],
             'company_id' => ['required', 'exists:companies,id'],
+            'apply_type' => ['nullable', 'in:individu,kelompok'],
             'notes' => ['nullable', 'string', 'max:1000'],
             'proposal_file' => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:4096'],
             'confirmed_red_warning' => ['nullable', 'boolean'],
@@ -70,24 +74,34 @@ class StoreApplicationRequest extends FormRequest
         $validator->after(function ($validator) {
             $groupId = $this->input('group_id');
             $companyId = $this->input('company_id');
+            $applyType = $this->input('apply_type', 'kelompok');
+            $user = $this->user();
 
-            if (!$groupId || !$companyId) {
+            if ($companyId) {
+                $company = Company::find($companyId);
+                // Celah 6: Pendaftaran ke Instansi Draft / Non-Aktif / Belum Approved
+                if ($company && (!$company->is_active || !$company->is_approved)) {
+                    $validator->errors()->add(
+                        'company_id',
+                        'Instansi ini tidak ditemukan, sedang tidak aktif, atau belum disetujui oleh Koordinator Kampus.'
+                    );
+                }
+            }
+
+            if (!$groupId) {
+                if ($applyType === 'individu' && $user && $user->hasActiveGroup()) {
+                    $validator->errors()->add(
+                        'group_id',
+                        'Anda sudah tergabung dalam kelompok aktif. Gunakan kelompok Anda saat ini atau keluar terlebih dahulu.'
+                    );
+                }
                 return;
             }
 
             $group = Group::with('activeMembers')->find($groupId);
-            $company = Company::find($companyId);
 
-            if (!$group || !$company) {
+            if (!$group) {
                 return;
-            }
-
-            // Celah 6: Pendaftaran ke Instansi Draft / Non-Aktif / Belum Approved
-            if (!$company->is_active || !$company->is_approved) {
-                $validator->errors()->add(
-                    'company_id',
-                    'Instansi ini tidak ditemukan, sedang tidak aktif, atau belum disetujui oleh Koordinator Kampus.'
-                );
             }
 
             // Celah 4: Pendaftaran Ganda - Cek apakah kelompok memiliki pengajuan 'menunggu'

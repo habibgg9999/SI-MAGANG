@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\InitialStudentDocument;
+use App\Services\FileResponseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -19,7 +20,18 @@ class StudentDocumentController extends Controller
         $user     = Auth::user();
         $document = InitialStudentDocument::where('user_id', $user->id)->latest()->first();
 
-        return view('documents.upload', compact('user', 'document'));
+        $activeGroup    = $user->currentActiveGroup();
+        $leaderDocument = null;
+        $isNonLeaderMember = false;
+        if ($activeGroup && (int) $activeGroup->leader_id !== (int) $user->id) {
+            $isNonLeaderMember = true;
+            $leaderDocument = InitialStudentDocument::with('student')
+                ->where('user_id', $activeGroup->leader_id)
+                ->latest()
+                ->first();
+        }
+
+        return view('documents.upload', compact('user', 'document', 'leaderDocument', 'activeGroup', 'isNonLeaderMember'));
     }
 
     /**
@@ -27,17 +39,19 @@ class StudentDocumentController extends Controller
      */
     public function upload(Request $request): RedirectResponse
     {
+        $fileRule = ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp,doc,docx', 'max:5120'];
+
         $request->validate([
-            'krs_file'      => ['nullable', 'file', 'mimes:pdf,jpg,png', 'max:4096'],
-            'cv_file'       => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:4096'],
-            'proposal_file' => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:4096'],
-            'ukt_proof_file' => ['nullable', 'file', 'mimes:pdf,jpg,png', 'max:4096'],
+            'krs_file'       => $fileRule,
+            'cv_file'        => $fileRule,
+            'proposal_file'  => $fileRule,
+            'ukt_proof_file' => $fileRule,
         ], [
-            'krs_file.mimes'       => 'KRS harus berformat PDF, JPG, atau PNG.',
-            'cv_file.mimes'        => 'CV harus berformat PDF, DOC, atau DOCX.',
-            'proposal_file.mimes'  => 'Proposal harus berformat PDF, DOC, atau DOCX.',
-            'ukt_proof_file.mimes' => 'Bukti UKT harus berformat PDF, JPG, atau PNG.',
-            '*.max'                => 'Ukuran file maksimal 4 MB.',
+            'krs_file.mimes'       => 'KRS harus berformat PDF, JPG, JPEG, PNG, WEBP, DOC, atau DOCX.',
+            'cv_file.mimes'        => 'CV harus berformat PDF, JPG, JPEG, PNG, WEBP, DOC, atau DOCX.',
+            'proposal_file.mimes'  => 'Proposal harus berformat PDF, JPG, JPEG, PNG, WEBP, DOC, atau DOCX.',
+            'ukt_proof_file.mimes' => 'Bukti UKT harus berformat PDF, JPG, JPEG, PNG, WEBP, DOC, atau DOCX.',
+            '*.max'                => 'Ukuran file maksimal 5 MB.',
         ]);
 
         $user     = Auth::user();
@@ -61,8 +75,10 @@ class StudentDocumentController extends Controller
                     Storage::disk('local')->delete($document->$field);
                     Storage::disk('public')->delete($document->$field);
                 }
-                $document->$field = $request->file($field)->store(
-                    "documents/{$user->id}", 'local'
+                $document->$field = FileResponseService::storePrivateFile(
+                    $request->file($field),
+                    "documents/{$user->id}",
+                    ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx']
                 );
             }
         }
@@ -81,6 +97,11 @@ class StudentDocumentController extends Controller
     public function submit(Request $request): RedirectResponse
     {
         $user     = Auth::user();
+        $activeGroup = $user->currentActiveGroup();
+        if ($activeGroup && (int) $activeGroup->leader_id !== (int) $user->id) {
+            return back()->with('error', 'Untuk anggota kelompok (non-ketua), berkas individu cukup disimpan menggunakan tombol "Simpan Berkas". Pengajuan verifikasi resmi ke Koordinator dilakukan oleh Ketua Kelompok.');
+        }
+
         $document = InitialStudentDocument::where('user_id', $user->id)->latest()->first();
 
         if (!$document || !$document->isComplete()) {
@@ -126,13 +147,21 @@ class StudentDocumentController extends Controller
         $document->tu_letter_issued_at = null;
         $document->save();
 
-        \App\Models\AppNotification::notifyUser(
-            $document->user_id,
-            'Berkas Diverifikasi Koordinator',
-            'Berkas Anda lolos verifikasi Koordinator dan diteruskan ke Admin Tata Usaha (TU) untuk pembuatan Surat Pengantar ke CDC.',
-            'success',
-            route('documents.upload')
-        );
+        $docOwner = $document->student;
+        $activeGroup = $docOwner?->currentActiveGroup();
+        $recipientIds = collect([$document->user_id]);
+        if ($activeGroup) {
+            $recipientIds = $recipientIds->merge($activeGroup->activeMembers()->pluck('user_id'));
+        }
+        $recipientIds->filter()->unique()->each(function ($recipientId) {
+            \App\Models\AppNotification::notifyUser(
+                (int) $recipientId,
+                'Berkas Diverifikasi Koordinator',
+                'Berkas Anda lolos verifikasi Koordinator dan diteruskan ke Admin Tata Usaha (TU) untuk pembuatan Surat Pengantar ke CDC.',
+                'success',
+                route('documents.upload')
+            );
+        });
 
         \App\Models\User::where('role', 'tu')->pluck('id')->each(function ($tuId) use ($document) {
             \App\Models\AppNotification::notifyUser(
@@ -166,13 +195,21 @@ class StudentDocumentController extends Controller
         $document->tu_letter_issued_at = null;
         $document->save();
 
-        \App\Models\AppNotification::notifyUser(
-            $document->user_id,
-            'Revisi Berkas Magang dari Koordinator',
-            "Koordinator meminta revisi: {$note}. Silakan unggah ulang proposal atau ganti instansi tujuan.",
-            'warning',
-            route('documents.upload')
-        );
+        $docOwner = $document->student;
+        $activeGroup = $docOwner?->currentActiveGroup();
+        $recipientIds = collect([$document->user_id]);
+        if ($activeGroup) {
+            $recipientIds = $recipientIds->merge($activeGroup->activeMembers()->pluck('user_id'));
+        }
+        $recipientIds->filter()->unique()->each(function ($recipientId) use ($note) {
+            \App\Models\AppNotification::notifyUser(
+                (int) $recipientId,
+                'Revisi Berkas Magang dari Koordinator',
+                "Koordinator meminta revisi: {$note}. Silakan unggah ulang proposal atau ganti instansi tujuan.",
+                'warning',
+                route('documents.upload')
+            );
+        });
 
         return back()->with('success', "Berkas {$document->student->name} dikembalikan untuk revisi.");
     }
@@ -214,14 +251,18 @@ class StudentDocumentController extends Controller
 
     public function downloadFile(InitialStudentDocument $document, string $field): mixed
     {
-        $allowedFields = ['krs_file', 'cv_file', 'proposal_file', 'ukt_proof_file'];
-        if (!in_array($field, $allowedFields, true)) {
+        $prefixMap = [
+            'krs_file'       => 'KRS',
+            'cv_file'        => 'CV',
+            'proposal_file'  => 'Proposal',
+            'ukt_proof_file' => 'Bukti_UKT',
+        ];
+        if (!array_key_exists($field, $prefixMap)) {
             abort(404);
         }
 
         $user = Auth::user();
-        $isStaff = in_array($user->role, ['koordinator', 'cdc', 'tu', 'kaprodi']);
-        if (!$isStaff && $document->user_id !== $user->id) {
+        if (!$document->isAccessibleBy($user, ['koordinator', 'cdc', 'tu', 'kaprodi'])) {
             abort(403);
         }
 
@@ -230,14 +271,10 @@ class StudentDocumentController extends Controller
             return back()->with('error', 'Berkas belum diunggah.');
         }
 
-        if (Storage::disk('local')->exists($path)) {
-            return Storage::disk('local')->response($path);
-        }
-        if (Storage::disk('public')->exists($path)) {
-            return Storage::disk('public')->response($path);
-        }
+        $nim = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($document->student?->nim ?? $document->user_id)) ?: (string) $document->user_id;
 
-        return back()->with('error', 'File tidak ditemukan.');
+        return FileResponseService::streamFile($path, "{$prefixMap[$field]}_{$nim}")
+            ?? back()->with('error', 'File fisik tidak ditemukan di penyimpanan.');
     }
 
     // ── Helper ───────────────────────────────────────────────────────────────

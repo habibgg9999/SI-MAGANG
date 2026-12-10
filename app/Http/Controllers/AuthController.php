@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -103,14 +104,16 @@ class AuthController extends Controller
         $role = $request->input('role', 'mahasiswa');
 
         if ($role === 'koordinator') {
-            if (app()->environment('production') && empty(config('app.coordinator_registration_code'))) {
+            $configuredCode = config('app.coordinator_registration_code');
+
+            if (app()->environment('production') && empty($configuredCode)) {
                 return back()->withInput()->withErrors([
-                    'role' => 'Registrasi koordinator publik dinonaktifkan. Hubungi Admin Kampus.',
+                    'role' => 'Registrasi koordinator publik dinonaktifkan di production. Hubungi Admin Kampus.',
                 ]);
             }
 
-            $expectedCode = config('app.coordinator_registration_code', 'KOORDINATOR2026');
-            if (!$expectedCode || $request->input('coordinator_code') !== $expectedCode) {
+            $expectedCode = $configuredCode ?: (app()->environment('production') ? null : 'KOORDINATOR2026');
+            if (empty($expectedCode) || $request->input('coordinator_code') !== $expectedCode) {
                 return back()->withInput()->withErrors([
                     'coordinator_code' => 'Kode otorisasi koordinator tidak valid atau belum diisi.',
                 ]);
@@ -230,8 +233,9 @@ class AuthController extends Controller
         $user = Auth::user();
 
         $rules = [
-            'name'  => ['required', 'string', 'max:255'],
-            'phone' => ['nullable', 'string', 'max:20'],
+            'name'   => ['required', 'string', 'max:255'],
+            'phone'  => ['nullable', 'string', 'max:20'],
+            'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
 
         if ($user->isMahasiswa()) {
@@ -248,7 +252,18 @@ class AuthController extends Controller
             $rules['password'] = ['required', 'string', 'min:8', 'confirmed'];
         }
 
-        $validated = $request->validate($rules);
+        $validated = $request->validate($rules, [
+            'avatar.image' => 'Foto profil harus berupa file gambar yang valid.',
+            'avatar.mimes' => 'Foto profil harus berformat JPG, JPEG, PNG, atau WEBP.',
+            'avatar.max'   => 'Ukuran foto profil maksimal 2 MB.',
+        ]);
+
+        if ($request->hasFile('avatar')) {
+            if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
+                Storage::disk('public')->delete($user->avatar);
+            }
+            $user->avatar = $request->file('avatar')->store("avatars/{$user->id}", 'public');
+        }
 
         $user->name = $validated['name'];
         $user->phone = $validated['phone'] ?? null;

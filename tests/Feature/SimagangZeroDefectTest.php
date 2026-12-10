@@ -644,6 +644,7 @@ class SimagangZeroDefectTest extends TestCase
     /** Penerbitan CDC: issueIntroductionLetter otomatis membuat record DocumentVerification */
     public function test_cdc_issue_introduction_letter_creates_document_verification_record(): void
     {
+        Storage::fake('local');
         Storage::fake('public');
 
         $cdc = $this->makeCdc();
@@ -655,6 +656,7 @@ class SimagangZeroDefectTest extends TestCase
             'proposal_file' => 'test/proposal.pdf',
             'ukt_proof_file' => 'test/ukt.pdf',
             'status' => InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR,
+            'tu_letter_issued_at' => now(),
         ]);
 
         $response = $this->actingAs($cdc)->post(route('cdc.issue-letter', $doc));
@@ -983,5 +985,222 @@ class SimagangZeroDefectTest extends TestCase
 
         $this->assertEquals(302, $response->getStatusCode());
         $this->assertEquals(route('login'), $response->headers->get('Location'));
+    }
+
+    // ══════════════════════════════════════════════════════════════════════════
+    // TESTS FIX DIRECTIVE 1: Q12 COMPANY REQUEST, Q5 PRODI/ANGKATAN, Q4 SOLO
+    // ══════════════════════════════════════════════════════════════════════════
+
+    /** Q12: Usulan instansi menyimpan seluruh field v3, download aman offer letter, dan salin PIC ke Company saat approve */
+    public function test_company_request_v3_fields_secure_download_and_pic_copy_on_approve(): void
+    {
+        Storage::fake('local');
+
+        $koor = $this->makeKoordinator(['email' => 'koor_q12@test.ac.id']);
+        $proposer = $this->makeMahasiswa(['email' => 'proposer_q12@test.com', 'nim' => '202277001']);
+        $otherStudent = $this->makeMahasiswa(['email' => 'other_q12@test.com', 'nim' => '202277002']);
+
+        $offerFile = UploadedFile::fake()->create('mou_mitra.pdf', 300, 'application/pdf');
+
+        $this->actingAs($proposer)->post(route('company-requests.store'), [
+            'name'              => 'PT Solusi Awan Nusantara',
+            'field'             => 'Cloud Infrastructure',
+            'type'              => 'swasta',
+            'legal_type'        => 'PT',
+            'website_url'       => 'https://solusiawan.co.id',
+            'offer_letter_file' => $offerFile,
+            'job_description'   => 'Junior Cloud & Kubernetes Engineer untuk otomasi deployment.',
+            'pic_name'          => 'Dewi Lestari HRD',
+            'pic_email'         => 'dewi@solusiawan.co.id',
+            'pic_phone'         => '081298761234',
+            'work_system'       => 'hybrid',
+            'address'           => 'Jl. Sudirman Kav. 88, Jakarta',
+            'city'              => 'Jakarta Selatan',
+            'quota_estimate'    => 4,
+        ])->assertRedirect(route('company-requests.index'));
+
+        $req = \App\Models\CompanyRequest::where('name', 'PT Solusi Awan Nusantara')->firstOrFail();
+        $this->assertEquals('PT', $req->legal_type);
+        $this->assertEquals('https://solusiawan.co.id', $req->website_url);
+        $this->assertEquals('hybrid', $req->work_system);
+        $this->assertEquals('Dewi Lestari HRD', $req->pic_name);
+        $this->assertEquals('081298761234', $req->pic_phone);
+        $this->assertNotNull($req->offer_letter_file);
+        Storage::disk('local')->assertExists($req->offer_letter_file);
+
+        // Download aman: pengusul & koordinator diizinkan (200), mahasiswa lain dilarang (403)
+        $this->actingAs($proposer)->get(route('company-requests.offer-letter', $req))->assertStatus(200);
+        $this->actingAs($koor)->get(route('company-requests.offer-letter', $req))->assertStatus(200);
+        $this->actingAs($otherStudent)->get(route('company-requests.offer-letter', $req))->assertStatus(403);
+
+        // Halaman review koordinator menampilkan seluruh detail v3
+        $reviewResp = $this->actingAs($koor)->get(route('admin.requests.index'));
+        $reviewResp->assertStatus(200);
+        $reviewResp->assertSee('PT Solusi Awan Nusantara');
+        $reviewResp->assertSee('Hybrid');
+        $reviewResp->assertSee('Dewi Lestari HRD');
+        $reviewResp->assertSee('dewi@solusiawan.co.id');
+        $reviewResp->assertSee('081298761234');
+        $reviewResp->assertSee('https://solusiawan.co.id');
+
+        // Approve menyalin pic_name -> contact_person dan pic_phone -> contact_phone pada tabel companies
+        $this->actingAs($koor)->post(route('admin.requests.approve', $req))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('companies', [
+            'name'           => 'PT Solusi Awan Nusantara',
+            'contact_person' => 'Dewi Lestari HRD',
+            'contact_phone'  => '081298761234',
+            'is_approved'    => true,
+        ]);
+    }
+
+    /** Q5: Kelompok wajib 1 prodi & 1 angkatan (aggregate, store, addMember, join, create/show filter) */
+    public function test_group_enforces_same_prodi_and_angkatan_and_filters_candidates(): void
+    {
+        $leader = $this->makeMahasiswa([
+            'nim'      => '202288001',
+            'email'    => 'leader_q5@test.com',
+            'prodi'    => 'D4 Teknik Informatika',
+            'angkatan' => '2022',
+        ]);
+        $sameCohort = $this->makeMahasiswa([
+            'name'     => 'Kandidat Cocok',
+            'nim'      => '202288002',
+            'email'    => 'same_q5@test.com',
+            'prodi'    => 'D4 Teknik Informatika',
+            'angkatan' => '2022',
+        ]);
+        $diffProdi = $this->makeMahasiswa([
+            'name'     => 'Kandidat Beda Prodi',
+            'nim'      => '202288003',
+            'email'    => 'diffprodi_q5@test.com',
+            'prodi'    => 'Teknologi Rekayasa Multimedia',
+            'angkatan' => '2022',
+        ]);
+        $diffAngkatan = $this->makeMahasiswa([
+            'name'     => 'Kandidat Beda Angkatan',
+            'nim'      => '202388004',
+            'email'    => 'diffangk_q5@test.com',
+            'prodi'    => 'D4 Teknik Informatika',
+            'angkatan' => '2023',
+        ]);
+
+        // 1. Halaman create menampilkan info prodi & angkatan otomatis, tanpa dropdown statis, dan memfilter kandidat
+        $createResp = $this->actingAs($leader)->get(route('groups.create'));
+        $createResp->assertStatus(200);
+        $createResp->assertSee('D4 Teknik Informatika');
+        $createResp->assertSee('2022');
+        $createResp->assertSee('Kandidat Cocok');
+        $createResp->assertDontSee('Kandidat Beda Prodi');
+        $createResp->assertDontSee('Kandidat Beda Angkatan');
+        $createResp->assertDontSee('<select name="prodi"');
+
+        // 2. GroupController@store menolak member_identifiers dari prodi/angkatan berbeda
+        $this->actingAs($leader)->post(route('groups.store'), [
+            'name'               => 'Tim Lintas Prodi Illegal',
+            'max_members'        => 4,
+            'member_identifiers' => [$diffProdi->nim],
+        ])->assertSessionHasErrors('member_identifiers');
+        $this->assertDatabaseMissing('groups', ['name' => 'Tim Lintas Prodi Illegal']);
+
+        // 3. Pembuatan kelompok dengan kandidat satu prodi & angkatan berhasil
+        $this->actingAs($leader)->post(route('groups.store'), [
+            'name'        => 'Tim Valid Q5',
+            'max_members' => 4,
+        ])->assertRedirect();
+        $group = Group::where('name', 'Tim Valid Q5')->firstOrFail();
+
+        // Halaman show hanya menampilkan kandidat yang cocok
+        $showResp = $this->actingAs($leader)->get(route('groups.show', $group));
+        $showResp->assertStatus(200);
+        $showResp->assertSee('Kandidat Cocok');
+        $showResp->assertDontSee('Kandidat Beda Prodi');
+        $showResp->assertDontSee('Kandidat Beda Angkatan');
+
+        // Halaman index merender 200 bersih
+        $this->actingAs($leader)->get(route('groups.index'))->assertStatus(200);
+
+        // 4. addMember menolak kandidat beda prodi / beda angkatan
+        $this->actingAs($leader)->post(route('groups.members.add', $group), [
+            'user_id' => $diffProdi->id,
+        ])->assertRedirect(route('groups.show', $group))
+          ->assertSessionHasErrors('user_id');
+
+        $this->actingAs($leader)->post(route('groups.members.add', $group), [
+            'user_id' => $diffAngkatan->id,
+        ])->assertRedirect(route('groups.show', $group))
+          ->assertSessionHasErrors('user_id');
+
+        // 5. join menolak mahasiswa beda prodi / beda angkatan
+        $this->actingAs($diffProdi)->post(route('groups.join', $group))
+            ->assertRedirect(route('groups.show', $group))
+            ->assertSessionHasErrors('user_id');
+
+        $this->actingAs($diffAngkatan)->post(route('groups.join', $group))
+            ->assertRedirect(route('groups.show', $group))
+            ->assertSessionHasErrors('user_id');
+
+        // 6. join oleh mahasiswa 1 prodi & 1 angkatan berhasil
+        $this->actingAs($sameCohort)->post(route('groups.join', $group))
+            ->assertRedirect(route('groups.show', $group))
+            ->assertSessionHas('success');
+        $this->assertTrue($group->activeMembers()->where('user_id', $sameCohort->id)->exists());
+
+        // 7. Null-safe legacy: mahasiswa dengan prodi/angkatan null tetap diizinkan
+        $legacyStudent = User::factory()->create(['role' => 'mahasiswa', 'prodi' => null, 'angkatan' => null]);
+        \App\Domain\GroupAggregate::for($group)->addMember($legacyStudent);
+        $this->assertTrue($group->activeMembers()->where('user_id', $legacyStudent->id)->exists());
+    }
+
+    /** Q4: Mendukung pengajuan jalur individu (Solo) dan pembuatan kelompok max_members = 1 */
+    public function test_solo_application_creates_solo_group_and_stores_individu_apply_type(): void
+    {
+        Storage::fake('local');
+
+        $company = Company::factory()->create([
+            'name'        => 'PT Inovasi Mandiri',
+            'quota'       => 5,
+            'is_active'   => true,
+            'is_approved' => true,
+        ]);
+
+        // 1. Buat kelompok solo manual dengan max_members = 1 -> berhasil & is_open = false
+        $manualSoloStudent = $this->makeMahasiswa(['nim' => '202299001', 'email' => 'manualsolo@test.com']);
+        $this->actingAs($manualSoloStudent)->post(route('groups.store'), [
+            'name'        => 'Kelompok Solo Manual',
+            'max_members' => 1,
+        ])->assertRedirect();
+        $manualGroup = Group::where('name', 'Kelompok Solo Manual')->firstOrFail();
+        $this->assertEquals(1, $manualGroup->max_members);
+        $this->assertFalse($manualGroup->is_open);
+
+        // 2. Mahasiswa tanpa kelompok melihat tombol "Ajukan Sebagai Individu (Solo)" pada detail instansi
+        $soloApplicant = $this->makeMahasiswa(['nim' => '202299002', 'email' => 'autosolo@test.com', 'name' => 'Bintang Solo']);
+        $this->actingAs($soloApplicant)->get(route('companies.show', $company))
+            ->assertStatus(200)
+            ->assertSee('Ajukan Sebagai Individu (Solo)');
+
+        // 3. Submit jalur individu tanpa group_id -> otomatis membuat kelompok solo (max_members=1, is_open=false) & apply_type=individu
+        $proposal = UploadedFile::fake()->create('proposal_solo.pdf', 200, 'application/pdf');
+        $this->actingAs($soloApplicant)->post(route('companies.apply', $company), [
+            'apply_type'       => 'individu',
+            'require_proposal' => 1,
+            'proposal_file'    => $proposal,
+            'notes'            => 'Pengajuan jalur individu MBKM.',
+        ])->assertRedirect(route('companies.show', $company))
+          ->assertSessionHas('success');
+
+        $autoGroup = Group::where('leader_id', $soloApplicant->id)->firstOrFail();
+        $this->assertEquals(1, $autoGroup->max_members);
+        $this->assertFalse($autoGroup->is_open);
+        $this->assertTrue($autoGroup->activeMembers()->where('user_id', $soloApplicant->id)->exists());
+
+        $this->assertDatabaseHas('internship_applications', [
+            'group_id'   => $autoGroup->id,
+            'company_id' => $company->id,
+            'apply_type' => 'individu',
+            'status'     => 'menunggu',
+        ]);
     }
 }

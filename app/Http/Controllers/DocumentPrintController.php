@@ -35,8 +35,7 @@ class DocumentPrintController extends Controller
     {
         $user = Auth::user();
 
-        // Mahasiswa hanya akses milik sendiri; CDC/koordinator bebas
-        if ($user->role === 'mahasiswa' && $document->user_id !== $user->id) {
+        if (!$document->isAccessibleBy($user, ['cdc', 'koordinator', 'tu', 'kaprodi'])) {
             abort(403);
         }
 
@@ -44,9 +43,16 @@ class DocumentPrintController extends Controller
             return back()->with('error', 'Surat pengantar hanya tersedia setelah disetujui CDC.');
         }
 
-        $student    = $document->student;
-        $verifyCode = Str::upper(Str::random(12));
-        $verifyUrl  = url("/verify-letter/{$verifyCode}");
+        $student      = $document->student;
+        $activeGroup  = $student?->currentActiveGroup();
+        $groupMembers = $activeGroup
+            ? $activeGroup->activeMembers()->with('user')->get()->pluck('user')->filter()
+                ->sortByDesc(fn ($member) => (int) $member->id === (int) $student->id)
+                ->values()
+            : collect();
+        $companyName  = $activeGroup?->latestApplication?->company?->name ?? 'Instansi / Perusahaan Mitra';
+        $verifyCode   = Str::upper(Str::random(12));
+        $verifyUrl    = url("/verify-letter/{$verifyCode}");
 
         // QR SVG Base64 — tidak butuh ext-gd
         $qrCode = QrCodeService::svgBase64($verifyUrl, 95);
@@ -54,6 +60,8 @@ class DocumentPrintController extends Controller
         $pdf = Pdf::loadView('pdf.surat_pengantar', [
             'student'        => $student,
             'document'       => $document,
+            'companyName'    => $companyName,
+            'groupMembers'   => $groupMembers,
             'verifyCode'     => $verifyCode,
             'verifyUrl'      => $verifyUrl,
             'qrCode'         => $qrCode,
@@ -75,7 +83,7 @@ class DocumentPrintController extends Controller
                 'student_name'    => $student->name,
                 'student_nim'     => $student->nim,
                 'student_prodi'   => $student->prodi ?? 'D4 Teknik Informatika',
-                'company_name'    => $student->currentActiveGroup()?->latestApplication?->company?->name ?? 'Mitra Program Magang',
+                'company_name'    => $companyName,
                 'signatory_name'  => Auth::user()->name,
                 'signatory_nip'   => Auth::user()->nip ?? null,
                 'signatory_title' => Auth::user()->jabatan ?? 'Koordinator Program Magang',
@@ -106,7 +114,7 @@ class DocumentPrintController extends Controller
 
         $dpl     = $application->dpl;
         $company = $application->company;
-        $group   = $application->group()->with('members')->first();
+        $group   = $application->group()->with(['activeUsers', 'activeMembers.user', 'leader'])->first();
 
         $verifyCode = Str::upper(Str::random(12));
         $verifyUrl  = url("/verify-letter/{$verifyCode}");
@@ -128,9 +136,9 @@ class DocumentPrintController extends Controller
 
         $filename = 'surat-tugas-dpl-' . Str::slug($dpl->name) . '-' . now()->format('Ymd') . '.pdf';
 
-        // Simpan ke storage dan catat di notes
+        // Simpan ke storage privat agar terlindung dari akses publik langsung
         $storagePath = "dpl-letters/{$application->id}/{$filename}";
-        Storage::disk('public')->put($storagePath, $pdf->output());
+        Storage::disk('local')->put($storagePath, $pdf->output());
 
         DocumentVerification::firstOrCreate(
             ['verification_code' => $verifyCode],

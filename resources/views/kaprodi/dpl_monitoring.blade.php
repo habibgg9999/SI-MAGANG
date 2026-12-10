@@ -1,130 +1,124 @@
-﻿@extends('layouts.app')
+@extends('layouts.app')
 
 @section('title', 'Monitoring DPL — Kaprodi')
 
 @section('content')
-<div class="min-h-screen" style="background-color: #F8FAFC;">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    {{-- Header --}}
+    <div class="min-w-0 space-y-1.5">
+        <a href="{{ route('kaprodi.dashboard') }}" class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-indigo-600 transition-colors">
+            <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+            </svg>
+            Kembali ke Dashboard
+        </a>
+        <p class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600">Ketua Program Studi (Kaprodi)</p>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Monitoring Dosen Pembimbing Lapangan (DPL)</h1>
+        <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Progres bimbingan, rasio penilaian, dan catatan logbook tertunda seluruh Dosen Pembimbing Lapangan (DPL).</p>
+    </div>
 
-        {{-- Header --}}
-        <div class="mb-6">
-            <div class="flex items-center gap-2 mb-1">
-                <a href="{{ route('kaprodi.dashboard') }}" class="text-sm font-medium hover:underline" style="color: #4338ca;">
-                    ← Dashboard
-                </a>
-            </div>
-            <h1 class="text-2xl font-bold" style="color: #4338ca;">Monitoring DPL</h1>
-            <p class="text-sm text-gray-500 mt-0.5">Progress bimbingan & penilaian semua Dosen Pembimbing Lapangan</p>
+    {{-- Summary KPI Strip --}}
+    @php
+        $totalDpl     = count($dpls);
+        $totalBimb    = $dpls->sum('total_bimbingan');
+        $totalScored  = $dpls->sum('sudah_dinilai');
+        $totalPending = $dpls->sum('logbook_pending');
+    @endphp
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total DPL</p>
+            <p class="mt-1.5 text-2xl font-bold tracking-tight font-sans tabular-nums text-indigo-600">{{ $totalDpl }}</p>
         </div>
-
-        {{-- Summary strip --}}
-        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-            @php
-                $totalDpl     = count($dpls);
-                $totalBimb    = $dpls->sum('total_bimbingan');
-                $totalScored  = $dpls->sum('sudah_dinilai');
-                $totalPending = $dpls->sum('logbook_pending');
-            @endphp
-            @foreach([
-                ['Total DPL',      $totalDpl,      'text-[#4338ca]'],
-                ['Total Bimbingan',$totalBimb,     'text-blue-700'],
-                ['Sudah Dinilai',  $totalScored,   'text-emerald-700'],
-                ['Logbook Pending',$totalPending,  'text-amber-700'],
-            ] as [$label, $val, $cls])
-            <div class="bg-white rounded-2xl p-4 shadow-sm text-center">
-                <p class="text-2xl font-bold {{ $cls }}">{{ $val }}</p>
-                <p class="text-xs text-gray-500 mt-0.5">{{ $label }}</p>
-            </div>
-            @endforeach
+        <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Bimbingan</p>
+            <p class="mt-1.5 text-2xl font-bold tracking-tight font-sans tabular-nums text-sky-600">{{ $totalBimb }}</p>
         </div>
+        <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Sudah Dinilai</p>
+            <p class="mt-1.5 text-2xl font-bold tracking-tight font-sans tabular-nums text-emerald-600">{{ $totalScored }}</p>
+        </div>
+        <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5">
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Logbook Menunggu</p>
+            <p class="mt-1.5 text-2xl font-bold tracking-tight font-sans tabular-nums text-amber-600">{{ $totalPending }}</p>
+        </div>
+    </div>
 
-        {{-- Cards grid --}}
-        @if(empty($dpls) || count($dpls) === 0)
-            <div class="bg-white rounded-3xl p-16 text-center text-gray-400 shadow-sm">
-                <svg class="w-14 h-14 mx-auto mb-4 opacity-30" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
-                          d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>
-                </svg>
-                <p class="text-base font-medium">Belum ada data DPL</p>
-            </div>
-        @else
+    {{-- DPL Cards Grid --}}
+    @if(empty($dpls) || count($dpls) === 0)
+        <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-16 text-center text-slate-500">
+            <p class="text-base font-medium">Belum ada data DPL</p>
+        </div>
+    @else
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
             @foreach($dpls as $d)
-            @php
-                $pct = $d['total_bimbingan'] > 0
-                    ? round(($d['sudah_dinilai'] / $d['total_bimbingan']) * 100)
-                    : 0;
-                $statusLabel = $d['total_bimbingan'] > 0 ? 'Aktif' : 'Tidak Aktif';
-                $statusClass = $d['total_bimbingan'] > 0
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-gray-100 text-gray-500';
-            @endphp
-            <div class="bg-white rounded-3xl p-6 shadow-sm flex flex-col gap-4">
-                {{-- DPL Header --}}
-                <div class="flex items-start justify-between">
-                    <div class="flex items-center gap-3">
-                        <div class="w-11 h-11 rounded-2xl flex items-center justify-center text-white font-bold flex-shrink-0"
-                             style="background-color: #4338ca;">
-                            {{ strtoupper(substr($d['user']->name, 0, 1)) }}
+                @php
+                    $pct = $d['total_bimbingan'] > 0
+                        ? round(($d['sudah_dinilai'] / $d['total_bimbingan']) * 100)
+                        : 0;
+                    $isActive = $d['total_bimbingan'] > 0;
+                    $barColor = $pct >= 80 ? 'bg-emerald-600' : ($pct >= 50 ? 'bg-amber-500' : 'bg-rose-500');
+                @endphp
+                <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-6 flex flex-col gap-4">
+                    {{-- Header --}}
+                    <div class="flex items-start justify-between gap-3">
+                        <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-11 h-11 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-bold shrink-0">
+                                {{ strtoupper(substr($d['user']->name, 0, 1)) }}
+                            </div>
+                            <div class="min-w-0">
+                                <p class="font-semibold text-slate-900 break-words">{{ $d['user']->name }}</p>
+                                <p class="text-xs font-mono tabular-nums text-slate-500">{{ $d['user']->nip ?? 'NIP tidak tersedia' }}</p>
+                            </div>
                         </div>
-                        <div>
-                            <p class="font-semibold text-gray-800">{{ $d['user']->name }}</p>
-                            <p class="text-xs text-gray-400">{{ $d['user']->nip ?? 'NIP tidak tersedia' }}</p>
-                        </div>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-full whitespace-nowrap shrink-0 {{ $isActive ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20' : 'bg-slate-100 text-slate-500' }}">
+                            <span class="w-1.5 h-1.5 rounded-full {{ $isActive ? 'bg-emerald-500' : 'bg-slate-400' }}"></span>
+                            {{ $isActive ? 'Aktif' : 'Tidak Aktif' }}
+                        </span>
                     </div>
-                    <span class="text-xs font-semibold px-2.5 py-1 rounded-full {{ $statusClass }}">
-                        {{ $statusLabel }}
-                    </span>
-                </div>
 
-                {{-- Stats grid --}}
-                <div class="grid grid-cols-3 gap-2 text-center">
-                    <div class="bg-gray-50 rounded-2xl py-3">
-                        <p class="text-lg font-bold" style="color: #4338ca;">{{ $d['total_bimbingan'] }}</p>
-                        <p class="text-xs text-gray-500">Bimbingan</p>
+                    {{-- Stats --}}
+                    <div class="grid grid-cols-3 gap-2.5 text-center">
+                        <div class="min-w-0 bg-slate-50/70 rounded-xl border border-slate-200/70 py-3 px-1">
+                            <p class="text-xl font-bold tracking-tight font-sans tabular-nums text-indigo-600">{{ $d['total_bimbingan'] }}</p>
+                            <p class="text-[11px] font-medium text-slate-500">Bimbingan</p>
+                        </div>
+                        <div class="min-w-0 bg-sky-50/70 rounded-xl border border-sky-200/60 py-3 px-1">
+                            <p class="text-xl font-bold tracking-tight font-sans tabular-nums text-sky-700">{{ $d['sudah_dinilai'] }}</p>
+                            <p class="text-[11px] font-medium text-slate-500">Dinilai</p>
+                        </div>
+                        <div class="min-w-0 bg-slate-50/70 rounded-xl border border-slate-200/70 py-3 px-1">
+                            <p class="text-xl font-bold tracking-tight font-sans tabular-nums text-slate-900">
+                                {{ $d['avg_nilai'] ? number_format($d['avg_nilai'], 1) : '-' }}
+                            </p>
+                            <p class="text-[11px] font-medium text-slate-500">Rata-rata</p>
+                        </div>
                     </div>
-                    <div class="bg-blue-50 rounded-2xl py-3">
-                        <p class="text-lg font-bold text-blue-700">{{ $d['sudah_dinilai'] }}</p>
-                        <p class="text-xs text-gray-500">Dinilai</p>
-                    </div>
-                    <div class="rounded-2xl py-3" style="background-color: #e2e8f0;">
-                        <p class="text-lg font-bold" style="color: #4338ca;">
-                            {{ $d['avg_nilai'] ? number_format($d['avg_nilai'], 1) : '—' }}
+
+                    {{-- Progress Bar --}}
+                    <div>
+                        <div class="flex justify-between text-xs text-slate-500 mb-1.5">
+                            <span>Progres Penilaian</span>
+                            <span class="font-semibold font-sans tabular-nums text-indigo-600">{{ $pct }}%</span>
+                        </div>
+                        <div class="h-2 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full transition-all {{ $barColor }}" style="width: {{ $pct }}%"></div>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-1.5">
+                            <span class="font-sans tabular-nums font-semibold text-slate-700">{{ $d['sudah_dinilai'] }}/{{ $d['total_bimbingan'] }}</span> mahasiswa sudah dinilai
                         </p>
-                        <p class="text-xs text-gray-500">Avg Nilai</p>
                     </div>
-                </div>
 
-                {{-- Progress bar penilaian --}}
-                <div>
-                    <div class="flex justify-between text-xs text-gray-500 mb-1.5">
-                        <span>Progress Penilaian</span>
-                        <span class="font-semibold" style="color: #4338ca;">{{ $pct }}%</span>
-                    </div>
-                    <div class="h-2.5 bg-gray-100 rounded-full overflow-hidden">
-                        <div class="h-full rounded-full transition-all"
-                             style="width: {{ $pct }}%; background-color: {{ $pct >= 80 ? '#059669' : ($pct >= 50 ? '#d97706' : '#ef4444') }};"></div>
-                    </div>
-                    <p class="text-xs text-gray-400 mt-1">
-                        {{ $d['sudah_dinilai'] }}/{{ $d['total_bimbingan'] }} mahasiswa sudah dinilai
-                    </p>
+                    @if($d['logbook_pending'] > 0)
+                        <div class="flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-200/70 rounded-xl text-xs text-amber-800">
+                            <svg class="w-4 h-4 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                            </svg>
+                            <span><span class="font-sans tabular-nums font-semibold">{{ $d['logbook_pending'] }}</span> logbook mahasiswa belum dikonfirmasi</span>
+                        </div>
+                    @endif
                 </div>
-
-                {{-- Logbook pending --}}
-                @if($d['logbook_pending'] > 0)
-                <div class="flex items-center gap-2 px-3 py-2 bg-amber-50 rounded-xl text-xs text-amber-700">
-                    <svg class="w-4 h-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                              d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
-                    </svg>
-                    {{ $d['logbook_pending'] }} logbook mahasiswa belum dikonfirmasi
-                </div>
-                @endif
-            </div>
             @endforeach
         </div>
-        @endif
-
-    </div>
+    @endif
 </div>
 @endsection

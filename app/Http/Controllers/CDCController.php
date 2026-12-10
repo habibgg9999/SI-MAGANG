@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\DocumentVerification;
 use App\Models\InitialStudentDocument;
 use App\Models\User;
+use App\Services\FileResponseService;
 use App\Services\QrCodeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
@@ -56,8 +57,22 @@ class CDCController extends Controller
             return back()->with('error', 'Surat pengantar hanya bisa diterbitkan untuk dokumen yang sudah diverifikasi koordinator.');
         }
 
+        if ($document->tu_letter_issued_at === null) {
+            return back()->with('error', 'Surat Permohonan Magang CDC belum dapat diterbitkan sebelum Admin TU menerbitkan Surat Pengantar TU ke CDC.');
+        }
+
         $student     = $document->student;
-        $companyName = $student->currentActiveGroup()?->latestApplication?->company?->name ?? 'Mitra Program Magang';
+        if (!$student) {
+            return back()->with('error', 'Data mahasiswa pemilik berkas tidak ditemukan.');
+        }
+
+        $activeGroup = $student->currentActiveGroup();
+        $groupMembers = $activeGroup
+            ? $activeGroup->activeMembers()->with('user')->get()->pluck('user')->filter()
+                ->sortByDesc(fn ($member) => (int) $member->id === (int) $student->id)
+                ->values()
+            : collect();
+        $companyName = $activeGroup?->latestApplication?->company?->name ?? 'Mitra Program Magang';
         $verifyCode  = Str::upper(Str::random(12));
         $verifyUrl   = url("/verify-letter/{$verifyCode}");
 
@@ -69,6 +84,7 @@ class CDCController extends Controller
             'student'        => $student,
             'document'       => $document,
             'companyName'    => $companyName,
+            'groupMembers'   => $groupMembers,
             'verifyCode'     => $verifyCode,
             'verifyUrl'      => $verifyUrl,
             'qrCode'         => $qrCode,
@@ -78,10 +94,19 @@ class CDCController extends Controller
             'nipCoordinator' => Auth::user()->nip ?? null,
         ])->setPaper('a4', 'portrait');
 
-        // Simpan ke storage
-        $filename   = "surat-permohonan-{$student->nim}-" . now()->format('Ymd') . '.pdf';
+        // Simpan ke storage privat agar hanya terunduh lewat route terotorisasi
+        $safeNim     = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($student->nim ?? $student->id)) ?: (string) $student->id;
+        $filename    = "surat-permohonan-{$safeNim}-" . now()->format('Ymd') . '.pdf';
         $storagePath = "letters/{$student->id}/{$filename}";
-        Storage::disk('public')->put($storagePath, $pdf->output());
+
+        if ($document->introduction_letter_path && $document->introduction_letter_path !== $storagePath) {
+            Storage::disk('local')->delete($document->introduction_letter_path);
+            Storage::disk('public')->delete($document->introduction_letter_path);
+        } else {
+            Storage::disk('public')->delete($storagePath);
+        }
+
+        Storage::disk('local')->put($storagePath, $pdf->output());
 
         $document->status                   = InitialStudentDocument::STATUS_APPROVED_CDC;
         $document->introduction_letter_path = $storagePath;
@@ -111,13 +136,19 @@ class CDCController extends Controller
             ]
         );
 
-        \App\Models\AppNotification::notifyUser(
-            $student->id,
-            'Surat Permohonan Magang CDC Terbit',
-            "Proposal Anda disetujui CDC! Silakan unduh Surat Permohonan Magang ke {$companyName} dan serahkan ke instansi tujuan.",
-            'success',
-            route('documents.upload')
-        );
+        $recipientIds = collect([$student->id]);
+        if ($activeGroup) {
+            $recipientIds = $recipientIds->merge($activeGroup->activeMembers()->pluck('user_id'));
+        }
+        $recipientIds->filter()->unique()->each(function ($recipientId) use ($companyName) {
+            \App\Models\AppNotification::notifyUser(
+                (int) $recipientId,
+                'Surat Permohonan Magang CDC Terbit',
+                "Proposal Anda disetujui CDC! Silakan unduh Surat Permohonan Magang ke {$companyName} dan serahkan ke instansi tujuan.",
+                'success',
+                route('documents.upload')
+            );
+        });
 
         return back()->with('success', "Surat Permohonan Magang untuk {$student->name} berhasil diterbitkan dan dapat diunduh mahasiswa.");
     }
@@ -148,31 +179,39 @@ class CDCController extends Controller
             route('documents.upload')
         );
 
-        return back()->with('success', "Berkas {$document->student->name} dikembalikan CDC ke tahap revisi.");
+        $studentName = $document->student?->name ?? 'Mahasiswa';
+        User::whereIn('role', ['koordinator', 'tu'])->get(['id', 'role'])->each(function ($staff) use ($studentName, $request) {
+            \App\Models\AppNotification::notifyUser(
+                $staff->id,
+                'Berkas Dikembalikan CDC ke Revisi',
+                "Berkas {$studentName} dikembalikan CDC ke tahap revisi. Alasan: {$request->rejection_note}",
+                'warning',
+                $staff->role === 'koordinator' ? route('admin.dashboard') : route('tu.documents')
+            );
+        });
+
+        return back()->with('success', "Berkas {$studentName} dikembalikan CDC ke tahap revisi.");
     }
 
     /**
-     * Download PDF surat pengantar (mahasiswa atau CDC/koordinator).
+     * Download PDF surat pengantar (mahasiswa pemilik/anggota kelompok atau staf kampus).
      */
-    public function downloadLetter(InitialStudentDocument $document): Response|RedirectResponse
+    public function downloadLetter(InitialStudentDocument $document): mixed
     {
         $user = Auth::user();
 
-        // Hanya pemilik dokumen atau staf kampus berwenang yang dapat mengunduh
-        $isAuthorizedStaff = in_array($user->role, ['cdc', 'koordinator', 'tu', 'kaprodi']);
-        if (!$isAuthorizedStaff && $document->user_id !== $user->id) {
+        if (!$document->isAccessibleBy($user, ['cdc', 'koordinator', 'tu', 'kaprodi'])) {
             abort(403);
         }
 
-        if (!$document->introduction_letter_path || !Storage::disk('public')->exists($document->introduction_letter_path)) {
+        if (!$document->introduction_letter_path) {
             return back()->with('error', 'File surat pengantar belum tersedia.');
         }
 
-        $filename = basename($document->introduction_letter_path);
-        return response(Storage::disk('public')->get($document->introduction_letter_path), 200, [
-            'Content-Type'        => 'application/pdf',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
-        ]);
+        $nim = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($document->student?->nim ?? $document->user_id)) ?: (string) $document->user_id;
+
+        return FileResponseService::streamFile($document->introduction_letter_path, "Surat_Permohonan_CDC_{$nim}")
+            ?? back()->with('error', 'File surat pengantar belum tersedia.');
     }
 
     /**
@@ -183,17 +222,5 @@ class CDCController extends Controller
         $verification = DocumentVerification::where('verification_code', Str::upper($code))->first();
 
         return view('documents.verify_letter', compact('verification', 'code'));
-    }
-
-    // ── Helpers ───────────────────────────────────────────────────────────────
-
-    /**
-     * Generate QR Code sebagai data URL SVG (tidak memerlukan ext-gd).
-     * Menggunakan Google Charts API sebagai fallback yang andal.
-     */
-    private function generateQrSvgUrl(string $data): string
-    {
-        $encoded = urlencode($data);
-        return "https://api.qrserver.com/v1/create-qr-code/?size=120x120&data={$encoded}&format=svg";
     }
 }

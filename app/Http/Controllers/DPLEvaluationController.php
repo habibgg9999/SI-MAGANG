@@ -20,14 +20,14 @@ class DPLEvaluationController extends Controller
     {
         $dpl = Auth::user();
 
-        $applications = InternshipApplication::with(['group.activeUsers', 'company'])
+        $applications = InternshipApplication::with(['group.activeUsers', 'company', 'report'])
             ->where('dpl_id', $dpl->id)
             ->whereIn('status', ['diterima', 'selesai'])
             ->get();
 
         $students = collect();
         foreach ($applications as $app) {
-            foreach ($app->group->activeUsers as $member) {
+            foreach ($app->group?->activeUsers ?? [] as $member) {
                 $logbookCount = DailyLogbook::where('application_id', $app->id)
                     ->where('user_id', $member->id)->count();
                 $evaluation = InternshipEvaluation::where('application_id', $app->id)
@@ -36,6 +36,7 @@ class DPLEvaluationController extends Controller
                 $students->push([
                     'student'       => $member,
                     'application'   => $app,
+                    'report'        => $app->report,
                     'logbook_count' => $logbookCount,
                     'evaluation'    => $evaluation,
                     'is_scored'     => $evaluation && $evaluation->dpl_evaluated_at !== null,
@@ -55,7 +56,7 @@ class DPLEvaluationController extends Controller
         $dpl = Auth::user();
 
         if ($application->dpl_id !== $dpl->id) abort(403);
-        if (!$application->group->members()->where('user_id', $student->id)->exists()) abort(403);
+        if (!$application->group || !$application->group->members()->where('user_id', $student->id)->exists()) abort(403);
 
         $evaluation = InternshipEvaluation::firstOrNew([
             'application_id' => $application->id,
@@ -81,6 +82,9 @@ class DPLEvaluationController extends Controller
     {
         $dpl = Auth::user();
         if ($application->dpl_id !== $dpl->id) abort(403);
+        if (!$application->group || !$application->group->members()->where('user_id', $student->id)->exists()) {
+            abort(403);
+        }
 
         $request->validate([
             'dpl_logbook_score'  => ['required', 'integer', 'min:0', 'max:100'],

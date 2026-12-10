@@ -111,7 +111,11 @@
     <table class="header-table">
         <tr>
             <td style="width: 12%; text-align: center;">
-                <div style="font-size: 26pt; font-weight: bold; color: #0E3D32;">🏛️</div>
+                <table style="width: 50px; height: 50px; border: 2px solid #0E3D32; margin: 0 auto; border-collapse: collapse;">
+                    <tr>
+                        <td style="text-align: center; vertical-align: middle; font-size: 9pt; font-weight: bold; color: #0E3D32;">PNL</td>
+                    </tr>
+                </table>
             </td>
             <td style="width: 88%;" class="campus-title">
                 <h2>KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI</h2>
@@ -149,7 +153,10 @@
             @php $no = 1; @endphp
             @forelse($students as $mhs)
                 @php
-                    $app = $mhs->groupMembers->flatMap->group->flatMap->applications
+                    $app = $mhs->groupMembers
+                        ->map->group
+                        ->filter()
+                        ->flatMap->applications
                         ->whereIn('status', ['diterima', 'selesai'])
                         ->first();
                     $eval = $app?->evaluations?->where('student_id', $mhs->id)->first();

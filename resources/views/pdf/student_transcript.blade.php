@@ -15,13 +15,13 @@
 <body>
     <div class="header">
         <div class="title">Surat Keterangan & Transkrip Nilai Magang</div>
-        <div>Nomor: SKM/{{ now()->format('Ymd') }}/{{ $evaluation->student->nim ?? $evaluation->student->id }}</div>
+        <div>Nomor: SKM/{{ now()->format('Ymd') }}/{{ $evaluation->student?->nim ?? $evaluation->student_id }}</div>
     </div>
 
     <table>
-        <tr><th width="30%">Nama Mahasiswa</th><td>{{ $evaluation->student->name }}</td></tr>
-        <tr><th>NIM</th><td>{{ $evaluation->student->nim ?? '-' }}</td></tr>
-        <tr><th>Program Studi</th><td>{{ $evaluation->student->prodi ?? '-' }}</td></tr>
+        <tr><th width="30%">Nama Mahasiswa</th><td>{{ $evaluation->student?->name ?? 'Mahasiswa' }}</td></tr>
+        <tr><th>NIM</th><td>{{ $evaluation->student?->nim ?? '-' }}</td></tr>
+        <tr><th>Program Studi</th><td>{{ $evaluation->student?->prodi ?? '-' }}</td></tr>
         <tr><th>Instansi Mitra</th><td>{{ $evaluation->application?->company?->name ?? '-' }}</td></tr>
         <tr><th>Mentor Industri</th><td>{{ $evaluation->application?->mentor?->name ?? '-' }}</td></tr>
         <tr><th>Dosen Pembimbing (DPL)</th><td>{{ $evaluation->application?->dpl?->name ?? '-' }}</td></tr>
@@ -36,9 +36,9 @@
             </tr>
         </thead>
         <tbody>
-            <tr><td>Evaluasi Mentor Industri (Soft & Hard Skills)</td><td>50%</td><td>{{ number_format($evaluation->mentor_final_score, 2) }}</td></tr>
-            <tr><td>Evaluasi DPL (Logbook, Laporan, Sidang)</td><td>50%</td><td>{{ number_format($evaluation->dpl_final_score, 2) }}</td></tr>
-            <tr><th>Nilai Akhir Gabungan</th><th>100%</th><th>{{ number_format($evaluation->final_combined_score, 2) }} (Huruf Mutu: {{ $evaluation->grade_letter }})</th></tr>
+            <tr><td>Evaluasi Mentor Industri (Soft & Hard Skills)</td><td>50%</td><td>{{ $evaluation->mentor_final_score !== null ? number_format((float) $evaluation->mentor_final_score, 2) : '-' }}</td></tr>
+            <tr><td>Evaluasi DPL (Logbook, Laporan, Sidang)</td><td>50%</td><td>{{ $evaluation->dpl_final_score !== null ? number_format((float) $evaluation->dpl_final_score, 2) : '-' }}</td></tr>
+            <tr><th>Nilai Akhir Gabungan</th><th>100%</th><th>{{ $evaluation->final_combined_score !== null ? number_format((float) $evaluation->final_combined_score, 2) : '-' }} (Huruf Mutu: {{ $evaluation->grade_letter ?? '-' }})</th></tr>
         </tbody>
     </table>
 
