@@ -24,7 +24,7 @@ class CompanyQuotaPolicy
     public static function assertCanAccept(Company $company, Group $group): void
     {
         $incomingMembers = $group->activeMembers()->count();
-        $occupied = $company->occupied_slots;
+        $occupied = Company::countActiveQuotaMembers($company->id);
         $totalQuota = $company->quota;
 
         if (($occupied + $incomingMembers) > $totalQuota) {
@@ -67,14 +67,7 @@ class CompanyQuotaPolicy
      */
     public static function reconcile(Company $company): int
     {
-        $realCount = GroupMember::where('status', 'aktif')
-            ->whereIn('group_id', function ($query) use ($company) {
-                $query->select('group_id')
-                    ->from('internship_applications')
-                    ->where('company_id', $company->id)
-                    ->where('status', 'diterima');
-            })
-            ->count();
+        $realCount = Company::countActiveQuotaMembers($company->id);
 
         $company->update(['occupied_slots' => $realCount]);
 

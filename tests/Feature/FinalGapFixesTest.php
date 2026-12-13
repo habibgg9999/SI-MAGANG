@@ -270,6 +270,14 @@ class FinalGapFixesTest extends TestCase
             'angkatan' => '2022',
         ]);
 
+        \App\Models\InitialStudentDocument::create([
+            'user_id'        => $soloStudent->id,
+            'krs_file'       => 'documents/solo_krs.pdf',
+            'cv_file'        => 'documents/solo_cv.pdf',
+            'ukt_proof_file' => 'documents/solo_ukt.pdf',
+            'status'         => \App\Models\InitialStudentDocument::STATUS_DRAFT,
+        ]);
+
         $this->actingAs($soloStudent)->get(route('companies.show', $company))
             ->assertStatus(200)
             ->assertSee('Ajukan Sebagai Individu (Solo)');
@@ -640,6 +648,15 @@ class FinalGapFixesTest extends TestCase
         $this->actingAs($leader)->get(route('forum.index', ['type' => 'cari_anggota']))
             ->assertStatus(200)
             ->assertSee('Dicari Anggota Tim AutoClose');
+
+        \App\Models\InitialStudentDocument::create([
+            'user_id'        => $leader->id,
+            'krs_file'       => 'documents/autoclose_krs.pdf',
+            'cv_file'        => 'documents/autoclose_cv.pdf',
+            'ukt_proof_file' => 'documents/autoclose_ukt.pdf',
+            'proposal_file'  => 'documents/autoclose_prop.pdf',
+            'status'         => \App\Models\InitialStudentDocument::STATUS_DRAFT,
+        ]);
 
         // Aksi 1: Submit pengajuan magang (status 'menunggu') -> is_open=false & ForumPost is_fulfilled=true
         $this->actingAs($leader)->post(route('companies.apply', $company), [

@@ -82,12 +82,16 @@
     <form action="{{ $reviewRoute }}" method="POST"
           class="bg-slate-50/70 rounded-xl border border-slate-200/70 p-3.5 flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center">
         @csrf
+        <input type="hidden" name="_report_id" value="{{ $report->id }}">
         @php
             $existingFeedback = str_contains((string) $reviewRoute, 'mentor')
                 ? ($report->mentor_feedback ?? '')
                 : ($report->dpl_feedback ?? '');
+            $feedbackValue = (string) old('_report_id') === (string) $report->id
+                ? old('feedback', $existingFeedback)
+                : $existingFeedback;
         @endphp
-        <input type="text" name="feedback" value="{{ old('feedback', $existingFeedback) }}"
+        <input type="text" name="feedback" value="{{ $feedbackValue }}"
                placeholder="Catatan / masukan review laporan akhir (opsional untuk setuju, wajib jika revisi)..."
                class="flex-1 min-w-0 h-10 bg-white border border-slate-200 rounded-xl px-3.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
         <div class="flex flex-wrap items-center gap-2 shrink-0">

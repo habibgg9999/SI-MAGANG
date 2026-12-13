@@ -158,14 +158,25 @@ class InternshipEvaluation extends Model
     }
 
     /**
-     * Kalkulasikan semua nilai & simpan ke database sekaligus.
+     * Kalkulasikan nilai yang sudah tersedia & simpan ke database.
+     * Tidak mengisi 0.0 atau final_combined_score/grade_letter apabila baru satu penilai yang menginput.
      */
     public function calculateAndSave(): self
     {
-        $this->mentor_final_score   = $this->computeMentorFinalScore();
-        $this->dpl_final_score      = $this->computeDplFinalScore();
-        $this->final_combined_score = $this->computeFinalCombinedScore();
-        $this->grade_letter         = self::resolveGrade($this->final_combined_score);
+        $hasMentor = $this->mentor_softskills_score !== null || $this->mentor_hardskills_score !== null;
+        $hasDpl    = $this->dpl_logbook_score !== null || $this->dpl_report_score !== null || $this->dpl_defense_score !== null;
+
+        $this->mentor_final_score = $hasMentor ? $this->computeMentorFinalScore() : null;
+        $this->dpl_final_score    = $hasDpl ? $this->computeDplFinalScore() : null;
+
+        if ($hasMentor && $hasDpl) {
+            $this->final_combined_score = $this->computeFinalCombinedScore();
+            $this->grade_letter         = self::resolveGrade($this->final_combined_score);
+        } else {
+            $this->final_combined_score = null;
+            $this->grade_letter         = null;
+        }
+
         $this->save();
 
         return $this;

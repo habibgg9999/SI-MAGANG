@@ -16,7 +16,7 @@
             <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Pemantauan berkas KRS, CV, Proposal, Bukti UKT, dan penerbitan Surat Pengantar TU ke CDC.</p>
         </div>
         <a href="{{ route('tu.dashboard') }}"
-           class="inline-flex items-center gap-1.5 h-10 px-4 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs self-start sm:self-auto whitespace-nowrap shrink-0">
+           class="inline-flex items-center gap-1.5 h-10 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs self-start sm:self-auto whitespace-nowrap shrink-0">
             <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
             </svg>
@@ -52,12 +52,12 @@
 
             <div class="flex items-center gap-2 shrink-0">
                 <button type="submit"
-                        class="h-10 px-5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition whitespace-nowrap shrink-0">
+                        class="h-10 px-5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition whitespace-nowrap shrink-0">
                     Terapkan Filter
                 </button>
                 @if(request()->hasAny(['search', 'status']))
                     <a href="{{ route('tu.documents') }}"
-                       class="inline-flex items-center h-10 px-4 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200/70 rounded-xl transition whitespace-nowrap shrink-0">
+                       class="inline-flex items-center h-10 px-4 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200/70 rounded-xl transition whitespace-nowrap shrink-0">
                         Reset
                     </a>
                 @endif
@@ -100,7 +100,7 @@
                                 'submitted' => ['pill' => 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20', 'dot' => 'bg-amber-500', 'label' => 'Menunggu Koordinator'],
                                 'verified_koordinator' => $doc->tu_letter_issued_at
                                     ? ['pill' => 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20', 'dot' => 'bg-indigo-500', 'label' => 'Surat TU Terbit']
-                                    : ['pill' => 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/20', 'dot' => 'bg-sky-500', 'label' => 'Siap Surat TU'],
+                                    : ['pill' => 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20', 'dot' => 'bg-amber-500', 'label' => 'Siap Surat TU'],
                                 'approved_cdc' => ['pill' => 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20', 'dot' => 'bg-emerald-500', 'label' => 'Surat CDC Terbit'],
                                 'rejected' => ['pill' => 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20', 'dot' => 'bg-rose-500', 'label' => 'Perlu Revisi'],
                                 default => ['pill' => 'bg-slate-100 text-slate-600', 'dot' => 'bg-slate-400', 'label' => $doc->status],
@@ -114,41 +114,16 @@
 
                             <td class="px-5 py-3.5">
                                 <div class="flex flex-wrap gap-1.5 max-w-[190px]">
-                                    @if($doc->krs_file)
-                                        <a href="{{ route('documents.file.download', [$doc, 'krs_file']) }}" target="_blank"
-                                           class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 ring-1 ring-inset ring-emerald-600/15 transition whitespace-nowrap shrink-0">
-                                            KRS
-                                        </a>
-                                    @else
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs text-slate-400 bg-slate-100 whitespace-nowrap shrink-0">KRS</span>
-                                    @endif
-
-                                    @if($doc->cv_file)
-                                        <a href="{{ route('documents.file.download', [$doc, 'cv_file']) }}" target="_blank"
-                                           class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-sky-700 bg-sky-50 hover:bg-sky-100 ring-1 ring-inset ring-sky-600/15 transition whitespace-nowrap shrink-0">
-                                            CV
-                                        </a>
-                                    @else
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs text-slate-400 bg-slate-100 whitespace-nowrap shrink-0">CV</span>
-                                    @endif
-
-                                    @if($doc->proposal_file)
-                                        <a href="{{ route('documents.file.download', [$doc, 'proposal_file']) }}" target="_blank"
-                                           class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-violet-700 bg-violet-50 hover:bg-violet-100 ring-1 ring-inset ring-violet-600/15 transition whitespace-nowrap shrink-0">
-                                            Proposal
-                                        </a>
-                                    @else
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs text-slate-400 bg-slate-100 whitespace-nowrap shrink-0">Proposal</span>
-                                    @endif
-
-                                    @if($doc->ukt_proof_file)
-                                        <a href="{{ route('documents.file.download', [$doc, 'ukt_proof_file']) }}" target="_blank"
-                                           class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 ring-1 ring-inset ring-amber-600/15 transition whitespace-nowrap shrink-0">
-                                            UKT
-                                        </a>
-                                    @else
-                                        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs text-slate-400 bg-slate-100 whitespace-nowrap shrink-0">UKT</span>
-                                    @endif
+                                    @foreach(['krs_file' => 'KRS', 'cv_file' => 'CV', 'proposal_file' => 'Proposal', 'ukt_proof_file' => 'UKT'] as $fileField => $fileLabel)
+                                        @if($doc->$fileField)
+                                            <a href="{{ route('documents.file.download', [$doc, $fileField]) }}" target="_blank"
+                                               class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 ring-1 ring-inset ring-indigo-600/15 transition whitespace-nowrap shrink-0">
+                                                {{ $fileLabel }}
+                                            </a>
+                                        @else
+                                            <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs text-slate-400 bg-slate-100 whitespace-nowrap shrink-0">{{ $fileLabel }}</span>
+                                        @endif
+                                    @endforeach
                                 </div>
                             </td>
 
@@ -209,6 +184,18 @@
                                                 Terbitkan Pengantar TU ke CDC
                                             </button>
                                         </form>
+                                        <details class="inline-block text-right">
+                                            <summary class="inline-flex items-center h-8 px-2.5 rounded-xl text-xs font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 ring-1 ring-inset ring-rose-600/20 cursor-pointer list-none select-none transition whitespace-nowrap">
+                                                Tolak / Revisi
+                                            </summary>
+                                            <form action="{{ route('tu.documents.reject', $doc) }}" method="POST"
+                                                  class="mt-2 p-2 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-1.5">
+                                                @csrf
+                                                <input type="text" name="rejection_note" required minlength="3" placeholder="Alasan revisi TU..."
+                                                       class="w-36 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-xs focus:border-rose-500 focus:outline-none">
+                                                <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">Kirim</button>
+                                            </form>
+                                        </details>
                                     @elseif($doc->status === 'submitted')
                                         <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-500 whitespace-nowrap">
                                             Menunggu Acc Koordinator

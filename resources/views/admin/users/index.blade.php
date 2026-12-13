@@ -83,7 +83,7 @@
                         <tr class="hover:bg-slate-50/70 transition">
                             <td class="px-4 py-3.5 min-w-0 max-w-xs">
                                 <p class="font-semibold text-slate-900 break-words">{{ $u->name }}</p>
-                                <p class="text-xs text-slate-500 break-all">{{ $u->email }}</p>
+                                <p class="text-xs text-slate-500 break-words">{{ $u->email }}</p>
                             </td>
                             <td class="px-4 py-3.5 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">{{ $u->username }}</td>
                             <td class="px-4 py-3.5 whitespace-nowrap">

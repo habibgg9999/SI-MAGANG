@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verifikasi Keaslian Dokumen Resmi — SIMAGANG</title>
+    <title>Verifikasi Keaslian Dokumen Resmi — SI-MAGANG</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
     <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -41,14 +42,12 @@
     <!-- Top Navigation Bar -->
     <header class="bg-white/95 backdrop-blur-md border-b border-slate-200/80 sticky top-0 z-30">
         <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <a href="{{ route('home') }}" class="flex items-center gap-3">
-                <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                    </svg>
+            <a href="{{ route('home') }}" class="flex items-center gap-3 group">
+                <div class="w-9 h-8 flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
+                    <x-brand-logo variant="light" class="w-9 h-7" />
                 </div>
                 <div>
-                    <h1 class="font-bold text-sm text-slate-900 tracking-tight leading-tight">SIMAGANG</h1>
+                    <h1 class="font-bold text-sm text-slate-900 tracking-tight leading-tight">SI-MAGANG</h1>
                     <p class="text-[11px] text-slate-500 font-semibold tracking-wider uppercase">Portal Verifikasi Digital</p>
                 </div>
             </a>
@@ -84,7 +83,7 @@
                                 {{ $verification->document_title }}
                             </h2>
                             <p class="text-xs sm:text-sm text-slate-600 leading-relaxed">
-                                Dokumen ini sah dan tercatat secara resmi dalam basis data keaslian SIMAGANG.
+                                Dokumen ini sah dan tercatat secara resmi dalam basis data keaslian SI-MAGANG.
                             </p>
                         </div>
                     </div>
@@ -193,12 +192,12 @@
                             Kode Verifikasi Tidak Dikenali
                         </h2>
                         <p class="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
-                            Kode <strong class="font-mono text-slate-900 break-all">{{ $code ?? '-' }}</strong> tidak ditemukan dalam arsip dokumen resmi SIMAGANG. Harap pastikan dokumen dicetak dari sistem resmi dan QR code tidak rusak.
+                            Kode <strong class="font-mono text-slate-900 break-all">{{ $code ?? '-' }}</strong> tidak ditemukan dalam arsip dokumen resmi SI-MAGANG. Harap pastikan dokumen dicetak dari sistem resmi dan QR code tidak rusak.
                         </p>
                     </div>
 
                     {{-- Form Pencarian Kode Lain --}}
-                    <form method="GET" onsubmit="window.location.href='/verify-letter/'+document.getElementById('manualCode').value.trim(); return false;" class="max-w-md mx-auto flex flex-col sm:flex-row gap-2">
+                    <form method="GET" onsubmit="window.location.href='/verify-letter/' + encodeURIComponent(document.getElementById('manualCode').value.trim()); return false;" class="max-w-md mx-auto flex flex-col sm:flex-row gap-2">
                         <input type="text" id="manualCode" placeholder="Masukkan 12 digit kode unik..."
                                required
                                class="flex-1 min-w-0 px-4 py-2.5 rounded-xl text-xs bg-slate-50/70 focus:bg-white border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none font-mono uppercase tabular-nums">
@@ -222,7 +221,7 @@
 
     <!-- Footer -->
     <footer class="py-6 text-center text-xs text-slate-400 border-t border-slate-200/80 bg-white">
-        <p>&copy; 2026 Program Studi Teknik Informatika &mdash; SIMAGANG. All rights reserved.</p>
+        <p>&copy; {{ date('Y') }} Program Studi Teknik Informatika &mdash; SI-MAGANG. All rights reserved.</p>
     </footer>
 
 </body>

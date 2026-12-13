@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Penilaian Sidang DPL — SIMAGANG')
+@section('title', 'Penilaian Sidang DPL')
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -104,7 +104,8 @@
                 <span><strong>Perhatian:</strong> Setelah dikirim, nilai DPL akan langsung <strong>dikunci secara permanen</strong> dan tidak dapat diubah kembali.</span>
             </div>
 
-            <form action="{{ route('dpl.evaluate.submit', [$application, $student]) }}" method="POST" class="space-y-6">
+            <form action="{{ route('dpl.evaluate.submit', [$application, $student]) }}" method="POST" class="space-y-6"
+                  data-confirm="Kirim dan kunci nilai DPL sekarang? Nilai tidak dapat diubah setelah dikirim.">
                 @csrf
 
                 <div>
@@ -157,7 +158,7 @@
                     </div>
                 </div>
 
-                <button type="submit" onclick="return confirm('Kirim dan kunci nilai DPL sekarang? Nilai tidak dapat diubah setelah dikirim.')"
+                <button type="submit"
                         class="w-full h-11 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition whitespace-nowrap">
                     Simpan &amp; Kunci Nilai DPL
                 </button>

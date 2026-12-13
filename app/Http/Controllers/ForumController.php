@@ -31,12 +31,17 @@ class ForumController extends Controller
 
         $posts = $query->paginate(9)->withQueryString();
 
-        // Statistik Counter Forum
-        $allPosts = ForumPost::all();
-        $totalPosts = $allPosts->count();
-        $totalCariAnggota = $allPosts->where('type', 'cari_anggota')->count();
-        $totalCariKelompok = $allPosts->where('type', 'cari_kelompok')->count();
-        $totalOpen = $allPosts->where('is_fulfilled', false)->count();
+        // Statistik Counter Forum (agregasi SQL ringan tanpa memuat seluruh body ke memori)
+        $statsRow = ForumPost::query()
+            ->selectRaw("COUNT(*) as total")
+            ->selectRaw("SUM(CASE WHEN type = 'cari_anggota' THEN 1 ELSE 0 END) as cari_anggota")
+            ->selectRaw("SUM(CASE WHEN type = 'cari_kelompok' THEN 1 ELSE 0 END) as cari_kelompok")
+            ->selectRaw("SUM(CASE WHEN is_fulfilled = 0 THEN 1 ELSE 0 END) as open_count")
+            ->first();
+        $totalPosts = (int) ($statsRow->total ?? 0);
+        $totalCariAnggota = (int) ($statsRow->cari_anggota ?? 0);
+        $totalCariKelompok = (int) ($statsRow->cari_kelompok ?? 0);
+        $totalOpen = (int) ($statsRow->open_count ?? 0);
 
         // Daftar bidang kerja untuk dropdown filter
         $availableFields = ForumPost::whereNotNull('field')
@@ -188,7 +193,22 @@ class ForumController extends Controller
             return back()->with('error', 'Anda tidak memiliki hak untuk mengubah status postingan ini.');
         }
 
-        $post->update(['is_fulfilled' => !$post->is_fulfilled]);
+        $targetFulfilled = !$post->is_fulfilled;
+
+        // Validasi ulang aturan saat mencoba membuka kembali postingan yang sudah terpenuhi
+        if (!$targetFulfilled) {
+            $author = $post->user;
+            if ($post->type === 'cari_anggota') {
+                $group = $post->group;
+                if (!$group || !$group->is_active || $group->isFull() || $group->hasBlockingApplication()) {
+                    return back()->with('error', 'Postingan tidak dapat dibuka kembali karena kelompok sudah penuh, nonaktif, atau memiliki pengajuan magang aktif.');
+                }
+            } elseif ($post->type === 'cari_kelompok' && $author && $author->hasActiveGroup()) {
+                return back()->with('error', 'Postingan "Cari Kelompok" tidak dapat dibuka kembali karena pembuat sudah tergabung dalam kelompok aktif.');
+            }
+        }
+
+        $post->update(['is_fulfilled' => $targetFulfilled]);
         $statusStr = $post->is_fulfilled ? 'TERPENUHI (Selesai)' : 'DIBUKA KEMBALI (Aktif)';
 
         return back()->with('success', "Status postingan berhasil diubah menjadi: {$statusStr}.");

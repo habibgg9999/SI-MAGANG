@@ -36,15 +36,11 @@ class ApplicationPolicy
     }
 
     /**
-     * Hanya Ketua Kelompok pemilik data atau Koordinator Magang yang dapat memperbarui status pengajuan.
+     * Hanya Koordinator Magang yang dapat memperbarui status pengajuan.
      */
     public function updateStatus(User $user, InternshipApplication $application): bool
     {
-        if ($user->isKoordinator()) {
-            return true;
-        }
-
-        return $user->id === $application->group->leader_id;
+        return $user->isKoordinator();
     }
 
     /**

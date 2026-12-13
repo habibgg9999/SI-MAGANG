@@ -14,3 +14,8 @@ Schedule::command('simagang:send-reminders')
     ->daily()
     ->at('08:00')
     ->withoutOverlapping();
+
+// Worker Transactional Outbox untuk retry pengiriman event/email yang tertunda
+Schedule::command('simagang:process-outbox --limit=50')
+    ->everyFiveMinutes()
+    ->withoutOverlapping();

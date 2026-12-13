@@ -10,6 +10,13 @@
             ? $user?->initialDocument
             : \App\Models\InitialStudentDocument::where('user_id', $myGroup?->leader_id)->latest()->first()
     );
+    $wibHour = (int) now('Asia/Jakarta')->format('G');
+    $greetingText = match (true) {
+        $wibHour >= 4 && $wibHour < 11  => 'Selamat pagi',
+        $wibHour >= 11 && $wibHour < 15 => 'Selamat siang',
+        $wibHour >= 15 && $wibHour < 18 => 'Selamat sore',
+        default                         => 'Selamat malam',
+    };
 @endphp
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -21,7 +28,7 @@
                 Dashboard Mahasiswa
             </span>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug mt-1">
-                Selamat pagi, {{ Str::before($user?->name ?? 'Mahasiswa', ' ') }}
+                {{ $greetingText }}, {{ Str::before($user?->name ?? 'Mahasiswa', ' ') }}
             </h1>
             <p class="text-sm text-slate-600 leading-relaxed max-w-2xl mt-1">
                 Pantau progres pengajuan magang, aktivitas kelompok, dan mitra industri dalam satu panel terpadu.
@@ -54,7 +61,7 @@
                 </span>
             </div>
             <span class="text-xs text-slate-500 font-medium font-sans tabular-nums whitespace-nowrap shrink-0">
-                {{ $activePeriodInfo?->name ?? 'Periode Jan - Mar 2027' }}
+                {{ $activePeriodInfo?->name ?? 'Semester Ganjil 2026/2027' }}
             </span>
         </div>
 
@@ -201,7 +208,20 @@
 
                     <!-- Status Pengajuan & Berkas Real-Time -->
                     <div class="bg-slate-50/70 border border-slate-200/70 rounded-xl p-4 space-y-3 text-xs">
-                        @if($latestApp->status === 'diterima')
+                        @if($latestApp->status === 'selesai')
+                            <p class="font-bold text-emerald-700">Magang Selesai di {{ $latestApp->company->name ?? 'Instansi' }}</p>
+                            <p class="text-slate-600 leading-relaxed">Selamat! Seluruh rangkaian pelaksanaan magang dan sidang akhir kelompok Anda telah dinyatakan selesai.</p>
+                            <div class="flex flex-wrap gap-2">
+                                <a href="{{ route('student.evaluations.index') }}"
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold shadow-2xs transition-colors whitespace-nowrap shrink-0">
+                                    <span>Lihat Nilai &amp; Transkrip</span>
+                                </a>
+                                <a href="{{ route('reports.index') }}"
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0">
+                                    <span>Arsip Laporan &amp; Sidang</span>
+                                </a>
+                            </div>
+                        @elseif($latestApp->status === 'diterima')
                             <p class="font-bold text-emerald-700">Diterima oleh {{ $latestApp->company->name ?? 'Instansi' }}</p>
                             <p class="text-slate-600 leading-relaxed">{{ $latestApp->loa_file ? 'LoA (Surat Diterima) resmi sudah diunggah dan terverifikasi.' : 'Silakan unggah LoA (Surat Diterima) resmi dari instansi beserta data Pembimbing Lapangan (Mentor Industri).' }}</p>
                             <div class="flex flex-wrap gap-2">
@@ -242,7 +262,7 @@
                                     <span>Revisi Proposal</span>
                                 </a>
                                 @if($myGroup?->leader_id === $user?->id)
-                                    <form action="{{ route('documents.switch-company') }}" method="POST" onsubmit="return confirm('Batalkan pengajuan instansi lama dan cari instansi baru?')">
+                                    <form action="{{ route('documents.switch-company') }}" method="POST" data-confirm="Batalkan pengajuan instansi lama dan cari instansi baru?">
                                         @csrf
                                         <button type="submit" class="px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-800 font-semibold hover:bg-amber-50 transition-colors whitespace-nowrap shrink-0">
                                             Ganti Instansi
@@ -445,7 +465,7 @@
         <div id="mitra-carousel" class="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-1 [&::-webkit-scrollbar]:hidden">
             @forelse($recommendedCompanies as $comp)
                 @php
-                    $remainingQuota = max(0, ($comp->quota ?? 0) - ($comp->occupied_slots ?? 0));
+                    $remainingQuota = $comp->remaining_quota;
                     $initial = strtoupper(substr(trim(preg_replace('/^(PT|CV|UD)\s+/i', '', $comp->name)), 0, 1)) ?: 'M';
                 @endphp
                 <a href="{{ route('companies.show', $comp) }}"
@@ -517,11 +537,16 @@
                         Ajukan Pembatalan
                     </button>
                 </div>
-                <form id="cancel-app-form" action="{{ route('applications.request-cancel', $latestApp) }}" method="POST" class="hidden mt-4 pt-4 border-t border-slate-100 space-y-3">
+                <form id="cancel-app-form" action="{{ route('applications.request-cancel', $latestApp) }}" method="POST"
+                      data-confirm="Kirim permohonan pembatalan magang ke Koordinator?"
+                      class="{{ $errors->has('cancel_reason') ? '' : 'hidden' }} mt-4 pt-4 border-t border-slate-100 space-y-3">
                     @csrf
                     <textarea name="cancel_reason" rows="2" required minlength="10" placeholder="Jelaskan alasan pengunduran diri secara resmi (minimal 10 karakter)..."
-                              class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all"></textarea>
-                    <button type="submit" onclick="return confirm('Kirim permohonan pembatalan magang ke Koordinator?')"
+                              class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2 text-xs text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">{{ old('cancel_reason') }}</textarea>
+                    @error('cancel_reason')
+                        <p class="text-xs text-rose-600 font-medium">{{ $message }}</p>
+                    @enderror
+                    <button type="submit"
                             class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-xs transition-colors">
                         Kirim Permohonan Pembatalan
                     </button>

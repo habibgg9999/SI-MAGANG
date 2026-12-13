@@ -27,6 +27,10 @@ class ApplicationCancellationController extends Controller
             return back()->with('error', 'Pengajuan pembatalan hanya berlaku untuk lamaran berstatus Menunggu atau Diterima.');
         }
 
+        if ($application->cancel_requested_at !== null) {
+            return back()->with('error', 'Permintaan pembatalan untuk pengajuan ini sudah dikirim dan sedang menunggu tinjauan Koordinator.');
+        }
+
         $validated = $request->validate([
             'cancel_reason' => ['required', 'string', 'min:10', 'max:1000'],
         ], [
@@ -77,24 +81,59 @@ class ApplicationCancellationController extends Controller
                 reason: $reason,
                 actor: Auth::user()
             );
+            $application->update(['cancel_requested_at' => null]);
         } else {
-            // Jika sudah diterima, kurangi occupied_slots dan catat log pembatalan
-            if ($application->company) {
-                $membersCount = $application->group?->activeMembers()->count() ?: 1;
-                $application->company->decrement('occupied_slots', min($application->company->occupied_slots, $membersCount));
-            }
-            $application->update([
-                'status'       => 'dibatalkan',
-                'responded_at' => now(),
-            ]);
+            // Gunakan distributed lock + transaksi DB + re-check status untuk mencegah TOCTOU & log duplikat
+            $lock = \Illuminate\Support\Facades\Cache::lock("company_quota_lock_{$application->company_id}", 10);
+            $cancelled = $lock->block(5, function () use ($application, $reason) {
+                return \Illuminate\Support\Facades\DB::transaction(function () use ($application, $reason) {
+                    $lockedApp = InternshipApplication::where('id', $application->id)->lockForUpdate()->firstOrFail();
+                    if ($lockedApp->status !== 'diterima') {
+                        return false;
+                    }
 
-            ApplicationStatusLog::recordMutation(
-                application: $application,
-                statusBefore: 'diterima',
-                statusAfter: 'dibatalkan',
-                actor: Auth::user(),
-                reason: $reason
-            );
+                    $lockedCompany = \App\Models\Company::where('id', $lockedApp->company_id)->lockForUpdate()->first();
+
+                    $lockedApp->update([
+                        'status'              => 'dibatalkan',
+                        'responded_at'        => now(),
+                        'cancel_requested_at' => null,
+                        'dpl_id'              => null,
+                        'mentor_id'           => null,
+                    ]);
+
+                    if ($lockedCompany) {
+                        $lockedCompany->update([
+                            'occupied_slots' => \App\Models\Company::countActiveQuotaMembers($lockedCompany->id),
+                        ]);
+                    }
+
+                    ApplicationStatusLog::recordMutation(
+                        application: $lockedApp,
+                        statusBefore: 'diterima',
+                        statusAfter: 'dibatalkan',
+                        actor: Auth::user(),
+                        reason: $reason
+                    );
+
+                    return true;
+                }, 5);
+            });
+
+            if (!$cancelled) {
+                return back()->with('error', 'Pengajuan ini sudah dibatalkan atau statusnya telah berubah.');
+            }
+        }
+
+        // Reset surat TU/CDC lama milik ketua kelompok agar tidak terbawa ke instansi baru
+        if ($application->group?->leader_id) {
+            $leaderDoc = \App\Models\InitialStudentDocument::where('user_id', $application->group->leader_id)->latest()->first();
+            if ($leaderDoc && ($leaderDoc->application_id === null || (int) $leaderDoc->application_id === (int) $application->id)) {
+                $leaderDoc->clearIssuedLetters();
+                $leaderDoc->application_id = null;
+                $leaderDoc->status = \App\Models\InitialStudentDocument::STATUS_DRAFT;
+                $leaderDoc->save();
+            }
         }
 
         AdminAuditLog::record(
@@ -104,16 +143,68 @@ class ApplicationCancellationController extends Controller
             ['reason' => $reason]
         );
 
-        if ($application->group?->leader_id) {
+        $recipientIds = collect([$application->group?->leader_id]);
+        if ($application->group) {
+            $recipientIds = $recipientIds->merge($application->group->activeMembers()->pluck('user_id'));
+        }
+        $recipientIds->filter()->unique()->each(function ($recipientId) use ($application) {
             AppNotification::notifyUser(
-                $application->group->leader_id,
+                (int) $recipientId,
                 'Pembatalan Magang Disetujui',
                 "Pengajuan pembatalan magang Anda di {$application->company?->name} telah disetujui Koordinator. Anda dapat mencari perusahaan baru.",
                 'info',
                 route('companies.index')
             );
-        }
+        });
 
         return back()->with('success', 'Pembatalan magang disetujui dan mahasiswa dapat mencari instansi baru.');
+    }
+
+    /**
+     * Koordinator menolak permintaan pembatalan magang agar status kembali aktif normal.
+     */
+    public function rejectCancel(Request $request, InternshipApplication $application): RedirectResponse
+    {
+        if (Auth::user()->role !== 'koordinator') {
+            abort(403);
+        }
+
+        if (!$application->cancel_requested_at) {
+            return back()->with('error', 'Tidak ada permintaan pembatalan aktif pada pengajuan ini.');
+        }
+
+        $validated = $request->validate([
+            'rejection_note' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $note = trim((string) ($validated['rejection_note'] ?? '')) ?: 'Permintaan pembatalan tidak disetujui Koordinator.';
+
+        $application->update([
+            'cancel_requested_at' => null,
+            'cancel_reason'       => null,
+        ]);
+
+        AdminAuditLog::record(
+            'application.cancel_rejected',
+            "Menolak permintaan pembatalan magang kelompok {$application->group?->name} di {$application->company?->name}.",
+            $application,
+            ['reason' => $note]
+        );
+
+        $recipientIds = collect([$application->group?->leader_id]);
+        if ($application->group) {
+            $recipientIds = $recipientIds->merge($application->group->activeMembers()->pluck('user_id'));
+        }
+        $recipientIds->filter()->unique()->each(function ($recipientId) use ($application, $note) {
+            AppNotification::notifyUser(
+                (int) $recipientId,
+                'Permintaan Pembatalan Ditolak',
+                "Permintaan pembatalan magang di {$application->company?->name} ditolak Koordinator. Catatan: {$note}",
+                'warning',
+                route('dashboard')
+            );
+        });
+
+        return back()->with('success', 'Permintaan pembatalan ditolak dan pengajuan tetap berjalan.');
     }
 }

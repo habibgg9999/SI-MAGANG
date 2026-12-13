@@ -1,9 +1,9 @@
-@extends('layouts.app')
+@extends('layouts.auth')
 
-@section('title', 'Pendaftaran Akun — SIMAGANG')
+@section('title', 'Pendaftaran Akun')
 
 @section('content')
-<div class="max-w-2xl mx-auto px-4 sm:px-6 pt-8 pb-16 space-y-5">
+<div class="w-full max-w-2xl mx-auto space-y-5">
 
     <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
         <a href="{{ route('login') }}" class="hover:text-indigo-600 transition-colors inline-flex items-center gap-1.5">
@@ -35,7 +35,7 @@
             </svg>
             <div>
                 <strong class="block uppercase tracking-wider text-[11px] text-amber-900 mb-0.5">Syarat Kelayakan Magang (SOP)</strong>
-                Mahasiswa aktif minimal <strong class="font-semibold">Semester 5</strong> sesuai ketentuan Program Studi. Data ini divalidasi saat pengajuan magang.
+                Mahasiswa aktif minimal <strong class="font-semibold">Semester 5</strong> sesuai ketentuan Program Studi (tanpa syarat SKS). Data semester wajib dilengkapi sebelum mengajukan magang.
             </div>
         </div>
 

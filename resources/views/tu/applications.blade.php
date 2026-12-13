@@ -119,7 +119,7 @@
                             </td>
 
                             <td class="px-5 py-3.5">
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium uppercase tracking-wider whitespace-nowrap shrink-0 {{ ($app->apply_type ?? 'individu') === 'kelompok' ? 'bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/20' : 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/20' }}">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium uppercase tracking-wider whitespace-nowrap shrink-0 {{ ($app->apply_type ?? 'individu') === 'kelompok' ? 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20' : 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300/60' }}">
                                     {{ $app->apply_type ?? 'individu' }}
                                 </span>
                             </td>

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Daftar Mahasiswa — TU SIMAGANG')
+@section('title', 'Daftar Mahasiswa — TU')
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -23,7 +23,7 @@
                 </svg>
                 Dashboard
             </a>
-            <a href="{{ route('tu.students.export-csv') }}"
+            <a href="{{ route('tu.students.export-csv', request()->query()) }}"
                class="inline-flex items-center gap-1.5 h-10 px-4 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition whitespace-nowrap shrink-0">
                 <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
@@ -118,12 +118,14 @@
                                 </td>
                                 <td class="px-5 py-3.5">
                                     @if($doc)
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 {{ $doc->status_badge_class }}">
-                                            {{ $doc->status_label }}
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 {{ $doc->status_badge_class }}">
+                                            <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $doc->status_dot_class }}"></span>
+                                            <span>{{ $doc->status_label }}</span>
                                         </span>
                                     @else
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500 whitespace-nowrap shrink-0">
-                                            Belum Unggah
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-300/60 whitespace-nowrap shrink-0">
+                                            <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
+                                            <span>Belum Unggah</span>
                                         </span>
                                     @endif
                                 </td>

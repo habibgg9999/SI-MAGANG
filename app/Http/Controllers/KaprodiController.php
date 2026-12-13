@@ -42,18 +42,25 @@ class KaprodiController extends Controller
             : 0;
 
         $avgIpk = User::where('role', 'mahasiswa')
+            ->when($kaprodiProdi, fn($q) => $q->where('prodi', $kaprodiProdi))
             ->whereHas('groupMembers', function ($q) {
-                $q->whereHas('group', function ($g) {
-                    $g->whereHas('applications', fn($a) => $a->whereIn('status', ['diterima', 'selesai']));
-                });
+                $q->where('status', 'aktif')
+                  ->whereHas('group', function ($g) {
+                      $g->where('is_active', true)
+                        ->whereHas('applications', fn($a) => $a->whereIn('status', ['diterima', 'selesai']));
+                  });
             })
             ->avg('ipk');
 
         $avgNilaiAkhir = InternshipEvaluation::whereNotNull('final_combined_score')
+            ->when($kaprodiProdi, fn($q) => $q->whereHas('student', fn($s) => $s->where('prodi', $kaprodiProdi)))
             ->avg('final_combined_score');
 
         $totalDplAktif = User::where('role', 'dpl')
-            ->whereHas('supervisedApplications', fn($q) => $q->whereIn('status', ['diterima', 'selesai']))
+            ->whereHas('supervisedApplications', function ($q) use ($kaprodiProdi) {
+                $q->whereIn('status', ['diterima', 'selesai'])
+                  ->when($kaprodiProdi, fn($appQ) => $appQ->whereHas('group.activeUsers', fn($u) => $u->where('prodi', $kaprodiProdi)));
+            })
             ->count();
 
         $totalInstansiMitra = Company::where('is_active', true)->where('is_approved', true)->count();
@@ -61,6 +68,7 @@ class KaprodiController extends Controller
         // ── Distribusi Huruf Mutu ──────────────────────────────────────────
         $gradeLabels = ['A', 'AB', 'B', 'BC', 'C', 'D', 'E'];
         $gradeCounts = InternshipEvaluation::whereNotNull('grade_letter')
+            ->when($kaprodiProdi, fn($q) => $q->whereHas('student', fn($s) => $s->where('prodi', $kaprodiProdi)))
             ->select('grade_letter', DB::raw('count(*) as total'))
             ->groupBy('grade_letter')
             ->pluck('total', 'grade_letter')
@@ -78,39 +86,47 @@ class KaprodiController extends Controller
 
         // ── DPL Monitoring (ringkas, 10 baris) ────────────────────────────
         $dplList = User::where('role', 'dpl')
-            ->withCount([
-                'supervisedApplications as active_bimbingan' => fn($q) => $q->whereIn('status', ['diterima', 'selesai']),
-            ])
-            ->with(['supervisedApplications' => function ($q) {
+            ->with(['supervisedApplications' => function ($q) use ($kaprodiProdi) {
                 $q->whereIn('status', ['diterima', 'selesai'])
-                  ->with('evaluations');
+                  ->when($kaprodiProdi, fn($appQ) => $appQ->whereHas('group.activeUsers', fn($u) => $u->where('prodi', $kaprodiProdi)))
+                  ->with(['evaluations', 'group.activeUsers']);
             }])
-            ->orderByDesc('active_bimbingan')
-            ->limit(10)
             ->get()
             ->map(function ($dpl) {
-                $apps   = $dpl->supervisedApplications;
-                $scored = $apps->filter(fn($a) => $a->evaluations->whereNotNull('dpl_final_score')->isNotEmpty());
+                $apps = $dpl->supervisedApplications;
+                $totalStudents = $apps->sum(fn($a) => $a->group?->activeUsers?->count() ?? 0);
+                $scoredStudents = $apps->sum(function ($a) {
+                    $activeIds = $a->group?->activeUsers?->pluck('id') ?? collect();
+                    return $a->evaluations
+                        ->whereIn('student_id', $activeIds)
+                        ->whereNotNull('dpl_final_score')
+                        ->count();
+                });
                 $avgDpl = $apps->flatMap(fn($a) => $a->evaluations)
                     ->whereNotNull('dpl_final_score')
                     ->avg('dpl_final_score');
 
                 return [
                     'user'             => $dpl,
-                    'active_bimbingan' => $dpl->active_bimbingan,
-                    'scored'           => $scored->count(),
-                    'avg_dpl'          => $avgDpl ? round($avgDpl, 2) : null,
+                    'active_bimbingan' => $totalStudents,
+                    'scored'           => $scoredStudents,
+                    'avg_dpl'          => $avgDpl !== null ? round((float) $avgDpl, 2) : null,
                 ];
-            });
+            })
+            ->sortByDesc('active_bimbingan')
+            ->take(10)
+            ->values();
 
         // ── Alerts ────────────────────────────────────────────────────────
         $alertNoDpl = InternshipApplication::where('status', 'diterima')
             ->whereNull('dpl_id')
+            ->when($kaprodiProdi, fn($q) => $q->whereHas('group.activeUsers', fn($u) => $u->where('prodi', $kaprodiProdi)))
             ->with('group.activeUsers')
             ->get();
 
         $alertNoEvaluation = InternshipApplication::where('status', 'diterima')
             ->where('responded_at', '<=', Carbon::now()->subMonth())
+            ->when($kaprodiProdi, fn($q) => $q->whereHas('group.activeUsers', fn($u) => $u->where('prodi', $kaprodiProdi)))
             ->whereDoesntHave('evaluations')
             ->with('group.activeUsers', 'company')
             ->get();
@@ -130,14 +146,17 @@ class KaprodiController extends Controller
         $angkatan = $request->input('angkatan');
         $prodi    = $request->has('prodi') ? $request->input('prodi') : Auth::user()?->prodi;
 
-        // Ambil semua mahasiswa yang sudah diterima/selesai
+        // Ambil semua mahasiswa aktif dalam kelompok yang sudah diterima/selesai
         $query = User::where('role', 'mahasiswa')
             ->whereHas('groupMembers', function ($q) {
-                $q->whereHas('group', function ($g) {
-                    $g->whereHas('applications', fn($a) => $a->whereIn('status', ['diterima', 'selesai']));
-                });
+                $q->where('status', 'aktif')
+                  ->whereHas('group', function ($g) {
+                      $g->where('is_active', true)
+                        ->whereHas('applications', fn($a) => $a->whereIn('status', ['diterima', 'selesai']));
+                  });
             })
             ->with([
+                'groupMembers' => fn($q) => $q->where('status', 'aktif'),
                 'groupMembers.group.applications' => fn($q) => $q->whereIn('status', ['diterima', 'selesai'])
                     ->with('company', 'dpl', 'mentor', 'evaluations'),
             ]);
@@ -151,9 +170,11 @@ class KaprodiController extends Controller
 
         $students = $query->orderBy('angkatan', 'desc')->orderBy('name')->paginate(20)->withQueryString();
 
-        // Distribusi per angkatan
+        // Distribusi per angkatan (ter-scope ke filter prodi & angkatan)
         $byAngkatan = InternshipEvaluation::whereNotNull('grade_letter')
             ->join('users', 'users.id', '=', 'internship_evaluations.student_id')
+            ->when($prodi, fn($q) => $q->where('users.prodi', 'like', "%{$prodi}%"))
+            ->when($angkatan, fn($q) => $q->where('users.angkatan', $angkatan))
             ->select('users.angkatan', 'internship_evaluations.grade_letter', DB::raw('count(*) as total'))
             ->groupBy('users.angkatan', 'internship_evaluations.grade_letter')
             ->orderBy('users.angkatan', 'desc')
@@ -170,25 +191,28 @@ class KaprodiController extends Controller
 
     public function dplMonitoring()
     {
+        $kaprodiProdi = Auth::user()?->prodi;
+
         $dpls = User::where('role', 'dpl')
-            ->withCount([
-                'supervisedApplications as total_bimbingan' => fn($q) => $q->where('status', 'diterima'),
-            ])
             ->with([
-                'supervisedApplications' => function ($q) {
-                    $q->where('status', 'diterima')
+                'supervisedApplications' => function ($q) use ($kaprodiProdi) {
+                    $q->whereIn('status', ['diterima', 'selesai'])
+                      ->when($kaprodiProdi, fn($appQ) => $appQ->whereHas('group.activeUsers', fn($u) => $u->where('prodi', $kaprodiProdi)))
                       ->with(['evaluations', 'group.activeUsers']);
                 },
             ])
-            ->orderByDesc('total_bimbingan')
             ->get()
             ->map(function ($dpl) {
                 $apps = $dpl->supervisedApplications;
 
-                $totalBimbingan = $apps->count();
-                $sudahDinilai   = $apps->filter(
-                    fn($a) => $a->evaluations->whereNotNull('dpl_final_score')->isNotEmpty()
-                )->count();
+                $totalMahasiswa = $apps->sum(fn($a) => $a->group?->activeUsers?->count() ?? 0);
+                $sudahDinilai   = $apps->sum(function ($a) {
+                    $activeIds = $a->group?->activeUsers?->pluck('id') ?? collect();
+                    return $a->evaluations
+                        ->whereIn('student_id', $activeIds)
+                        ->whereNotNull('dpl_final_score')
+                        ->count();
+                });
 
                 $avgNilai = $apps->flatMap(fn($a) => $a->evaluations)
                     ->whereNotNull('dpl_final_score')
@@ -202,13 +226,16 @@ class KaprodiController extends Controller
 
                 return [
                     'user'            => $dpl,
-                    'total_bimbingan' => $totalBimbingan,
+                    'total_bimbingan' => $totalMahasiswa,
+                    'total_kelompok'  => $apps->count(),
                     'sudah_dinilai'   => $sudahDinilai,
-                    'belum_dinilai'   => $totalBimbingan - $sudahDinilai,
-                    'avg_nilai'       => $avgNilai ? round($avgNilai, 2) : null,
+                    'belum_dinilai'   => max(0, $totalMahasiswa - $sudahDinilai),
+                    'avg_nilai'       => $avgNilai !== null ? round((float) $avgNilai, 2) : null,
                     'logbook_pending' => $logbookPending,
                 ];
-            });
+            })
+            ->sortByDesc('total_bimbingan')
+            ->values();
 
         return view('kaprodi.dpl_monitoring', compact('dpls'));
     }
@@ -219,10 +246,10 @@ class KaprodiController extends Controller
     {
         $companies = Company::withQuotaCounts()
             ->withCount([
-                'applications as accepted_count' => fn($q) => $q->where('status', 'diterima'),
+                'applications as accepted_count' => fn($q) => $q->whereIn('status', ['diterima', 'selesai']),
             ])
             ->with(['applications' => function ($q) {
-                $q->where('status', 'diterima')
+                $q->whereIn('status', ['diterima', 'selesai'])
                   ->with('evaluations');
             }])
             ->where('is_approved', true)
@@ -235,16 +262,16 @@ class KaprodiController extends Controller
                 $avgNilai = $evals->avg('final_combined_score');
 
                 $quality = match (true) {
-                    $avgNilai === null       => 'Belum Ada Data',
-                    $avgNilai >= 80          => 'Excellent',
-                    $avgNilai >= 65          => 'Good',
-                    default                  => 'Fair',
+                    $avgNilai === null => 'Belum Ada Data',
+                    $avgNilai >= 80    => 'Excellent',
+                    $avgNilai >= 65    => 'Good',
+                    default            => 'Fair',
                 };
 
                 return [
                     'company'   => $company,
                     'mahasiswa' => $company->accepted_members_count ?? $company->accepted_count,
-                    'avg_nilai' => $avgNilai ? round($avgNilai, 2) : null,
+                    'avg_nilai' => $avgNilai !== null ? round((float) $avgNilai, 2) : null,
                     'quality'   => $quality,
                 ];
             });
@@ -277,11 +304,14 @@ class KaprodiController extends Controller
             ->when($angkatan, fn($q) => $q->where('angkatan', $angkatan))
             ->when($prodi, fn($q) => $q->where('prodi', 'like', "%{$prodi}%"))
             ->whereHas('groupMembers', function ($q) {
-                $q->whereHas('group', function ($g) {
-                    $g->whereHas('applications', fn($a) => $a->whereIn('status', ['diterima', 'selesai']));
-                });
+                $q->where('status', 'aktif')
+                  ->whereHas('group', function ($g) {
+                      $g->where('is_active', true)
+                        ->whereHas('applications', fn($a) => $a->whereIn('status', ['diterima', 'selesai']));
+                  });
             })
             ->with([
+                'groupMembers' => fn($q) => $q->where('status', 'aktif'),
                 'groupMembers.group.applications' => fn($q) => $q->whereIn('status', ['diterima', 'selesai'])
                     ->with('company', 'dpl', 'mentor', 'evaluations'),
             ])
@@ -289,31 +319,49 @@ class KaprodiController extends Controller
             ->orderBy('name')
             ->get();
 
-        $verifyCode = Str::upper(Str::random(12));
-        $url        = url('/verify-letter/' . $verifyCode);
-        $qrCode     = app(QrCodeService::class)->svgBase64($url);
+        $verifyCode     = Str::upper(Str::random(12));
+        $url            = url('/verify-letter/' . $verifyCode);
+        $qrCode         = app(QrCodeService::class)->svgBase64($url);
+        $documentNumber = 'REKAP-KAPRODI/' . now()->format('Ymd') . '/' . ($angkatan ?: 'ALL');
+        $signatoryName  = Auth::user()?->name ?? 'Kepala Program Studi';
+        $signatoryNip   = Auth::user()?->nip;
+        $signatoryTitle = Auth::user()?->jabatan ?? ('Ketua Program Studi ' . ($prodi ?: 'Teknik Informatika'));
+        $kota           = config('app.kota_kampus', 'Lhokseumawe');
+        $activePeriod   = \App\Models\InternshipPeriod::currentActive();
+        $academicYear   = $activePeriod?->academic_year ?: (now()->year . '/' . (now()->year + 1));
 
         DocumentVerification::firstOrCreate(
             ['verification_code' => $verifyCode],
             [
                 'document_type'   => 'rekap_akademik',
                 'document_title'  => 'Rekapitulasi Evaluasi & Akademik Magang Kaprodi',
-                'document_number' => 'REKAP-KAPRODI/' . now()->format('Ymd') . '/' . ($angkatan ?? 'ALL'),
+                'document_number' => $documentNumber,
                 'user_id'         => Auth::id(),
-                'student_name'    => 'Rekap Angkatan ' . ($angkatan ?? 'Semua'),
+                'student_name'    => 'Rekap Angkatan ' . ($angkatan ?: 'Semua'),
                 'student_nim'     => null,
-                'student_prodi'   => 'D4 Teknik Informatika',
+                'student_prodi'   => $prodi ?: 'Semua Program Studi',
                 'company_name'    => 'Mitra Kerjasama Prodi',
-                'signatory_name'  => Auth::user()?->name ?? 'Dr. Ahmad Fauzi, M.Kom',
-                'signatory_nip'   => Auth::user()?->nip ?? '197801012010011001',
-                'signatory_title' => Auth::user()?->jabatan ?? 'Ketua Program Studi Teknik Informatika',
+                'signatory_name'  => $signatoryName,
+                'signatory_nip'   => $signatoryNip,
+                'signatory_title' => $signatoryTitle,
                 'issued_at'       => now(),
             ]
         );
 
-        $pdf = Pdf::loadView('pdf.kaprodi_academic_report', compact('students', 'angkatan', 'qrCode', 'verifyCode'))
-            ->setPaper('a4', 'landscape');
+        $pdf = Pdf::loadView('pdf.kaprodi_academic_report', compact(
+            'students',
+            'angkatan',
+            'prodi',
+            'qrCode',
+            'verifyCode',
+            'documentNumber',
+            'signatoryName',
+            'signatoryNip',
+            'signatoryTitle',
+            'kota',
+            'academicYear'
+        ))->setPaper('a4', 'landscape');
 
-        return $pdf->stream('rekap-nilai-' . ($angkatan ?? 'semua') . '.pdf');
+        return $pdf->stream('rekap-nilai-' . ($angkatan ?: 'semua') . '.pdf');
     }
 }

@@ -60,8 +60,9 @@ class MentorEvaluationController extends Controller
 
         // Data binding ketat
         if ($application->mentor_id !== $mentor->id) abort(403);
+        if (!in_array($application->status, ['diterima', 'selesai'], true)) abort(403);
 
-        $isMember = $application->group?->members()->where('user_id', $student->id)->exists() ?? false;
+        $isMember = $application->group?->activeMembers()->where('user_id', $student->id)->exists() ?? false;
         if (!$isMember) abort(403);
 
         $evaluation = InternshipEvaluation::firstOrNew([
@@ -88,11 +89,12 @@ class MentorEvaluationController extends Controller
     {
         $mentor = Auth::user();
         if ($application->mentor_id !== $mentor->id) abort(403);
-        if (!$application->group || !$application->group->members()->where('user_id', $student->id)->exists()) {
+        if (!in_array($application->status, ['diterima', 'selesai'], true)) abort(403);
+        if (!$application->group || !$application->group->activeMembers()->where('user_id', $student->id)->exists()) {
             abort(403);
         }
 
-        $request->validate([
+        $validated = $request->validate([
             'mentor_softskills_score' => ['required', 'integer', 'min:0', 'max:100'],
             'mentor_hardskills_score' => ['required', 'integer', 'min:0', 'max:100'],
             'mentor_notes'            => ['nullable', 'string', 'max:1000'],
@@ -103,33 +105,53 @@ class MentorEvaluationController extends Controller
             'mentor_hardskills_score.max'      => 'Nilai maksimal 100.',
         ]);
 
-        $evaluation = InternshipEvaluation::firstOrNew([
-            'application_id' => $application->id,
-            'student_id'     => $student->id,
-        ]);
+        $saved = \Illuminate\Support\Facades\DB::transaction(function () use ($application, $student, $validated) {
+            $evaluation = InternshipEvaluation::where('application_id', $application->id)
+                ->where('student_id', $student->id)
+                ->lockForUpdate()
+                ->first();
 
-        // Blokir jika sudah terkunci
-        if ($evaluation->exists && $evaluation->mentor_evaluated_at) {
+            if (!$evaluation) {
+                try {
+                    $evaluation = InternshipEvaluation::create([
+                        'application_id' => $application->id,
+                        'student_id'     => $student->id,
+                    ]);
+                } catch (\Illuminate\Database\QueryException $e) {
+                    $evaluation = InternshipEvaluation::where('application_id', $application->id)
+                        ->where('student_id', $student->id)
+                        ->lockForUpdate()
+                        ->firstOrFail();
+                }
+            }
+
+            if ($evaluation->mentor_evaluated_at) {
+                return false;
+            }
+
+            $evaluation->mentor_softskills_score = $validated['mentor_softskills_score'];
+            $evaluation->mentor_hardskills_score = $validated['mentor_hardskills_score'];
+            $evaluation->mentor_notes            = $validated['mentor_notes'] ?? null;
+            $evaluation->mentor_final_score      = round(
+                ($validated['mentor_softskills_score'] + $validated['mentor_hardskills_score']) / 2, 2
+            );
+            $evaluation->mentor_evaluated_at = now();
+
+            // Hitung nilai akhir gabungan jika DPL sudah input
+            if ($evaluation->dpl_evaluated_at && $evaluation->dpl_final_score !== null) {
+                $evaluation->final_combined_score = round(
+                    ($evaluation->mentor_final_score * 0.5) + ($evaluation->dpl_final_score * 0.5), 2
+                );
+                $evaluation->grade_letter = InternshipEvaluation::resolveGrade($evaluation->final_combined_score);
+            }
+
+            $evaluation->save();
+            return true;
+        }, 5);
+
+        if (!$saved) {
             return back()->with('error', 'Nilai sudah terkunci dan tidak bisa diubah.');
         }
-
-        $evaluation->mentor_softskills_score = $request->mentor_softskills_score;
-        $evaluation->mentor_hardskills_score = $request->mentor_hardskills_score;
-        $evaluation->mentor_notes            = $request->mentor_notes;
-        $evaluation->mentor_final_score      = round(
-            ($request->mentor_softskills_score + $request->mentor_hardskills_score) / 2, 2
-        );
-        $evaluation->mentor_evaluated_at = now();
-
-        // Hitung nilai akhir gabungan jika DPL sudah input
-        if ($evaluation->dpl_evaluated_at) {
-            $evaluation->final_combined_score = round(
-                ($evaluation->mentor_final_score * 0.5) + ($evaluation->dpl_final_score * 0.5), 2
-            );
-            $evaluation->grade_letter = InternshipEvaluation::resolveGrade($evaluation->final_combined_score);
-        }
-
-        $evaluation->save();
 
         return redirect()->route('mentor.dashboard')
             ->with('success', "Nilai untuk {$student->name} berhasil disimpan dan terkunci.");
@@ -142,9 +164,10 @@ class MentorEvaluationController extends Controller
     {
         $mentor = Auth::user();
 
-        // Validasi: logbook ini harus milik mahasiswa bimbingan mentor ini
+        // Validasi: logbook ini harus milik mahasiswa bimbingan aktif mentor ini
         $app = InternshipApplication::where('id', $logbook->application_id)
             ->where('mentor_id', $mentor->id)
+            ->whereIn('status', ['diterima', 'selesai'])
             ->first();
 
         if (!$app) abort(403);
@@ -161,7 +184,10 @@ class MentorEvaluationController extends Controller
     public function acknowledgeAllLogbooks(InternshipApplication $application, User $student): RedirectResponse
     {
         $mentor = Auth::user();
-        if ($application->mentor_id !== $mentor->id) {
+        if ($application->mentor_id !== $mentor->id || !in_array($application->status, ['diterima', 'selesai'], true)) {
+            abort(403);
+        }
+        if (!$application->group || !$application->group->activeMembers()->where('user_id', $student->id)->exists()) {
             abort(403);
         }
 
@@ -228,7 +254,7 @@ class MentorEvaluationController extends Controller
     {
         $mentor = Auth::user();
         $records = $this->collectMentorEvaluationRecords($mentor);
-        $companyName = $mentor->mentorCompany?->name ?? $mentor->company?->name ?? 'Instansi Mitra';
+        $companyName = $mentor->mentorCompany?->name ?? 'Instansi Mitra';
 
         $verifyCode = \Illuminate\Support\Str::upper(\Illuminate\Support\Str::random(12));
         $verifyUrl  = url("/verify-letter/{$verifyCode}");

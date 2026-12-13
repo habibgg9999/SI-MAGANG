@@ -170,12 +170,14 @@
                 @if($req->status === 'pending')
                     <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
                         <button type="button"
-                                onclick="openRejectModal({{ $req->id }}, '{{ addslashes($req->name) }}')"
+                                data-req-id="{{ $req->id }}"
+                                data-req-name="{{ $req->name }}"
+                                onclick="openRejectModal(this.dataset.reqId, this.dataset.reqName)"
                                 class="px-4 py-2 bg-white hover:bg-rose-50 text-rose-600 text-xs font-semibold rounded-xl border border-rose-200 transition-colors">
                             Tolak usulan
                         </button>
 
-                        <form action="{{ route('admin.requests.approve', $req) }}" method="POST" onsubmit="return confirm('Setujui usulan instansi ini ke katalog resmi?');">
+                        <form action="{{ route('admin.requests.approve', $req) }}" method="POST" data-confirm="Setujui usulan instansi {{ $req->name }} ke katalog resmi?">
                             @csrf
                             <button type="submit"
                                     class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shadow-xs transition-colors">

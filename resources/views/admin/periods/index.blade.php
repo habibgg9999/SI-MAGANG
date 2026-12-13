@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Manajemen Periode Magang')
+@section('suppress_global_errors', true)
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -14,10 +15,10 @@
                 <span>Koordinator Magang Program Studi</span>
             </div>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Manajemen Periode Magang</h1>
-            <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Tetapkan jadwal pendaftaran magang serta ambang batas minimal SKS dan semester mahasiswa.</p>
+            <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Tetapkan jadwal pendaftaran magang serta ambang batas minimal semester mahasiswa.</p>
         </div>
         <a href="{{ route('admin.dashboard') }}"
-           class="inline-flex items-center gap-2 px-4 h-10 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs self-start sm:self-auto whitespace-nowrap shrink-0">
+           class="inline-flex items-center gap-2 px-4 h-10 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs self-start sm:self-auto whitespace-nowrap shrink-0">
             <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
             </svg>
@@ -58,17 +59,11 @@
                     <input type="date" name="registration_end" value="{{ old('registration_end') }}" required
                            class="w-full tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
                 </div>
-                <div class="grid grid-cols-2 gap-2">
-                    <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Min SKS</label>
-                        <input type="number" name="min_sks" value="{{ old('min_sks', 90) }}" min="0" required
-                               class="w-full tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
-                    </div>
-                    <div>
-                        <label class="block text-xs font-medium text-slate-700 mb-1">Min Sem</label>
-                        <input type="number" name="min_semester" value="{{ old('min_semester', 5) }}" min="1" required
-                               class="w-full tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
-                    </div>
+                <div>
+                    <input type="hidden" name="min_sks" value="0">
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Min Semester <span class="text-rose-500">*</span></label>
+                    <input type="number" name="min_semester" value="{{ old('min_semester', 5) }}" min="1" required
+                           class="w-full tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
                 </div>
             </div>
 
@@ -110,7 +105,7 @@
                                 {{ $p->registration_start->format('d M Y') }} – {{ $p->registration_end->format('d M Y') }}
                             </td>
                             <td class="px-6 py-4 text-slate-700 tabular-nums text-xs font-medium">
-                                Min {{ $p->min_sks }} SKS / Sem {{ $p->min_semester }}
+                                Minimal Semester {{ $p->min_semester }}
                             </td>
                             <td class="px-6 py-4">
                                 @if ($p->is_active)
@@ -136,7 +131,7 @@
                                             </button>
                                         </form>
                                         <form action="{{ route('admin.periods.destroy', $p) }}" method="POST"
-                                              onsubmit="return confirm('Hapus periode {{ $p->name }}?');">
+                                              data-confirm="Hapus periode {{ $p->name }}?">
                                             @csrf
                                             @method('DELETE')
                                             <button type="submit"

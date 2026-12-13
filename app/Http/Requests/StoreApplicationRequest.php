@@ -61,7 +61,7 @@ class StoreApplicationRequest extends FormRequest
             'company_id' => ['required', 'exists:companies,id'],
             'apply_type' => ['nullable', 'in:individu,kelompok'],
             'notes' => ['nullable', 'string', 'max:1000'],
-            'proposal_file' => ['nullable', 'file', 'mimes:pdf,doc,docx', 'max:4096'],
+            'proposal_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png,webp,doc,docx', 'max:5120'],
             'confirmed_red_warning' => ['nullable', 'boolean'],
         ];
     }
@@ -104,6 +104,20 @@ class StoreApplicationRequest extends FormRequest
                 return;
             }
 
+            if (!$group->is_active) {
+                $validator->errors()->add(
+                    'group_id',
+                    'Kelompok ini sudah tidak aktif dan tidak dapat mengajukan pendaftaran magang.'
+                );
+            }
+
+            if ($applyType === 'individu' && $group->activeMembers->count() > 1) {
+                $validator->errors()->add(
+                    'apply_type',
+                    'Jalur individu (Solo) tidak dapat digunakan untuk kelompok dengan lebih dari 1 anggota.'
+                );
+            }
+
             // Celah 4: Pendaftaran Ganda - Cek apakah kelompok memiliki pengajuan 'menunggu'
             $hasPending = InternshipApplication::where('group_id', $group->id)
                 ->where('status', 'menunggu')
@@ -116,15 +130,15 @@ class StoreApplicationRequest extends FormRequest
                 );
             }
 
-            // Celah 5: Kelompok sudah berstatus diterima di instansi lain
-            $hasAccepted = InternshipApplication::where('group_id', $group->id)
-                ->where('status', 'diterima')
+            // Celah 5: Kelompok sudah berstatus diterima atau selesai magang
+            $hasAcceptedOrDone = InternshipApplication::where('group_id', $group->id)
+                ->whereIn('status', ['diterima', 'selesai'])
                 ->exists();
 
-            if ($hasAccepted) {
+            if ($hasAcceptedOrDone) {
                 $validator->errors()->add(
                     'group_id',
-                    'Kelompok Anda sudah berstatus DITERIMA di instansi lain.'
+                    'Kelompok Anda sudah berstatus DITERIMA atau SELESAI magang.'
                 );
             }
 

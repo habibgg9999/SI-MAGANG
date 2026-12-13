@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Pusat Bantuan & Panduan — SIMAGANG')
+@section('title', 'Pusat Bantuan & Panduan')
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -85,7 +85,7 @@
                 <h3 class="text-base font-semibold tracking-normal text-slate-900">Panduan Mahasiswa</h3>
             </div>
             <ul class="text-xs text-slate-600 space-y-2 list-disc pl-4 leading-relaxed">
-                <li>Pastikan memenuhi syarat minimal semester dan SKS pada periode aktif.</li>
+                <li>Pastikan memenuhi syarat minimal Semester 5 pada profil akademik (tanpa syarat SKS).</li>
                 <li>Gunakan menu <strong class="text-slate-800">Usulan Instansi</strong> jika perusahaan tujuan belum ada di Radar Kuota.</li>
                 <li>Gunakan menu <strong class="text-slate-800">Pengaduan Darurat</strong> secara rahasia jika terjadi kendala serius di lapangan.</li>
             </ul>

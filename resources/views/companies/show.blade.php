@@ -151,7 +151,7 @@
                 </div>
 
                 <p class="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
-                    Format PDF/DOC &bull; Maksimal 4 MB per proposal &bull; Ditinjau oleh Koordinator Magang Program Studi.
+                    Format PDF/JPG/PNG/WEBP/DOC/DOCX &bull; Maksimal 5 MB per proposal &bull; Ditinjau oleh Koordinator Magang Program Studi.
                 </p>
             </div>
 
@@ -262,7 +262,14 @@
                     @endif
 
                     @php
-                        $hasExistingProposal = (bool) (auth()->user()?->initialDocument?->proposal_file);
+                        $myDoc = auth()->user()?->initialDocument;
+                        $hasBasicDocs = (bool) ($myDoc?->hasBasicDocuments());
+                        $hasFreshDraftProposal = (bool) (
+                            $myDoc
+                            && $myDoc->proposal_file
+                            && $myDoc->status === \App\Models\InitialStudentDocument::STATUS_DRAFT
+                            && $myDoc->application_id === null
+                        );
                     @endphp
 
                     @if($ledGroups->isNotEmpty())
@@ -272,12 +279,28 @@
                                 ->whereIn('status', ['menunggu', 'diterima'])
                                 ->exists();
                             $defaultApplyType = ($ledGroup->max_members === 1 && $ledGroup->activeMembers->count() <= 1) ? 'individu' : 'kelompok';
+                            $neededSlots = max(1, $ledGroup->activeMembers->count());
+                            $quotaInsufficient = $remaining < $neededSlots;
                         @endphp
 
                         @if($hasActiveApp)
                             <div class="p-3.5 rounded-xl bg-amber-50 ring-1 ring-inset ring-amber-600/20 text-amber-900 text-xs space-y-1">
                                 <div class="font-bold">Pengajuan Aktif Sudah Ada</div>
                                 <p class="text-[11px] leading-relaxed text-amber-800">Kelompok Anda sudah memiliki pengajuan aktif. Satu kelompok hanya dapat mendaftar ke satu instansi pada satu waktu.</p>
+                            </div>
+                        @elseif($quotaInsufficient)
+                            <div class="p-3.5 rounded-xl bg-rose-50 ring-1 ring-inset ring-rose-600/20 text-rose-900 text-xs space-y-1">
+                                <div class="font-bold">Kuota Tidak Mencukupi</div>
+                                <p class="text-[11px] leading-relaxed text-rose-800">Sisa kuota instansi ({{ $remaining }} slot) tidak cukup untuk kelompok Anda ({{ $neededSlots }} mahasiswa). Silakan pilih instansi lain.</p>
+                            </div>
+                        @elseif(!$hasBasicDocs)
+                            <div class="p-3.5 rounded-xl bg-amber-50 ring-1 ring-inset ring-amber-600/20 text-amber-900 text-xs space-y-2.5">
+                                <div class="font-bold">Lengkapi Berkas Dasar Terlebih Dahulu</div>
+                                <p class="text-[11px] leading-relaxed text-amber-800">Unggah <strong>KRS, CV, dan Bukti UKT</strong> di menu Berkas Magang sebelum mengajukan ke instansi ini.</p>
+                                <a href="{{ route('documents.upload') }}"
+                                   class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold text-center block shadow-xs transition-all">
+                                    Lengkapi Berkas Magang &rarr;
+                                </a>
                             </div>
                         @else
                             <form action="{{ route('companies.apply', $company) }}" method="POST" enctype="multipart/form-data" class="space-y-3">
@@ -292,13 +315,13 @@
                                 <div class="space-y-1">
                                     <label class="block text-[11px] font-semibold text-slate-700">
                                         Proposal Magang untuk {{ $company->name }}
-                                        @if($hasExistingProposal)
-                                            <span class="font-normal text-emerald-600">(sudah ada, unggah jika ingin mengganti)</span>
+                                        @if($hasFreshDraftProposal)
+                                            <span class="font-normal text-emerald-600">(draft siap, unggah jika ingin mengganti)</span>
                                         @else
-                                            <span class="font-normal text-rose-500">(wajib, PDF/DOC)</span>
+                                            <span class="font-normal text-rose-500">(wajib, PDF/DOC/Gambar, maks. 5 MB)</span>
                                         @endif
                                     </label>
-                                    <input type="file" name="proposal_file" accept=".pdf,.doc,.docx" {{ $hasExistingProposal ? '' : 'required' }}
+                                    <input type="file" name="proposal_file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" {{ $hasFreshDraftProposal ? '' : 'required' }}
                                            class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer border border-slate-200 rounded-xl p-1">
                                 </div>
                                 <button type="submit"
@@ -313,40 +336,56 @@
                             <p class="text-[11px] leading-relaxed text-slate-500">Pengajuan magang dilakukan oleh Ketua Kelompok Anda ({{ $currentUser->currentActiveGroup()?->name }}).</p>
                         </div>
                     @elseif($currentUser && $currentUser->isMahasiswa())
-                        <form action="{{ route('companies.apply', $company) }}" method="POST" enctype="multipart/form-data" class="space-y-3">
-                            @csrf
-                            <input type="hidden" name="apply_type" value="individu">
-                            <input type="hidden" name="require_proposal" value="1">
-                            <div class="p-3 rounded-xl bg-indigo-50/70 ring-1 ring-inset ring-indigo-600/20 text-[11px] text-indigo-900 space-y-1">
-                                <span class="font-bold block">Jalur Individu (Solo / MBKM)</span>
-                                <span class="text-indigo-800/90 leading-relaxed block">Belum punya kelompok? Sistem membuatkan ruang kelompok Solo (1 orang) otomatis saat Anda mengajukan.</span>
+                        @if($remaining < 1)
+                            <div class="p-3.5 rounded-xl bg-rose-50 ring-1 ring-inset ring-rose-600/20 text-rose-900 text-xs space-y-1">
+                                <div class="font-bold">Kuota Instansi Penuh</div>
+                                <p class="text-[11px] leading-relaxed text-rose-800">Instansi ini sudah tidak memiliki sisa kuota. Silakan pilih instansi lain di Radar Kuota.</p>
                             </div>
-                            <div class="space-y-1">
-                                <label class="block text-[11px] font-semibold text-slate-700">
-                                    Proposal Magang untuk {{ $company->name }}
-                                    @if($hasExistingProposal)
-                                        <span class="font-normal text-emerald-600">(sudah ada, unggah jika ingin mengganti)</span>
-                                    @else
-                                        <span class="font-normal text-rose-500">(wajib, PDF/DOC)</span>
-                                    @endif
-                                </label>
-                                <input type="file" name="proposal_file" accept=".pdf,.doc,.docx" {{ $hasExistingProposal ? '' : 'required' }}
-                                       class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer border border-slate-200 rounded-xl p-1">
-                            </div>
-                            <div>
-                                <textarea name="notes" rows="2" placeholder="Catatan singkat pengajuan individu (opsional)..."
-                                          class="w-full text-[11px] bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all"></textarea>
-                            </div>
-                            <button type="submit"
-                                    class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition-all text-center block">
-                                Ajukan Sebagai Individu (Solo)
-                            </button>
-                            <div class="text-center pt-1">
-                                <a href="{{ route('groups.create') }}" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700">
-                                    Atau buat kelompok tim terlebih dahulu
+                        @elseif(!$hasBasicDocs)
+                            <div class="p-3.5 rounded-xl bg-amber-50 ring-1 ring-inset ring-amber-600/20 text-amber-900 text-xs space-y-2.5">
+                                <div class="font-bold">Lengkapi Berkas Dasar Terlebih Dahulu</div>
+                                <p class="text-[11px] leading-relaxed text-amber-800">Unggah <strong>KRS, CV, dan Bukti UKT</strong> di menu Berkas Magang sebelum mengajukan magang jalur individu.</p>
+                                <a href="{{ route('documents.upload') }}"
+                                   class="w-full py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold text-center block shadow-xs transition-all">
+                                    Lengkapi Berkas Magang &rarr;
                                 </a>
                             </div>
-                        </form>
+                        @else
+                            <form action="{{ route('companies.apply', $company) }}" method="POST" enctype="multipart/form-data" class="space-y-3">
+                                @csrf
+                                <input type="hidden" name="apply_type" value="individu">
+                                <input type="hidden" name="require_proposal" value="1">
+                                <div class="p-3 rounded-xl bg-indigo-50/70 ring-1 ring-inset ring-indigo-600/20 text-[11px] text-indigo-900 space-y-1">
+                                    <span class="font-bold block">Jalur Individu (Solo / MBKM)</span>
+                                    <span class="text-indigo-800/90 leading-relaxed block">Belum punya kelompok? Sistem membuatkan ruang kelompok Solo (1 orang) otomatis saat Anda mengajukan.</span>
+                                </div>
+                                <div class="space-y-1">
+                                    <label class="block text-[11px] font-semibold text-slate-700">
+                                        Proposal Magang untuk {{ $company->name }}
+                                        @if($hasFreshDraftProposal)
+                                            <span class="font-normal text-emerald-600">(draft siap, unggah jika ingin mengganti)</span>
+                                        @else
+                                            <span class="font-normal text-rose-500">(wajib, PDF/DOC/Gambar, maks. 5 MB)</span>
+                                        @endif
+                                    </label>
+                                    <input type="file" name="proposal_file" accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx" {{ $hasFreshDraftProposal ? '' : 'required' }}
+                                           class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer border border-slate-200 rounded-xl p-1">
+                                </div>
+                                <div>
+                                    <textarea name="notes" rows="2" placeholder="Catatan singkat pengajuan individu (opsional)..."
+                                              class="w-full text-[11px] bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all"></textarea>
+                                </div>
+                                <button type="submit"
+                                        class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition-all text-center block">
+                                    Ajukan Sebagai Individu (Solo)
+                                </button>
+                                <div class="text-center pt-1">
+                                    <a href="{{ route('groups.create') }}" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700">
+                                        Atau buat kelompok tim terlebih dahulu
+                                    </a>
+                                </div>
+                            </form>
+                        @endif
                     @elseif(!$currentUser)
                         <a href="{{ route('login') }}"
                            class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition-all text-center block">

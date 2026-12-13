@@ -42,15 +42,17 @@ class AuthController extends Controller
         $password = $request->input('password');
         $remember = $request->boolean('remember');
 
-        // Cari pengguna berdasarkan username, email, NIM, atau NIP (hindari match by name yang tidak unik)
-        $user = User::query()
+        // Cari seluruh kandidat berdasarkan username, email, NIM, atau NIP (aman jika NIP tidak unik)
+        $candidates = User::query()
             ->where('username', $loginInput)
             ->orWhere('email', $loginInput)
             ->orWhere('nim', $loginInput)
             ->orWhere('nip', $loginInput)
-            ->first();
+            ->get();
 
-        if (!$user || !Hash::check($password, $user->password)) {
+        $user = $candidates->first(fn (User $candidate) => Hash::check($password, $candidate->password));
+
+        if (!$user) {
             throw ValidationException::withMessages([
                 'login' => ['Kredensial tidak valid. Periksa kembali username/email dan password Anda.'],
             ]);
@@ -65,10 +67,25 @@ class AuthController extends Controller
         Auth::login($user, $remember);
         $request->session()->regenerate();
 
-        // Cegah mahasiswa diarahkan ke rute admin yang sebelumnya tersimpan di intended URL
+        // Bersihkan intended URL jika mengarah ke portal role yang tidak diizinkan bagi pengguna ini
         $intended = $request->session()->get('url.intended');
-        if ($user->isMahasiswa() && $intended && str_contains($intended, '/admin')) {
-            $request->session()->forget('url.intended');
+        if ($intended) {
+            $intendedPath = '/' . ltrim((string) parse_url($intended, PHP_URL_PATH), '/');
+            $portalGuards = [
+                '/admin'   => ['koordinator'],
+                '/tu'      => ['tu', 'koordinator', 'kaprodi'],
+                '/cdc'     => ['cdc', 'koordinator'],
+                '/kaprodi' => ['kaprodi'],
+                '/dpl'     => ['dpl'],
+                '/mentor'  => ['mentor_mitra'],
+            ];
+            foreach ($portalGuards as $prefix => $allowedRoles) {
+                if (($intendedPath === $prefix || str_starts_with($intendedPath, $prefix . '/'))
+                    && !in_array($user->role, $allowedRoles, true)) {
+                    $request->session()->forget('url.intended');
+                    break;
+                }
+            }
         }
 
         $destination = match ($user->role) {
@@ -112,8 +129,9 @@ class AuthController extends Controller
                 ]);
             }
 
-            $expectedCode = $configuredCode ?: (app()->environment('production') ? null : 'KOORDINATOR2026');
-            if (empty($expectedCode) || $request->input('coordinator_code') !== $expectedCode) {
+            $expectedCode = (string) ($configuredCode ?: (app()->environment('production') ? '' : 'KOORDINATOR2026'));
+            $providedCode = (string) $request->input('coordinator_code', '');
+            if ($expectedCode === '' || !hash_equals($expectedCode, $providedCode)) {
                 return back()->withInput()->withErrors([
                     'coordinator_code' => 'Kode otorisasi koordinator tidak valid atau belum diisi.',
                 ]);
@@ -126,14 +144,13 @@ class AuthController extends Controller
             'username'              => ['nullable', 'string', 'max:50', 'unique:users,username'],
             'password'              => ['required', 'string', 'min:6', 'confirmed'],
             'role'                  => ['required', 'in:mahasiswa,koordinator'],
-            'nim'                   => ['nullable', 'string', 'max:30'],
+            'nim'                   => ['nullable', 'string', 'max:30', 'unique:users,nim'],
             'nip'                   => ['nullable', 'string', 'max:30'],
             'prodi'                 => ['nullable', 'string', 'max:100'],
             'angkatan'              => ['nullable', 'string', 'max:10'],
             'jabatan'               => ['nullable', 'string', 'max:100'],
             'phone'                 => ['nullable', 'string', 'max:20'],
             'semester'              => ['nullable', 'integer', 'min:1', 'max:14'],
-            'sks_lulus'             => ['nullable', 'integer', 'min:0', 'max:160'],
             'ipk'                   => ['nullable', 'numeric', 'min:0.00', 'max:4.00'],
         ];
 
@@ -143,6 +160,7 @@ class AuthController extends Controller
             'email.email'           => 'Format email tidak valid.',
             'email.unique'          => 'Alamat email ini sudah terdaftar.',
             'username.unique'       => 'Username ini sudah digunakan, silakan pilih yang lain.',
+            'nim.unique'            => 'NIM ini sudah terdaftar pada akun lain.',
             'password.required'     => 'Password wajib diisi.',
             'password.min'          => 'Password minimal harus 6 karakter.',
             'password.confirmed'    => 'Konfirmasi password tidak cocok.',
@@ -165,22 +183,23 @@ class AuthController extends Controller
             $counter++;
         }
 
-        $user = User::create([
-            'name'      => $validated['name'],
-            'username'  => $username,
-            'email'     => $validated['email'],
-            'password'  => Hash::make($validated['password']),
-            'role'      => $role,
-            'nim'       => $validated['nim'] ?? null,
-            'nip'       => $validated['nip'] ?? null,
-            'prodi'     => $validated['prodi'] ?? ($role === 'mahasiswa' ? 'Teknik Informatika' : ($validated['jabatan'] ?? 'Koordinator Magang')),
-            'angkatan'  => $validated['angkatan'] ?? ($role === 'mahasiswa' ? date('Y') : null),
-            'jabatan'   => $validated['jabatan'] ?? ($role === 'koordinator' ? 'Koordinator Magang' : null),
-            'phone'     => $validated['phone'] ?? null,
-            'semester'  => $validated['semester'] ?? null,
-            'sks_lulus' => $validated['sks_lulus'] ?? null,
-            'ipk'       => $validated['ipk'] ?? null,
+        $user = new User([
+            'name'     => $validated['name'],
+            'username' => $username,
+            'email'    => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'nim'      => !empty($validated['nim']) ? $validated['nim'] : null,
+            'nip'      => !empty($validated['nip']) ? $validated['nip'] : null,
+            'prodi'    => $validated['prodi'] ?? ($role === 'mahasiswa' ? 'Teknik Informatika' : ($validated['jabatan'] ?? 'Koordinator Magang')),
+            'angkatan' => $validated['angkatan'] ?? ($role === 'mahasiswa' ? date('Y') : null),
+            'jabatan'  => $validated['jabatan'] ?? ($role === 'koordinator' ? 'Koordinator Magang' : null),
+            'phone'    => $validated['phone'] ?? null,
+            'semester' => $validated['semester'] ?? null,
+            'ipk'      => $validated['ipk'] ?? null,
         ]);
+        // Penetapan role dilakukan eksplisit setelah otorisasi kode koordinator terverifikasi
+        $user->setRawRole($role === 'koordinator' ? 'koordinator' : 'mahasiswa');
+        $user->save();
 
         Auth::login($user);
         $request->session()->regenerate();
@@ -242,20 +261,24 @@ class AuthController extends Controller
             $rules['prodi']     = ['required', 'string', 'max:100'];
             $rules['angkatan']  = ['required', 'string', 'max:10'];
             $rules['semester']  = ['nullable', 'integer', 'min:1', 'max:14'];
-            $rules['sks_lulus'] = ['nullable', 'integer', 'min:0', 'max:160'];
             $rules['ipk']       = ['nullable', 'numeric', 'min:0.00', 'max:4.00'];
         } else {
             $rules['jabatan']  = ['required', 'string', 'max:100'];
         }
 
         if ($request->filled('password')) {
-            $rules['password'] = ['required', 'string', 'min:8', 'confirmed'];
+            $rules['current_password'] = ['required', 'current_password'];
+            $rules['password']         = ['required', 'string', 'min:8', 'confirmed'];
         }
 
         $validated = $request->validate($rules, [
-            'avatar.image' => 'Foto profil harus berupa file gambar yang valid.',
-            'avatar.mimes' => 'Foto profil harus berformat JPG, JPEG, PNG, atau WEBP.',
-            'avatar.max'   => 'Ukuran foto profil maksimal 2 MB.',
+            'current_password.required'         => 'Password saat ini wajib diisi untuk mengganti password.',
+            'current_password.current_password' => 'Password saat ini tidak sesuai.',
+            'password.min'                      => 'Password baru minimal harus 8 karakter.',
+            'password.confirmed'                => 'Konfirmasi password baru tidak cocok.',
+            'avatar.image'                      => 'Foto profil harus berupa file gambar yang valid.',
+            'avatar.mimes'                      => 'Foto profil harus berformat JPG, JPEG, PNG, atau WEBP.',
+            'avatar.max'                        => 'Ukuran foto profil maksimal 2 MB.',
         ]);
 
         if ($request->hasFile('avatar')) {
@@ -272,7 +295,6 @@ class AuthController extends Controller
             $user->prodi    = $validated['prodi'];
             $user->angkatan = $validated['angkatan'];
             $user->semester  = $validated['semester'] ?? $user->semester;
-            $user->sks_lulus = $validated['sks_lulus'] ?? $user->sks_lulus;
             $user->ipk       = $validated['ipk'] ?? $user->ipk;
         } else {
             $user->jabatan = $validated['jabatan'];

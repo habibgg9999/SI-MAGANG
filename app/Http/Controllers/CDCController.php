@@ -23,20 +23,34 @@ class CDCController extends Controller
      */
     public function dashboard(): View
     {
-        $pendingDocuments = InitialStudentDocument::with('student.mentorCompany')
+        $pendingDocuments = InitialStudentDocument::forPrimaryApplicants()
+            ->with(['student.mentorCompany', 'application.company'])
             ->where('status', InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR)
             ->orderByRaw('CASE WHEN tu_letter_issued_at IS NOT NULL THEN 0 ELSE 1 END')
             ->latest()
-            ->paginate(15);
+            ->paginate(15, ['*'], 'pending_page')
+            ->withQueryString();
 
-        $approvedDocuments = InitialStudentDocument::with('student')
+        $approvedDocuments = InitialStudentDocument::forPrimaryApplicants()
+            ->with(['student', 'application.company'])
             ->where('status', InitialStudentDocument::STATUS_APPROVED_CDC)
             ->latest()
-            ->paginate(10);
+            ->paginate(10, ['*'], 'approved_page')
+            ->withQueryString();
 
         $stats = [
-            'menunggu_cdc'     => InitialStudentDocument::where('status', 'verified_koordinator')->count(),
-            'disetujui_cdc'    => InitialStudentDocument::where('status', 'approved_cdc')->count(),
+            // Hanya hitung dokumen yang benar-benar siap disetujui CDC (Surat Pengantar TU sudah terbit)
+            'menunggu_cdc'     => InitialStudentDocument::forPrimaryApplicants()
+                ->where('status', InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR)
+                ->whereNotNull('tu_letter_issued_at')
+                ->count(),
+            'menunggu_tu'      => InitialStudentDocument::forPrimaryApplicants()
+                ->where('status', InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR)
+                ->whereNull('tu_letter_issued_at')
+                ->count(),
+            'disetujui_cdc'    => InitialStudentDocument::forPrimaryApplicants()
+                ->where('status', InitialStudentDocument::STATUS_APPROVED_CDC)
+                ->count(),
             'total_mahasiswa'  => User::where('role', 'mahasiswa')->count(),
         ];
 
@@ -67,14 +81,21 @@ class CDCController extends Controller
         }
 
         $activeGroup = $student->currentActiveGroup();
+        $activeApp = $document->application ?: $activeGroup?->pendingApplication();
+        if (!$activeApp || $activeApp->status !== 'menunggu' || !$activeApp->company) {
+            return back()->with('error', 'Surat Permohonan Magang CDC tidak dapat diterbitkan karena mahasiswa belum memiliki pengajuan instansi magang aktif (status Menunggu).');
+        }
+
         $groupMembers = $activeGroup
             ? $activeGroup->activeMembers()->with('user')->get()->pluck('user')->filter()
                 ->sortByDesc(fn ($member) => (int) $member->id === (int) $student->id)
                 ->values()
-            : collect();
-        $companyName = $activeGroup?->latestApplication?->company?->name ?? 'Mitra Program Magang';
-        $verifyCode  = Str::upper(Str::random(12));
-        $verifyUrl   = url("/verify-letter/{$verifyCode}");
+            : collect([$student])->filter()->values();
+        $companyName    = $activeApp->company->name;
+        $verifyCode     = Str::upper(Str::random(12));
+        $verifyUrl      = url("/verify-letter/{$verifyCode}");
+        $documentNumber = 'SPM/CDC/' . now()->format('Ymd') . '/' . ($student->nim ?: $document->id);
+        $signatoryTitle = Auth::user()->jabatan ?: (Auth::user()->isCdc() ? 'Kepala / Staff CDC Kampus' : 'Koordinator Program Magang');
 
         // QR Code SVG Base64 (bebas ext-gd / Imagick)
         $qrCode = QrCodeService::svgBase64($verifyUrl, 95);
@@ -85,12 +106,14 @@ class CDCController extends Controller
             'document'       => $document,
             'companyName'    => $companyName,
             'groupMembers'   => $groupMembers,
+            'documentNumber' => $documentNumber,
+            'signatoryTitle' => $signatoryTitle,
             'verifyCode'     => $verifyCode,
             'verifyUrl'      => $verifyUrl,
             'qrCode'         => $qrCode,
             'issuedAt'       => now()->translatedFormat('d F Y'),
             'issuedBy'       => Auth::user()->name,
-            'kota'           => config('app.kota_kampus', 'Kota Kampus'),
+            'kota'           => config('app.kota_kampus', 'Lhokseumawe'),
             'nipCoordinator' => Auth::user()->nip ?? null,
         ])->setPaper('a4', 'portrait');
 
@@ -108,6 +131,7 @@ class CDCController extends Controller
 
         Storage::disk('local')->put($storagePath, $pdf->output());
 
+        $document->application_id           = $activeApp->id;
         $document->status                   = InitialStudentDocument::STATUS_APPROVED_CDC;
         $document->introduction_letter_path = $storagePath;
         $document->cdc_verified_at          = now();
@@ -119,7 +143,7 @@ class CDCController extends Controller
             [
                 'document_type'   => 'surat_pengantar',
                 'document_title'  => 'Surat Permohonan Magang CDC',
-                'document_number' => 'SPM/CDC/' . now()->format('Ymd') . "/{$student->nim}",
+                'document_number' => $documentNumber,
                 'user_id'         => $student->id,
                 'student_name'    => $student->name,
                 'student_nim'     => $student->nim,
@@ -127,7 +151,7 @@ class CDCController extends Controller
                 'company_name'    => $companyName,
                 'signatory_name'  => Auth::user()->name,
                 'signatory_nip'   => Auth::user()->nip ?? null,
-                'signatory_title' => Auth::user()->jabatan ?? 'Staff CDC Kampus',
+                'signatory_title' => $signatoryTitle,
                 'issued_at'       => now(),
                 'metadata'        => [
                     'document_id' => $document->id,
@@ -162,24 +186,36 @@ class CDCController extends Controller
             abort(403);
         }
 
+        if ($document->status !== InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR || $document->tu_letter_issued_at === null) {
+            return back()->with('error', 'CDC hanya dapat menolak/meminta revisi untuk berkas yang telah terverifikasi Koordinator dan sudah diterbitkan Surat Pengantar TU.');
+        }
+
         $request->validate([
             'rejection_note' => ['required', 'string', 'max:500'],
         ]);
 
+        $document->clearIssuedLetters();
         $document->status = InitialStudentDocument::STATUS_REJECTED;
         $document->rejection_note = '[CDC] ' . $request->rejection_note;
-        $document->tu_letter_issued_at = null;
         $document->save();
 
-        \App\Models\AppNotification::notifyUser(
-            $document->user_id,
-            'Revisi Proposal dari CDC',
-            "Pemeriksaan CDC meminta revisi: {$request->rejection_note}. Silakan perbaiki proposal atau ganti instansi tujuan.",
-            'warning',
-            route('documents.upload')
-        );
+        $student = $document->student;
+        $activeGroup = $student?->currentActiveGroup();
+        $recipientIds = collect([$document->user_id]);
+        if ($activeGroup) {
+            $recipientIds = $recipientIds->merge($activeGroup->activeMembers()->pluck('user_id'));
+        }
+        $recipientIds->filter()->unique()->each(function ($recipientId) use ($request) {
+            \App\Models\AppNotification::notifyUser(
+                (int) $recipientId,
+                'Revisi Proposal dari CDC',
+                "Pemeriksaan CDC meminta revisi: {$request->rejection_note}. Silakan perbaiki proposal atau ganti instansi tujuan.",
+                'warning',
+                route('documents.upload')
+            );
+        });
 
-        $studentName = $document->student?->name ?? 'Mahasiswa';
+        $studentName = $student?->name ?? 'Mahasiswa';
         User::whereIn('role', ['koordinator', 'tu'])->get(['id', 'role'])->each(function ($staff) use ($studentName, $request) {
             \App\Models\AppNotification::notifyUser(
                 $staff->id,

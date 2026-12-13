@@ -76,24 +76,32 @@ class RegisteredUserController extends Controller
             $rules['angkatan'] = ['required', 'string', 'max:10'];
             $rules['phone']    = ['required', 'string', 'max:20', 'regex:/^[0-9]+$/'];
         } elseif ($role === 'koordinator') {
+            $configuredCode = config('app.coordinator_registration_code');
+            if (app()->environment('production') && empty($configuredCode)) {
+                return back()->withInput()->withErrors([
+                    'role' => 'Registrasi koordinator publik dinonaktifkan di production.',
+                ]);
+            }
+            $expectedCode = (string) ($configuredCode ?: (app()->environment('production') ? '' : 'KOORDINATOR2026'));
+            $providedCode = (string) $request->input('coordinator_code', '');
+            if ($expectedCode === '' || !hash_equals($expectedCode, $providedCode)) {
+                return back()->withInput()->withErrors([
+                    'coordinator_code' => 'Kode otorisasi koordinator tidak valid atau belum diisi.',
+                ]);
+            }
+
             $rules['nip']      = ['required', 'string', 'max:30', 'unique:users,nip'];
             $rules['jabatan']  = ['required', 'string', 'max:100'];
             $rules['phone']    = ['nullable', 'string', 'max:20'];
-
-            // Proteksi inspeksi elemen / privilege escalation
-            if ($request->filled('coordinator_code')) {
-                $rules['coordinator_code'] = ['in:KOORDINATOR2026,KM2026,MAGANG2026,KOORD2026'];
-            }
         }
 
         $validated = $request->validate($rules, $customMessages);
 
         // Simpan data akun bersih dengan hash Bcrypt
-        $user = User::create([
+        $user = new User([
             'name'     => $validated['name'],
             'email'    => $validated['email'],
             'password' => Hash::make($validated['password']),
-            'role'     => $role,
             'nim'      => $role === 'mahasiswa' ? $validated['nim'] : null,
             'nip'      => $role === 'koordinator' ? $validated['nip'] : null,
             'prodi'    => $role === 'mahasiswa' ? $validated['prodi'] : ($validated['jabatan'] ?? null),
@@ -101,6 +109,8 @@ class RegisteredUserController extends Controller
             'jabatan'  => $role === 'koordinator' ? $validated['jabatan'] : null,
             'phone'    => $validated['phone'] ?? null,
         ]);
+        $user->setRawRole($role === 'koordinator' ? 'koordinator' : 'mahasiswa');
+        $user->save();
 
         Auth::login($user);
         $request->session()->regenerate();

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard Mentor Industri — SIMAGANG')
+@section('title', 'Dashboard Mentor Industri')
 
 @section('content')
 @php
@@ -8,12 +8,12 @@
     $scoredCount   = $students->where('is_scored', true)->count();
     $unscoredCount = max(0, $totalStudents - $scoredCount);
     $mentorReports = $applications->filter(fn($a) => $a->report);
-    $companyName   = $mentor->mentorCompany?->name ?? $mentor->company?->name ?? 'Mitra Industri';
+    $companyName   = $mentor->mentorCompany?->name ?? 'Mitra Industri';
 @endphp
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-    {{-- Header --}}
-    <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+    {{-- Header (polos di atas kanvas, seragam dengan seluruh role lain) --}}
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div class="space-y-1.5 min-w-0">
             <div class="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
                 <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
@@ -22,16 +22,15 @@
                 <span>Pembimbing Lapangan (Mentor Industri)</span>
             </div>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Portal Mentor Industri</h1>
-            <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">
+            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-slate-600">
                 <span class="font-medium text-slate-800">{{ $mentor->name }}</span>
-                <span class="mx-1.5 text-slate-300">&bull;</span>
-                <span class="font-medium text-slate-800">{{ $companyName }}</span>
-            </p>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-xs font-medium">{{ $companyName }}</span>
+            </div>
         </div>
 
         <div class="flex flex-wrap items-center gap-2 shrink-0">
             <a href="{{ route('mentor.logbooks') }}"
-               class="inline-flex items-center gap-1.5 h-10 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition whitespace-nowrap shrink-0">
+               class="inline-flex items-center gap-1.5 h-10 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 shadow-2xs transition whitespace-nowrap shrink-0">
                 Semua Logbook
             </a>
             <a href="{{ route('mentor.evaluations') }}"
@@ -42,37 +41,37 @@
     </div>
 
     {{-- KPI Cards --}}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5 flex items-center justify-between gap-4">
-            <div class="min-w-0">
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mahasiswa Bimbingan</p>
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5 flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 leading-snug break-words">Mahasiswa Bimbingan</p>
                 <p class="mt-1.5 text-2xl font-bold tracking-tight font-sans tabular-nums text-slate-900">{{ $totalStudents }}</p>
             </div>
-            <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0z" />
                 </svg>
             </div>
         </div>
 
-        <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5 flex items-center justify-between gap-4">
-            <div class="min-w-0">
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Sudah Dinilai Mentor</p>
+        <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5 flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 leading-snug break-words">Sudah Dinilai Mentor</p>
                 <p class="mt-1.5 text-2xl font-bold tracking-tight font-sans tabular-nums text-emerald-600">{{ $scoredCount }}</p>
             </div>
-            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
             </div>
         </div>
 
-        <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5 flex items-center justify-between gap-4">
-            <div class="min-w-0">
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Menunggu Penilaian Mentor</p>
+        <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5 flex items-center justify-between gap-3">
+            <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 leading-snug break-words">Menunggu Penilaian</p>
                 <p class="mt-1.5 text-2xl font-bold tracking-tight font-sans tabular-nums text-amber-600">{{ $unscoredCount }}</p>
             </div>
-            <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -118,9 +117,11 @@
                     $app         = $item['application'];
                     $eval        = $item['evaluation'];
                     $isScored    = $item['is_scored'];
-                    $pendingLogs = \App\Models\DailyLogbook::where('application_id', $app->id)
+                    $pendingLogsQuery = \App\Models\DailyLogbook::where('application_id', $app->id)
                         ->where('user_id', $student->id)
-                        ->where('is_acknowledged', false)
+                        ->where('is_acknowledged', false);
+                    $pendingLogsTotal = (clone $pendingLogsQuery)->count();
+                    $pendingLogs = (clone $pendingLogsQuery)
                         ->orderByDesc('date')
                         ->limit(5)
                         ->get();
@@ -179,10 +180,13 @@
                         <div class="bg-slate-50/70 rounded-xl border border-slate-200/70 p-4 space-y-3">
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <p class="text-xs font-semibold text-slate-800">
-                                    Logbook Menunggu Konfirmasi (<span class="font-sans tabular-nums">{{ $pendingLogs->count() }}</span>)
+                                    Logbook Menunggu Konfirmasi (<span class="font-sans tabular-nums">{{ $pendingLogsTotal }}</span>)
+                                    @if($pendingLogsTotal > 5)
+                                        <span class="font-normal text-slate-500">&mdash; menampilkan 5 terbaru</span>
+                                    @endif
                                 </p>
                                 <form action="{{ route('mentor.logbooks.acknowledge-all', [$app, $student]) }}" method="POST"
-                                      onsubmit="return confirm('Konfirmasi semua {{ $pendingLogs->count() }} logbook {{ $student->name }}?')">
+                                      data-confirm="Konfirmasi semua {{ $pendingLogsTotal }} logbook {{ $student->name }}?">
                                     @csrf
                                     <button type="submit"
                                             class="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 transition whitespace-nowrap shrink-0">

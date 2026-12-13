@@ -93,12 +93,12 @@
         <thead>
             <tr>
                 <th width="5%" class="text-center">No</th>
-                <th width="27%">Nama Mahasiswa</th>
+                <th width="25%">Nama Mahasiswa</th>
                 <th width="14%" class="text-center">NIM</th>
-                <th width="18%">Program Studi</th>
-                <th width="10%" class="text-center">Soft Skills</th>
-                <th width="10%" class="text-center">Hard Skills</th>
-                <th width="8%" class="text-center">Rata-rata</th>
+                <th width="17%">Program Studi</th>
+                <th width="9%" class="text-center">Soft Skills</th>
+                <th width="9%" class="text-center">Hard Skills</th>
+                <th width="9%" class="text-center">Rata-rata</th>
                 <th width="12%" class="text-center">Status</th>
             </tr>
         </thead>

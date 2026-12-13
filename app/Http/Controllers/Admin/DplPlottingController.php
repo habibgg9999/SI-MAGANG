@@ -36,8 +36,9 @@ class DplPlottingController extends Controller
             ->latest()
             ->paginate(10);
 
-        // Daftar user dengan role DPL
+        // Daftar user aktif dengan role DPL
         $dplUsers = User::where('role', 'dpl')
+            ->where('is_active', true)
             ->orderBy('name')
             ->get(['id', 'name', 'email', 'nip', 'jabatan']);
 
@@ -56,16 +57,20 @@ class DplPlottingController extends Controller
             'dpl_id.exists'   => 'DPL yang dipilih tidak ditemukan.',
         ]);
 
+        if ($application->status !== 'diterima') {
+            return back()->with('error', 'Plotting DPL hanya dapat dilakukan untuk pengajuan yang sudah berstatus Diterima.');
+        }
+
         $dpl = User::findOrFail($request->dpl_id);
 
-        if ($dpl->role !== 'dpl') {
-            return back()->with('error', 'User yang dipilih bukan DPL.');
+        if ($dpl->role !== 'dpl' || !($dpl->is_active ?? true)) {
+            return back()->with('error', 'User yang dipilih bukan DPL aktif.');
         }
 
         $application->dpl_id = $dpl->id;
         $application->save();
 
-        // Generate Surat Tugas DPL ber-QR Code
+        // Generate Surat Tugas DPL ber-QR Code & catat di DocumentVerification
         $letterPath = $this->generateDplAssignmentLetter($application, $dpl);
         if ($letterPath) {
             // Hapus surat tugas lama jika ada agar tidak menumpuk di storage/notes
@@ -96,8 +101,12 @@ class DplPlottingController extends Controller
             route('dpl.dashboard')
         );
 
+        if (!$letterPath) {
+            return back()->with('warning', "DPL {$dpl->name} berhasil ditugaskan, namun Surat Tugas PDF gagal diterbitkan otomatis. Silakan ulangi penugasan atau cetak manual.");
+        }
+
         return back()->with('success',
-            "DPL {$dpl->name} berhasil ditugaskan. Surat Tugas otomatis diterbitkan."
+            "DPL {$dpl->name} berhasil ditugaskan. Surat Tugas ber-QR otomatis diterbitkan."
         );
     }
 
@@ -131,27 +140,54 @@ class DplPlottingController extends Controller
         try {
             $verifyCode = Str::upper(Str::random(12));
             $verifyUrl  = url("/verify-letter/{$verifyCode}");
+            $docNumber  = 'ST-DPL/' . now()->format('Ymd') . "/{$application->id}";
 
             // QR SVG Base64 — bebas ext-gd
             $qrCode = QrCodeService::svgBase64($verifyUrl, 95);
+            $group  = $application->group()->with(['activeUsers', 'activeMembers.user', 'leader'])->first();
 
             $pdf = Pdf::loadView('pdf.surat_tugas_dpl', [
                 'application'    => $application->load(['group.activeUsers', 'group.activeMembers.user', 'company']),
                 'dpl'            => $dpl,
                 'company'        => $application->company,
-                'group'          => $application->group()->with(['activeUsers', 'activeMembers.user'])->first(),
+                'group'          => $group,
+                'documentNumber' => $docNumber,
                 'verifyCode'     => $verifyCode,
                 'verifyUrl'      => $verifyUrl,
                 'qrCode'         => $qrCode,
                 'issuedAt'       => now()->translatedFormat('d F Y'),
                 'issuedBy'       => Auth::user()->name,
-                'kota'           => config('app.kota_kampus', 'Kota Kampus'),
+                'kota'           => config('app.kota_kampus', 'Lhokseumawe'),
                 'nipCoordinator' => Auth::user()->nip ?? null,
             ])->setPaper('a4', 'portrait');
 
             $filename  = "surat-tugas-dpl-{$dpl->id}-app-{$application->id}.pdf";
             $path      = "dpl-letters/{$filename}";
             Storage::disk('local')->put($path, $pdf->output());
+
+            // Catat ke tabel document_verifications agar QR Code pada PDF terverifikasi sah
+            \App\Models\DocumentVerification::updateOrCreate(
+                ['verification_code' => $verifyCode],
+                [
+                    'document_type'   => 'surat_tugas_dpl',
+                    'document_title'  => 'Surat Tugas Dosen Pembimbing Lapangan',
+                    'document_number' => $docNumber,
+                    'user_id'         => $dpl->id,
+                    'student_name'    => $group?->leader?->name ?? ($group?->name ?? 'Kelompok Magang'),
+                    'student_nim'     => $group?->leader?->nim ?? '-',
+                    'student_prodi'   => $group?->leader?->prodi ?? $dpl->prodi ?? 'Teknik Informatika',
+                    'company_name'    => $application->company?->name ?? 'Mitra Industri',
+                    'signatory_name'  => Auth::user()->name,
+                    'signatory_nip'   => Auth::user()->nip ?? null,
+                    'signatory_title' => Auth::user()->jabatan ?? 'Koordinator Program Magang',
+                    'issued_at'       => now(),
+                    'metadata'        => [
+                        'application_id' => $application->id,
+                        'dpl_id'         => $dpl->id,
+                        'file_path'      => $path,
+                    ],
+                ]
+            );
 
             return $path;
         } catch (\Exception $e) {

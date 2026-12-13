@@ -8,6 +8,7 @@ enum ApplicationStateEnum: string
     case SUBMITTED = 'menunggu';
     case UNDER_REVIEW = 'under_review';
     case ACCEPTED = 'diterima';
+    case COMPLETED = 'selesai';
     case REJECTED = 'ditolak';
     case WITHDRAWN = 'dibatalkan';
 
@@ -18,6 +19,7 @@ enum ApplicationStateEnum: string
             self::SUBMITTED => 'Menunggu Konfirmasi',
             self::UNDER_REVIEW => 'Sedang Diproses Instansi',
             self::ACCEPTED => 'Diterima',
+            self::COMPLETED => 'Selesai Magang',
             self::REJECTED => 'Ditolak',
             self::WITHDRAWN => 'Dibatalkan',
         };
@@ -25,6 +27,6 @@ enum ApplicationStateEnum: string
 
     public function isTerminal(): bool
     {
-        return in_array($this, [self::ACCEPTED, self::REJECTED, self::WITHDRAWN]);
+        return in_array($this, [self::ACCEPTED, self::COMPLETED, self::REJECTED, self::WITHDRAWN]);
     }
 }

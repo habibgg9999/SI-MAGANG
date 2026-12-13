@@ -69,24 +69,35 @@ class User extends Authenticatable
             'semester'          => 'integer',
             'sks_lulus'         => 'integer',
             'ipk'               => 'float',
+            'is_active'         => 'boolean',
         ];
     }
 
     /**
      * Mutator Pengaman: Mencegah Mass Assignment & Privilege Escalation pada field 'role'.
-     * Mahasiswa tidak dapat mengubah role-nya menjadi 'koordinator' via request tampering.
+     * Mahasiswa atau request publik tidak dapat menaikkan role menjadi 'koordinator' via mass assignment.
      */
     public function setRoleAttribute($value): void
     {
         $allowed = self::ROLES;
-        // Hanya izinkan pengaturan role jika berjalan di console/seeder atau dilakukan oleh Koordinator resmi
+        // Hanya izinkan pengaturan role bebas jika berjalan di console/seeder atau dilakukan oleh Koordinator resmi
         if (app()->runningInConsole() || (\Illuminate\Support\Facades\Auth::check() && \Illuminate\Support\Facades\Auth::user()->isKoordinator())) {
-            $this->attributes['role'] = in_array($value, $allowed) ? $value : 'mahasiswa';
+            $this->attributes['role'] = in_array($value, $allowed, true) ? $value : 'mahasiswa';
         } elseif (!isset($this->attributes['role'])) {
-            // Default pembuatan akun awal
-            $this->attributes['role'] = in_array($value, ['mahasiswa', 'koordinator']) ? $value : 'mahasiswa';
+            // Default pembuatan akun awal publik selalu 'mahasiswa' (role lain hanya via setRawRole setelah otorisasi)
+            $this->attributes['role'] = 'mahasiswa';
         }
-        // Jika user mahasiswa mencoba mengubah role saat sudah login, aksi diabaikan secara diam-diam (silent drop)
+        // Jika user non-koordinator mencoba mengubah role saat sudah login, aksi diabaikan secara diam-diam (silent drop)
+    }
+
+    /**
+     * Penetapan role internal secara eksplisit setelah verifikasi otorisasi controller.
+     */
+    public function setRawRole(string $role): self
+    {
+        $this->attributes['role'] = in_array($role, self::ROLES, true) ? $role : 'mahasiswa';
+
+        return $this;
     }
 
     // ── Relasi Baru v3.0 ──────────────────────────────────────────────────────
@@ -104,7 +115,7 @@ class User extends Authenticatable
      */
     public function initialDocument(): HasOne
     {
-        return $this->hasOne(InitialStudentDocument::class, 'user_id');
+        return $this->hasOne(InitialStudentDocument::class, 'user_id')->latestOfMany();
     }
 
     /**
@@ -178,7 +189,9 @@ class User extends Authenticatable
      */
     public function activeGroups(): BelongsToMany
     {
-        return $this->groups()->wherePivot('status', 'aktif');
+        return $this->groups()
+            ->wherePivot('status', 'aktif')
+            ->where('groups.is_active', true);
     }
 
     /**
@@ -286,13 +299,15 @@ class User extends Authenticatable
 
     /**
      * Cek kelayakan magang berdasarkan SOP akademik:
-     * Minimal Semester 5 dan SKS Kumulatif >= 80.
+     * Minimal Semester periode aktif (default Semester 5, tidak menggunakan syarat minimal SKS).
      */
     public function isEligibleForInternship(): bool
     {
+        $minSemester = max(5, (int) (InternshipPeriod::currentActive()?->min_semester ?? 5));
+
         return $this->isMahasiswa()
-            && ($this->semester ?? 0) >= 5
-            && ($this->sks_lulus ?? 0) >= 80;
+            && $this->semester !== null
+            && $this->semester >= $minSemester;
     }
 
     /**
@@ -302,7 +317,7 @@ class User extends Authenticatable
     public function getAcademicSummaryAttribute(): string
     {
         if (!$this->isMahasiswa()) {
-            return $this->jabatan ?? 'Koordinator Magang';
+            return $this->jabatan ?: $this->role_label;
         }
 
         // Hapus awalan gelar prodi (S1, D3, D4, dst.)

@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Edit Mitra Industri')
+@section('suppress_global_errors', true)
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -125,6 +126,7 @@
                 <div class="bg-slate-50/70 rounded-xl border border-slate-200/70 p-4 space-y-3">
                     <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Status Operasional Mitra</p>
                     <label class="flex items-start gap-3 cursor-pointer">
+                        <input type="hidden" name="is_active" value="0">
                         <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $company->is_active))
                                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
                         <span class="text-sm text-slate-700">
@@ -133,6 +135,7 @@
                         </span>
                     </label>
                     <label class="flex items-start gap-3 cursor-pointer">
+                        <input type="hidden" name="is_approved" value="0">
                         <input type="checkbox" name="is_approved" value="1" @checked(old('is_approved', $company->is_approved))
                                class="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
                         <span class="text-sm text-slate-700">

@@ -109,7 +109,7 @@ class DailyLogbook extends Model
         $in  = \Carbon\Carbon::createFromTimeString($this->time_in);
         $out = \Carbon\Carbon::createFromTimeString($this->time_out);
 
-        return (int) $in->diffInMinutes($out);
+        return max(0, (int) $in->diffInMinutes($out, false));
     }
 
     /**

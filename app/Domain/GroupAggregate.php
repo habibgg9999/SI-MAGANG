@@ -81,10 +81,22 @@ class GroupAggregate
             $lockedGroup = Group::with('leader')->where('id', $this->group->id)->lockForUpdate()->firstOrFail();
             $lockedUser = User::where('id', $user->id)->lockForUpdate()->firstOrFail();
 
-            // Invariant 1: Ghost Quota - Kelompok yang sudah diterima terkunci susunan anggotanya
-            if ($lockedGroup->hasAcceptedApplication()) {
+            if (!$lockedGroup->is_active) {
                 throw ValidationException::withMessages([
-                    'group' => "Kelompok '{$lockedGroup->name}' sudah berstatus DITERIMA di instansi magang. Susunan anggota terkunci demi integritas kuota resmi.",
+                    'group' => "Kelompok '{$lockedGroup->name}' sudah tidak aktif.",
+                ]);
+            }
+
+            if (!$lockedUser->isMahasiswa()) {
+                throw ValidationException::withMessages([
+                    'user_id' => 'Hanya akun dengan peran Mahasiswa yang dapat bergabung dalam kelompok magang.',
+                ]);
+            }
+
+            // Invariant 1: Ghost Quota & Konsistensi Surat - Kelompok dengan pengajuan aktif (menunggu/diterima/selesai) terkunci susunan anggotanya
+            if ($lockedGroup->hasBlockingApplication()) {
+                throw ValidationException::withMessages([
+                    'group' => "Kelompok '{$lockedGroup->name}' sedang memiliki pengajuan magang aktif (Menunggu/Diterima/Selesai). Susunan anggota terkunci demi konsistensi surat resmi dan kuota.",
                 ]);
             }
 
@@ -111,6 +123,13 @@ class GroupAggregate
                 throw ValidationException::withMessages([
                     'user_id' => "Mahasiswa {$lockedUser->name} sudah tergabung dalam kelompok aktif lain ('{$otherGroup->name}').",
                 ]);
+            }
+
+            // Jika bergabung sebagai anggota non-ketua dan memiliki berkas pribadi yang menggantung di status submitted, kembalikan ke draft
+            if ((int) $lockedUser->id !== (int) $lockedGroup->leader_id) {
+                \App\Models\InitialStudentDocument::where('user_id', $lockedUser->id)
+                    ->where('status', \App\Models\InitialStudentDocument::STATUS_SUBMITTED)
+                    ->update(['status' => \App\Models\InitialStudentDocument::STATUS_DRAFT]);
             }
 
             // Cek apakah pernah bergabung sebelumnya (re-aktifasi) atau insert baru
@@ -160,9 +179,9 @@ class GroupAggregate
         return DB::transaction(function () use ($user) {
             $lockedGroup = Group::where('id', $this->group->id)->lockForUpdate()->firstOrFail();
 
-            if ($lockedGroup->hasAcceptedApplication()) {
+            if ($lockedGroup->hasBlockingApplication()) {
                 throw ValidationException::withMessages([
-                    'group' => 'Anggota tidak dapat dikeluarkan karena kelompok telah berstatus DITERIMA di instansi magang.',
+                    'group' => 'Anggota tidak dapat dikeluarkan saat kelompok memiliki pengajuan magang aktif (Menunggu/Diterima/Selesai).',
                 ]);
             }
 
@@ -179,6 +198,103 @@ class GroupAggregate
             }
 
             return $member->update(['status' => 'keluar']);
+        }, 5);
+    }
+
+    /**
+     * Serahkan kepemimpinan kelompok ke anggota aktif lain (Khusus Ketua Kelompok).
+     *
+     * @throws ValidationException
+     */
+    public function transferLeadership(User $newLeader, User $actor): Group
+    {
+        if ((int) $actor->id !== (int) $this->group->leader_id) {
+            throw ValidationException::withMessages([
+                'authorization' => 'Hanya Ketua Kelompok yang dapat menyerahkan kepemimpinan.',
+            ]);
+        }
+
+        if ((int) $newLeader->id === (int) $actor->id) {
+            throw ValidationException::withMessages([
+                'user_id' => 'Anda sudah menjadi Ketua Kelompok.',
+            ]);
+        }
+
+        return DB::transaction(function () use ($newLeader) {
+            $lockedGroup = Group::where('id', $this->group->id)->lockForUpdate()->firstOrFail();
+
+            if (!$lockedGroup->is_active) {
+                throw ValidationException::withMessages([
+                    'group' => 'Kelompok sudah tidak aktif.',
+                ]);
+            }
+
+            if ($lockedGroup->hasBlockingApplication()) {
+                throw ValidationException::withMessages([
+                    'group' => 'Kepemimpinan tidak dapat dialihkan saat kelompok memiliki pengajuan aktif (Menunggu/Diterima/Selesai).',
+                ]);
+            }
+
+            $isActiveMember = GroupMember::where('group_id', $lockedGroup->id)
+                ->where('user_id', $newLeader->id)
+                ->where('status', 'aktif')
+                ->exists();
+
+            if (!$isActiveMember || !$newLeader->isMahasiswa()) {
+                throw ValidationException::withMessages([
+                    'user_id' => 'Calon ketua baru harus merupakan anggota mahasiswa yang aktif di kelompok ini.',
+                ]);
+            }
+
+            $lockedGroup->update(['leader_id' => $newLeader->id]);
+
+            return $lockedGroup->refresh();
+        }, 5);
+    }
+
+    /**
+     * Bubarkan kelompok saat tidak ada pengajuan aktif (menonaktifkan kelompok dan melepas semua anggota).
+     *
+     * @throws ValidationException
+     */
+    public function dissolve(User $actor): Group
+    {
+        if ((int) $actor->id !== (int) $this->group->leader_id) {
+            throw ValidationException::withMessages([
+                'authorization' => 'Hanya Ketua Kelompok yang dapat membubarkan kelompok.',
+            ]);
+        }
+
+        return DB::transaction(function () {
+            $lockedGroup = Group::where('id', $this->group->id)->lockForUpdate()->firstOrFail();
+
+            if (!$lockedGroup->is_active) {
+                throw ValidationException::withMessages([
+                    'group' => 'Kelompok sudah tidak aktif.',
+                ]);
+            }
+
+            if ($lockedGroup->hasBlockingApplication()) {
+                throw ValidationException::withMessages([
+                    'group' => 'Kelompok tidak dapat dibubarkan karena memiliki pengajuan magang berstatus Menunggu, Diterima, atau Selesai.',
+                ]);
+            }
+
+            GroupMember::where('group_id', $lockedGroup->id)
+                ->where('status', 'aktif')
+                ->update(['status' => 'keluar']);
+
+            \App\Models\ForumPost::where('group_id', $lockedGroup->id)
+                ->where('type', 'cari_anggota')
+                ->where('is_fulfilled', false)
+                ->update(['is_fulfilled' => true]);
+
+            $lockedGroup->update([
+                'is_open'   => false,
+                'is_active' => false,
+            ]);
+
+            return $lockedGroup->refresh();
         }, 5);
     }
 }

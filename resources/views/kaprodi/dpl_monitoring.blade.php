@@ -88,7 +88,7 @@
                         </div>
                         <div class="min-w-0 bg-slate-50/70 rounded-xl border border-slate-200/70 py-3 px-1">
                             <p class="text-xl font-bold tracking-tight font-sans tabular-nums text-slate-900">
-                                {{ $d['avg_nilai'] ? number_format($d['avg_nilai'], 1) : '-' }}
+                                {{ $d['avg_nilai'] !== null ? number_format($d['avg_nilai'], 1) : '-' }}
                             </p>
                             <p class="text-[11px] font-medium text-slate-500">Rata-rata</p>
                         </div>

@@ -142,7 +142,7 @@
                     {{ $myGroup->latestApplication?->company?->name ?? 'Belum mengajukan instansi mitra' }}
                 </span>
                 <span class="text-slate-400">
-                    {{ $myGroup->latestApplication?->company?->field ?? ($myGroup->preferred_field ?? '-') }}
+                    {{ $myGroup->latestApplication?->company?->field ?? '-' }}
                 </span>
             </div>
         </div>
@@ -157,7 +157,7 @@
                 <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">Telusuri seluruh kelompok aktif atau tim yang masih membuka pendaftaran anggota.</p>
             </div>
             <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 tabular-nums">
-                {{ \App\Models\Group::count() }} kelompok terdaftar
+                {{ \App\Models\Group::active()->count() }} kelompok terdaftar
             </span>
         </div>
 
@@ -205,11 +205,11 @@
             <!-- Aligned Filter Pill Tabs -->
             @php
                 $totalGroupsCount = \App\Models\Group::active()->count();
-                $myGroupsCount = auth()->check() ? \App\Models\Group::whereHas('activeMembers', fn($q) => $q->where('user_id', auth()->id()))->count() : 0;
+                $myGroupsCount = auth()->check() ? \App\Models\Group::active()->whereHas('activeMembers', fn($q) => $q->where('user_id', auth()->id()))->count() : 0;
                 $openGroupsCount = $openGroupsCount ?? \App\Models\Group::open()->count();
             @endphp
             <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
-                <a href="{{ request()->fullUrlWithQuery(['status' => null]) }}"
+                <a href="{{ request()->fullUrlWithQuery(['status' => null, 'page' => null]) }}"
                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums transition-all {{ !request('status') ? 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20' : 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100' }}">
                     <span>Semua kelompok {{ $totalGroupsCount }}</span>
                 </a>
@@ -217,7 +217,7 @@
                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100 transition-all">
                     <span>Kelompok saya {{ $myGroupsCount }}</span>
                 </a>
-                <a href="{{ request()->fullUrlWithQuery(['status' => 'open']) }}"
+                <a href="{{ request()->fullUrlWithQuery(['status' => 'open', 'page' => null]) }}"
                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums transition-all {{ request('status') === 'open' ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20' : 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100' }}">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                     <span>Mencari anggota {{ $openGroupsCount }}</span>
@@ -257,13 +257,18 @@
                             </td>
                             <td class="py-3.5 px-5 min-w-0 max-w-xs">
                                 <p class="font-semibold text-slate-800 line-clamp-1">{{ $g->latestApplication?->company?->name ?? 'Belum ada instansi' }}</p>
-                                <p class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{{ $g->latestApplication?->company?->field ?? ($g->preferred_field ?? '-') }}</p>
+                                <p class="text-[11px] text-slate-400 mt-0.5 line-clamp-1">{{ $g->latestApplication?->company?->field ?? '-' }}</p>
                             </td>
                             <td class="py-3.5 px-5 text-center font-semibold text-slate-700 whitespace-nowrap font-sans tabular-nums">
                                 {{ $g->activeMembers->count() }}/{{ $g->max_members }} orang
                             </td>
                             <td class="py-3.5 px-5 whitespace-nowrap">
-                                @if($gAppStatus === 'diterima')
+                                @if($gAppStatus === 'selesai')
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
+                                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                                        <span>Selesai</span>
+                                    </span>
+                                @elseif($gAppStatus === 'diterima')
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20">
                                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                         <span>Diterima</span>

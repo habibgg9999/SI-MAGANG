@@ -243,6 +243,15 @@ class Level10SecurityAndConcurrencyTest extends TestCase
             'is_approved' => true,
         ]);
 
+        \App\Models\InitialStudentDocument::create([
+            'user_id'        => $leader->id,
+            'krs_file'       => 'documents/idem_krs.pdf',
+            'cv_file'        => 'documents/idem_cv.pdf',
+            'ukt_proof_file' => 'documents/idem_ukt.pdf',
+            'proposal_file'  => 'documents/idem_prop.pdf',
+            'status'         => \App\Models\InitialStudentDocument::STATUS_DRAFT,
+        ]);
+
         $idempotencyKey = (string) Str::uuid();
 
         // Simulasikan 5x network retry / browser double-click dalam 1 detik dengan Idempotency Key yang sama

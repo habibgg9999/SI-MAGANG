@@ -43,6 +43,7 @@ class EndToEndWorkflowTest extends TestCase
             'email' => 'agus@student.test',
             'nim' => '2024573010001',
             'prodi' => 'Sarjana Terapan Teknik Informatika',
+            'semester' => 6,
             'password' => 'password123',
             'password_confirmation' => 'password123',
         ])->assertRedirect(route('dashboard'));
@@ -81,7 +82,13 @@ class EndToEndWorkflowTest extends TestCase
             ->assertRedirect(route('groups.show', $group));
         $this->assertTrue($group->activeMembers()->where('user_id', $member->id)->exists());
 
-        // 3. Ajukan magang + upload proposal ke PT Startup Alpha
+        // 3. Unggah berkas dasar (KRS, CV, UKT) lalu ajukan magang + upload proposal ke PT Startup Alpha
+        $this->actingAs($leader)->post(route('documents.upload'), [
+            'krs_file'       => UploadedFile::fake()->create('krs.pdf', 120, 'application/pdf'),
+            'cv_file'        => UploadedFile::fake()->create('cv.pdf', 120, 'application/pdf'),
+            'ukt_proof_file' => UploadedFile::fake()->create('ukt.pdf', 120, 'application/pdf'),
+        ])->assertRedirect(route('documents.upload'));
+
         $this->actingAs($leader)->post(route('companies.apply', $companyA), [
             'group_id' => $group->id,
             'require_proposal' => 1,
@@ -178,6 +185,13 @@ class EndToEndWorkflowTest extends TestCase
         ])->assertRedirect(route('companies.show', $companyD));
 
         $appD = InternshipApplication::where('group_id', $group->id)->where('company_id', $companyD->id)->firstOrFail();
+
+        // Selesaikan alur berkas resmi Koordinator -> TU -> CDC untuk instansi D sebelum unggah LoA
+        $doc->refresh();
+        $this->actingAs($koordinator)->post(route('admin.documents.verify', $doc))->assertRedirect();
+        $this->actingAs($tu)->post(route('tu.documents.issue-cdc-letter', $doc))->assertRedirect();
+        $this->actingAs($cdc)->post(route('cdc.issue-letter', $doc))->assertRedirect();
+        $this->assertEquals(InitialStudentDocument::STATUS_APPROVED_CDC, $doc->fresh()->status);
 
         $this->actingAs($leader)->post(route('applications.loa.upload', $appD), [
             'decision' => 'diterima',

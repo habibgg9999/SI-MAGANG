@@ -108,27 +108,43 @@
 <body>
 
     {{-- KOP SURAT KAMPUS --}}
+    @php
+        $pdfLogoPath = public_path('images/logo-si-magang.svg');
+        $pdfLogoB64 = file_exists($pdfLogoPath) ? base64_encode(file_get_contents($pdfLogoPath)) : null;
+    @endphp
     <table class="header-table">
         <tr>
             <td style="width: 12%; text-align: center;">
-                <table style="width: 50px; height: 50px; border: 2px solid #0E3D32; margin: 0 auto; border-collapse: collapse;">
-                    <tr>
-                        <td style="text-align: center; vertical-align: middle; font-size: 9pt; font-weight: bold; color: #0E3D32;">PNL</td>
-                    </tr>
-                </table>
+                @if($pdfLogoB64)
+                    <img src="data:image/svg+xml;base64,{{ $pdfLogoB64 }}" alt="SI-MAGANG" style="width:58px;height:42px;">
+                @else
+                    <table style="width: 50px; height: 50px; border: 2px solid #0E3D32; margin: 0 auto; border-collapse: collapse;">
+                        <tr>
+                            <td style="text-align: center; vertical-align: middle; font-size: 9pt; font-weight: bold; color: #0E3D32;">PNL</td>
+                        </tr>
+                    </table>
+                @endif
             </td>
             <td style="width: 88%;" class="campus-title">
-                <h2>KEMENTERIAN PENDIDIKAN, KEBUDAYAAN, RISET, DAN TEKNOLOGI</h2>
-                <h3>PROGRAM STUDI TEKNIK INFORMATIKA</h3>
-                <p>Gedung Perkuliahan Terpadu Lt. 3, Kampus Terpadu • Email: informatika@kampus.ac.id • Web: simagang.ac.id</p>
+                <h2>{{ config('app.institution_name', 'Politeknik Negeri Lhokseumawe') }}</h2>
+                <h3>{{ config('app.institution_department', 'Jurusan Teknologi Informasi dan Komputer') }}</h3>
+                <p>{{ config('app.institution_address') }} &bull; Telp. {{ config('app.institution_phone') }} &bull; Email: {{ config('app.institution_email') }} &bull; Web: {{ config('app.institution_website') }}</p>
             </td>
         </tr>
     </table>
 
     {{-- JUDUL LAPORAN --}}
     <div class="doc-title">
-        <h4>BERITA ACARA REKAPITULASI EVALUASI & AKADEMIK MAGANG INDUSTRI</h4>
-        <p>Tahun Akademik 2026/2027 • Angkatan: <strong>{{ $angkatan ? $angkatan : 'Semua Angkatan' }}</strong> • Tanggal Cetak: {{ date('d F Y') }}</p>
+        <h4>BERITA ACARA REKAPITULASI EVALUASI &amp; AKADEMIK MAGANG INDUSTRI</h4>
+        <p>
+            Nomor: <strong>{{ $documentNumber ?? ('REKAP-KAPRODI/' . now()->format('Ymd') . '/' . ($angkatan ?: 'ALL')) }}</strong>
+            &bull; Tahun Akademik {{ $academicYear ?? (now()->year . '/' . (now()->year + 1)) }}
+            @if(!empty($prodi))
+                &bull; Prodi: <strong>{{ $prodi }}</strong>
+            @endif
+            &bull; Angkatan: <strong>{{ $angkatan ? $angkatan : 'Semua Angkatan' }}</strong>
+            &bull; Tanggal Cetak: {{ now()->translatedFormat('d F Y') }}
+        </p>
     </div>
 
     {{-- TABEL DATA NILAI MAHASISWA --}}
@@ -196,10 +212,11 @@
                                 <img src="data:image/svg+xml;base64,{{ $qrCode }}" width="75" height="75" alt="QR Verifikasi" style="border: 0.8px solid #999; padding: 2px;">
                             </td>
                             <td style="vertical-align: middle;">
-                                <strong>VERIFIKASI SISTEM SIMAGANG</strong><br>
-                                Dokumen resmi Program Studi Teknik Informatika.<br>
+                                <strong>VERIFIKASI SISTEM SI-MAGANG</strong><br>
+                                Dokumen resmi {{ config('app.institution_name', 'Politeknik Negeri Lhokseumawe') }}.<br>
                                 Terverifikasi digital melalui sistem basis data.<br>
-                                <span style="font-size: 6.5pt; color: #888;">ID: REKAP-KAPRODI-{{ date('Ymd') }}-{{ strtoupper(substr(md5($angkatan ?? 'ALL'), 0, 6)) }}</span>
+                                <span style="font-size: 6.5pt; color: #555; font-family: monospace;">Kode: {{ $verifyCode ?? '-' }}</span><br>
+                                <span style="font-size: 6.5pt; color: #888;">No: {{ $documentNumber ?? '-' }}</span>
                             </td>
                         </tr>
                     </table>
@@ -207,11 +224,11 @@
             </td>
             <td style="width: 20%;"></td>
             <td style="width: 30%;" class="signature-box">
-                <p style="margin: 0;">Ditetapkan di: Yogyakarta<br>Pada Tanggal: {{ date('d F Y') }}</p>
-                <p style="margin: 4px 0 0 0; font-weight: bold;">Ketua Program Studi Teknik Informatika,</p>
+                <p style="margin: 0;">Ditetapkan di: {{ $kota ?? config('app.kota_kampus', 'Lhokseumawe') }}<br>Pada Tanggal: {{ now()->translatedFormat('d F Y') }}</p>
+                <p style="margin: 4px 0 0 0; font-weight: bold;">{{ $signatoryTitle ?? 'Ketua Program Studi' }},</p>
                 <div style="height: 50px;"></div>
-                <p style="margin: 0; font-weight: bold; text-decoration: underline;">Dr. Ahmad Fauzi, M.Kom</p>
-                <p style="margin: 2px 0 0 0;">NIP. 197801012010011001</p>
+                <p style="margin: 0; font-weight: bold; text-decoration: underline;">{{ $signatoryName ?? 'Kepala Program Studi' }}</p>
+                <p style="margin: 2px 0 0 0;">NIP. {{ ($signatoryNip ?? null) ?: '.....................' }}</p>
             </td>
         </tr>
     </table>

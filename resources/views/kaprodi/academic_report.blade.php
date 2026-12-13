@@ -17,7 +17,7 @@
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Laporan Akademik</h1>
             <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Rekapitulasi nilai lengkap seluruh mahasiswa program magang beserta ekuivalensi SKS.</p>
         </div>
-        <a href="{{ route('kaprodi.export_pdf', ['angkatan' => $angkatan]) }}" target="_blank"
+        <a href="{{ route('kaprodi.export_pdf', ['angkatan' => $angkatan, 'prodi' => $prodi]) }}" target="_blank"
            class="inline-flex items-center gap-2 h-10 px-4 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs transition self-start sm:self-auto whitespace-nowrap shrink-0 print:hidden">
             <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
@@ -91,7 +91,7 @@
                                     ->whereIn('status', ['diterima','selesai'])
                                     ->sortByDesc('responded_at')
                                     ->first();
-                                $eval = $app?->evaluations->first();
+                                $eval = $app?->evaluations->where('student_id', $student->id)->first();
 
                                 $grade = $eval?->grade_letter;
                                 $gradeClass = match($grade) {
@@ -112,13 +112,13 @@
                                 <td class="px-5 py-3.5 text-slate-700 whitespace-nowrap">{{ $app?->mentor?->name ?? '-' }}</td>
                                 <td class="px-5 py-3.5 text-slate-700 whitespace-nowrap">{{ $app?->dpl?->name ?? '-' }}</td>
                                 <td class="px-5 py-3.5 text-right font-semibold font-sans tabular-nums text-slate-700">
-                                    {{ $eval?->mentor_final_score ? number_format($eval->mentor_final_score, 2) : '-' }}
+                                    {{ $eval && $eval->mentor_final_score !== null ? number_format((float) $eval->mentor_final_score, 2) : '-' }}
                                 </td>
                                 <td class="px-5 py-3.5 text-right font-semibold font-sans tabular-nums text-slate-700">
-                                    {{ $eval?->dpl_final_score ? number_format($eval->dpl_final_score, 2) : '-' }}
+                                    {{ $eval && $eval->dpl_final_score !== null ? number_format((float) $eval->dpl_final_score, 2) : '-' }}
                                 </td>
                                 <td class="px-5 py-3.5 text-right font-bold font-sans tabular-nums text-indigo-600">
-                                    {{ $eval?->final_combined_score ? number_format($eval->final_combined_score, 2) : '-' }}
+                                    {{ $eval && $eval->final_combined_score !== null ? number_format((float) $eval->final_combined_score, 2) : '-' }}
                                 </td>
                                 <td class="px-5 py-3.5 text-center">
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold font-sans whitespace-nowrap shrink-0 {{ $gradeClass }}">

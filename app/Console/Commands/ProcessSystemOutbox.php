@@ -35,7 +35,14 @@ class ProcessSystemOutbox extends Command
         $failed = 0;
 
         foreach ($pendingEvents as $event) {
-            $event->update(['status' => 'processing']);
+            // Klaim atomik agar dua worker paralel tidak memproses event yang sama dua kali
+            $claimed = SystemOutbox::where('id', $event->id)
+                ->where('status', 'pending')
+                ->update(['status' => 'processing']);
+
+            if ($claimed === 0) {
+                continue;
+            }
 
             try {
                 $this->processEvent($event);

@@ -140,21 +140,21 @@
             <!-- Filter Status Pills & Info -->
             <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
                 <div class="flex flex-wrap items-center gap-2">
-                    <a href="{{ request()->fullUrlWithQuery(['status' => null]) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['status' => null, 'page' => null]) }}"
                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums whitespace-nowrap transition-all {{ !request('status') ? 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 ring-1 ring-inset ring-slate-200' }}">
                         <span>Semua mitra {{ $totalCompanies ?? 0 }}</span>
                     </a>
-                    <a href="{{ request()->fullUrlWithQuery(['status' => 'green']) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['status' => 'green', 'page' => null]) }}"
                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums whitespace-nowrap transition-all {{ request('status') === 'green' ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 ring-1 ring-inset ring-slate-200' }}">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                         <span>Tersedia {{ $greenCount ?? 0 }}</span>
                     </a>
-                    <a href="{{ request()->fullUrlWithQuery(['status' => 'yellow']) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['status' => 'yellow', 'page' => null]) }}"
                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums whitespace-nowrap transition-all {{ request('status') === 'yellow' ? 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 ring-1 ring-inset ring-slate-200' }}">
                         <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                         <span>Terbatas {{ $yellowCount ?? 0 }}</span>
                     </a>
-                    <a href="{{ request()->fullUrlWithQuery(['status' => 'red']) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['status' => 'red', 'page' => null]) }}"
                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums whitespace-nowrap transition-all {{ request('status') === 'red' ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20' : 'bg-slate-50 text-slate-600 hover:bg-slate-100 ring-1 ring-inset ring-slate-200' }}">
                         <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                         <span>Penuh {{ $redCount ?? 0 }}</span>

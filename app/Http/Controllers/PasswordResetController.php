@@ -91,7 +91,9 @@ class PasswordResetController extends Controller
             return back()->withErrors(['email' => 'Token reset password tidak valid.']);
         }
 
-        if (now()->diffInMinutes($record->created_at) > 60) {
+        if (\Carbon\Carbon::parse($record->created_at)->addMinutes(60)->isPast()) {
+            DB::table('password_reset_tokens')->where('email', $request->email)->delete();
+
             return back()->withErrors(['email' => 'Token reset password sudah kedaluwarsa. Silakan ajukan ulang.']);
         }
 
@@ -99,6 +101,11 @@ class PasswordResetController extends Controller
         $user->password = Hash::make($request->password);
         $user->setRememberToken(Str::random(60));
         $user->save();
+
+        // Putus sesi lama pengguna yang mungkin masih aktif
+        if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
 
         DB::table('password_reset_tokens')->where('email', $request->email)->delete();
 

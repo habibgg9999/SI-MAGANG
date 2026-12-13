@@ -73,9 +73,9 @@ class WhatsappHelper
             return null;
         }
 
-        // Sanitasi terhadap script injection & XSS
-        $safeAuthor = htmlspecialchars(strip_tags($authorName), ENT_QUOTES, 'UTF-8');
-        $safeTitle = htmlspecialchars(strip_tags($postTitle), ENT_QUOTES, 'UTF-8');
+        // Bersihkan tag HTML tanpa entity-encoding agar tanda &, ', " tidak tampil sebagai &amp; di WhatsApp
+        $safeAuthor = trim(strip_tags(html_entity_decode($authorName, ENT_QUOTES, 'UTF-8')));
+        $safeTitle  = trim(strip_tags(html_entity_decode($postTitle, ENT_QUOTES, 'UTF-8')));
 
         $message = "Halo {$safeAuthor}, saya melihat postingan Anda di SIMAGANG mengenai {$safeTitle}. Apakah slot masih tersedia dan bisa berdiskusi lebih lanjut?";
 

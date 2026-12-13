@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Notifikasi — SIMAGANG')
+@section('title', 'Notifikasi')
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -90,7 +90,7 @@
                             </button>
                         </form>
                     </div>
-                @else
+                @elseif($notif->action_url || !$notif->read_at)
                     <form action="{{ route('notifications.read', $notif) }}" method="POST" class="shrink-0">
                         @csrf
                         <button type="submit"
@@ -98,6 +98,10 @@
                             {{ $notif->action_url ? 'Buka' : 'Tandai Dibaca' }}
                         </button>
                     </form>
+                @else
+                    <span class="px-3 py-1 rounded-full bg-slate-100 text-[11px] font-medium text-slate-500 whitespace-nowrap shrink-0">
+                        Dibaca
+                    </span>
                 @endif
             </div>
         @empty

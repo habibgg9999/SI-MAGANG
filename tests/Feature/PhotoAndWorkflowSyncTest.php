@@ -268,9 +268,28 @@ class PhotoAndWorkflowSyncTest extends TestCase
             'status'         => InitialStudentDocument::STATUS_SUBMITTED,
         ]);
 
-        // 2. Sudah diverifikasi koordinator, belum ada Surat TU
+        // 2. Sudah diverifikasi koordinator, belum ada Surat TU (punya pengajuan menunggu aktif)
+        $companyWaitingTu = Company::factory()->create(['is_active' => true, 'is_approved' => true]);
+        $groupWaitingTu = Group::create([
+            'name'        => 'Kelompok Waiting TU',
+            'leader_id'   => $studentWaitingTu->id,
+            'max_members' => 2,
+            'is_open'     => false,
+            'is_active'   => true,
+        ]);
+        GroupMember::create(['group_id' => $groupWaitingTu->id, 'user_id' => $studentWaitingTu->id, 'status' => 'aktif']);
+        InternshipApplication::create([
+            'group_id'   => $groupWaitingTu->id,
+            'company_id' => $companyWaitingTu->id,
+            'status'     => 'menunggu',
+            'applied_at' => now(),
+        ]);
+
         $docWaitingTu = InitialStudentDocument::create([
             'user_id'             => $studentWaitingTu->id,
+            'krs_file'            => 'test/krs2.pdf',
+            'cv_file'             => 'test/cv2.pdf',
+            'ukt_proof_file'      => 'test/ukt2.pdf',
             'proposal_file'       => 'test/p2.pdf',
             'status'              => InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR,
             'tu_letter_issued_at' => null,

@@ -171,8 +171,15 @@ class GroupAndApplicationTest extends TestCase
         $this->assertNotNull($application);
         $this->assertEquals('menunggu', $application->status);
 
-        // Update status from 'menunggu' to 'diterima'
-        $response = $this->actingAs($habib)->patch(route('applications.update-status', $application), [
+        // Mahasiswa (ketua kelompok) dilarang mengubah status langsung ke 'diterima' (harus lewat Koordinator)
+        $this->actingAs($habib)->patch(route('applications.update-status', $application), [
+            'status' => 'diterima',
+            'reason' => 'Mencoba self-approve dari akun mahasiswa.',
+        ])->assertStatus(403);
+
+        // Koordinator berwenang memperbarui status dari 'menunggu' ke 'diterima' dan mencatat log
+        $koordinator = User::where('role', 'koordinator')->firstOrFail();
+        $response = $this->actingAs($koordinator)->patch(route('applications.update-status', $application), [
             'status' => 'diterima',
             'reason' => 'Surat balasan resmi dari instansi menyatakan kelompok kami diterima.',
         ]);
@@ -189,7 +196,7 @@ class GroupAndApplicationTest extends TestCase
             'application_id' => $application->id,
             'status_before' => 'menunggu',
             'status_after' => 'diterima',
-            'changed_by' => $habib->id,
+            'changed_by' => $koordinator->id,
             'reason' => 'Surat balasan resmi dari instansi menyatakan kelompok kami diterima.',
         ]);
     }
@@ -202,8 +209,10 @@ class GroupAndApplicationTest extends TestCase
 
         $this->assertTrue($fauzi->hasActiveGroup());
 
-        // Pastikan kelompok tidak berstatus 'diterima' agar anggota sah dikeluarkan (Proteksi Ghost Quota Celah 5)
-        \App\Models\InternshipApplication::where('group_id', $group->id)->where('status', 'diterima')->delete();
+        // Pastikan kelompok tidak memiliki pengajuan aktif (menunggu/diterima/selesai) agar anggota sah dikeluarkan
+        \App\Models\InternshipApplication::where('group_id', $group->id)
+            ->whereIn('status', ['menunggu', 'diterima', 'selesai'])
+            ->delete();
 
         $response = $this->actingAs($habib)->delete(route('groups.members.remove', [$group, $fauzi]));
         $response->assertRedirect(route('groups.show', $group));

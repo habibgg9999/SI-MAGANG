@@ -136,7 +136,13 @@
                     </p>
                 @endif
 
-                @if($report && $report->isApprovedByDpl() && $report->defense_status === 'belum_daftar')
+                @php
+                    $canRegisterDefense = $report
+                        && $report->isApprovedByDpl()
+                        && (!$application->mentor_id || $report->isApprovedByMentor())
+                        && $report->defense_status === 'belum_daftar';
+                @endphp
+                @if($canRegisterDefense)
                     <form action="{{ route('reports.register-defense', $report) }}" method="POST">
                         @csrf
                         <button type="submit"
@@ -144,6 +150,10 @@
                             Daftar Sidang Sekarang &rarr;
                         </button>
                     </form>
+                @elseif($report && $report->isApprovedByDpl() && $application->mentor_id && !$report->isApprovedByMentor() && $report->defense_status === 'belum_daftar')
+                    <p class="text-[11px] font-medium text-amber-700 bg-amber-50 border border-amber-200/70 rounded-xl px-3 py-2">
+                        Menunggu persetujuan Mentor Industri sebelum dapat mendaftar sidang.
+                    </p>
                 @endif
             </div>
         </div>
@@ -162,6 +172,27 @@
                 </div>
             </div>
 
+            @php
+                $isReportLocked = $report && in_array($report->defense_status, ['terdaftar', 'terjadwal', 'selesai'], true);
+            @endphp
+            @if($isReportLocked)
+                <div class="rounded-xl p-4 bg-slate-50/80 border border-slate-200/80 space-y-2.5 text-xs">
+                    <p class="font-bold text-slate-900">Naskah Laporan Terkunci ({{ $defBadge['label'] }})</p>
+                    <p class="text-slate-600 leading-relaxed">
+                        Laporan akhir telah masuk tahap pendaftaran/pelaksanaan sidang sehingga tidak dapat diubah lagi.
+                    </p>
+                    <div class="pt-1 space-y-1">
+                        <p class="text-slate-800"><span class="text-slate-500">Judul:</span> <strong class="font-semibold">{{ $report->title }}</strong></p>
+                        @if($report->report_file)
+                            <p>
+                                <a href="{{ route('reports.download', $report) }}" target="_blank" class="font-semibold text-indigo-600 hover:text-indigo-700 underline">
+                                    Unduh Naskah Laporan Tersimpan
+                                </a>
+                            </p>
+                        @endif
+                    </div>
+                </div>
+            @else
             <form action="{{ route('reports.store') }}" method="POST" enctype="multipart/form-data" class="space-y-5">
                 @csrf
 
@@ -179,7 +210,7 @@
 
                 <div class="space-y-1.5">
                     <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                        Naskah Laporan Lengkap (PDF / DOC / DOCX, Maks. 20 MB) <span class="text-rose-500">*</span>
+                        Naskah Laporan Lengkap (PDF / DOC / DOCX, Maks. 20 MB) @if(!$report)<span class="text-rose-500">*</span>@endif
                     </label>
                     <input type="file" name="report_file" accept=".pdf,.doc,.docx" {{ $report ? '' : 'required' }}
                            class="w-full text-xs text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer bg-slate-50/70 border border-slate-200 rounded-xl p-1">
@@ -204,6 +235,9 @@
                         <input type="url" name="repo_url" value="{{ old('repo_url', $report?->repo_url) }}"
                                placeholder="https://github.com/username/project"
                                class="w-full text-sm rounded-xl px-4 py-2.5 bg-slate-50/70 focus:bg-white border border-slate-200 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
+                        @error('repo_url')
+                            <p class="text-xs text-rose-600 font-medium">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="space-y-1.5">
@@ -213,6 +247,9 @@
                         <input type="url" name="demo_url" value="{{ old('demo_url', $report?->demo_url) }}"
                                placeholder="https://youtube.com/watch?v=... atau https://demo-app.com"
                                class="w-full text-sm rounded-xl px-4 py-2.5 bg-slate-50/70 focus:bg-white border border-slate-200 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
+                        @error('demo_url')
+                            <p class="text-xs text-rose-600 font-medium">{{ $message }}</p>
+                        @enderror
                     </div>
                 </div>
 
@@ -223,6 +260,7 @@
                     </button>
                 </div>
             </form>
+            @endif
         </div>
     @endif
 

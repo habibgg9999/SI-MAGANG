@@ -44,10 +44,14 @@ class EmergencyComplaintController extends Controller
         ]);
 
         $user        = Auth::user();
-        $application = InternshipApplication::findOrFail($request->application_id);
+        $application = InternshipApplication::with('group')->findOrFail($request->application_id);
 
-        if (!$application->group->members()->where('user_id', $user->id)->exists()) {
-            abort(403, 'Anda tidak terdaftar dalam pengajuan magang ini.');
+        if (!$application->group || !$application->group->activeMembers()->where('user_id', $user->id)->exists()) {
+            abort(403, 'Anda tidak terdaftar sebagai anggota aktif dalam pengajuan magang ini.');
+        }
+
+        if (!in_array($application->status, ['diterima', 'selesai'], true)) {
+            return back()->withInput()->with('error', 'Laporan darurat hanya dapat dibuat untuk magang yang berstatus Diterima atau Selesai.');
         }
 
         $attachmentPath = null;
@@ -65,6 +69,16 @@ class EmergencyComplaintController extends Controller
             'attachment_file' => $attachmentPath,
             'status'          => EmergencyComplaint::STATUS_OPEN,
         ]);
+
+        \App\Models\User::where('role', 'koordinator')->pluck('id')->each(function ($coordId) use ($user, $application, $request) {
+            \App\Models\AppNotification::notifyUser(
+                $coordId,
+                'Laporan Darurat Magang Baru',
+                "{$user->name} melaporkan kendala darurat di {$application->company?->name}: {$request->title}",
+                'danger',
+                route('admin.emergencies.index')
+            );
+        });
 
         return redirect()->route('dashboard')
             ->with('success', 'Laporan darurat Anda telah dikirim secara rahasia ke Koordinator Magang. Tetap tenang, kami akan segera menindaklanjuti.');
@@ -104,10 +118,19 @@ class EmergencyComplaintController extends Controller
 
         $complaint->coordinator_response = $request->coordinator_response;
         $complaint->status               = $request->status;
-        if ($request->status === 'resolved') {
-            $complaint->resolved_at = now();
-        }
+        $complaint->resolved_at          = $request->status === 'resolved' ? now() : null;
         $complaint->save();
+
+        if ($complaint->user_id) {
+            $statusLabel = $request->status === 'resolved' ? 'Diselesaikan' : 'Sedang Ditangani';
+            \App\Models\AppNotification::notifyUser(
+                $complaint->user_id,
+                "Pembaruan Laporan Darurat ({$statusLabel})",
+                "Koordinator menanggapi laporan \"{$complaint->title}\": {$complaint->coordinator_response}",
+                $request->status === 'resolved' ? 'success' : 'info',
+                route('dashboard')
+            );
+        }
 
         return back()->with('success', 'Respons berhasil disimpan.');
     }

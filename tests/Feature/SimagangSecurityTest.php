@@ -313,8 +313,8 @@ class SimagangSecurityTest extends TestCase
             'applied_at' => now()->subDays(2),
         ]);
 
-        // 1. Group A diterima (memakai 2 dari 3 slot kuota) -> SUKSES
-        $responseA = $this->actingAs($this->leaderA)
+        // 1. Group A diterima oleh Koordinator (memakai 2 dari 3 slot kuota) -> SUKSES
+        $responseA = $this->actingAs($this->coordinator)
             ->patch(route('applications.update-status', $appA), [
                 'status' => 'diterima',
                 'reason' => 'Surat penerimaan resmi dari PT Astra telah terbit.',
@@ -338,7 +338,7 @@ class SimagangSecurityTest extends TestCase
 
         // 2. Sekarang coba terima Group B (butuh 2 slot, padahal tersisa hanya 1 slot kuota)
         // Logika database transaction & lockForUpdate harus memvalidasi dan MENOLAK transaksi!
-        $responseB = $this->actingAs($this->leaderB)
+        $responseB = $this->actingAs($this->coordinator)
             ->patch(route('applications.update-status', $appB), [
                 'status' => 'diterima',
                 'reason' => 'Mencoba melebihi sisa kuota resmi.',
@@ -435,8 +435,8 @@ class SimagangSecurityTest extends TestCase
             'responded_at' => now()->subDays(2),
         ]);
 
-        // Coba ubah dari 'ditolak' menjadi 'diterima'
-        $response = $this->actingAs($this->leaderA)
+        // Coba ubah dari 'ditolak' menjadi 'diterima' oleh Koordinator (tetap ditolak FSM!)
+        $response = $this->actingAs($this->coordinator)
             ->patch(route('applications.update-status', $app), [
                 'status' => 'diterima',
                 'reason' => 'Mencoba bypass state machine jump.',

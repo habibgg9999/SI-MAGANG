@@ -143,7 +143,7 @@
                                 <td class="px-5 py-3.5 text-slate-600 max-w-[12rem] truncate">{{ $item['company']->field ?? '-' }}</td>
                                 <td class="px-5 py-3.5 text-right font-semibold font-sans tabular-nums text-indigo-600">{{ $item['mahasiswa'] }}</td>
                                 <td class="px-5 py-3.5 text-right font-semibold font-sans tabular-nums text-slate-700">
-                                    {{ $item['avg_nilai'] ? number_format($item['avg_nilai'], 2) : '-' }}
+                                    {{ $item['avg_nilai'] !== null ? number_format($item['avg_nilai'], 2) : '-' }}
                                 </td>
                                 <td class="px-5 py-3.5 text-center">
                                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 {{ $qualityMap[$item['quality']] ?? 'bg-slate-100 text-slate-500' }}">

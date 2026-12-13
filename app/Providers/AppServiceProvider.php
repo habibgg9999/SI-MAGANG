@@ -56,13 +56,24 @@ class AppServiceProvider extends ServiceProvider
                 : Limit::perMinutes(10, 3)->by($request->user()?->id ?: $request->ip());
         });
 
-        // 4. Tombol "Ajukan Magang": 1 submission per 60 detik per kelompok
+        // 4. Tombol "Ajukan Magang": 1 submission per 60 detik per kelompok terotorisasi atau user
         RateLimiter::for('application-submission', function (Request $request) {
             if (app()->environment('testing')) {
                 return Limit::none();
             }
-            $groupId = $request->input('group_id') ?? $request->user()?->currentActiveGroup()?->id;
-            return Limit::perMinute(1)->by($groupId ?: ($request->user()?->id ?: $request->ip()));
+
+            $user = $request->user();
+            if ($user) {
+                $activeGroup = $user->currentActiveGroup();
+                $requestedGroupId = $request->input('group_id');
+                if ($activeGroup && (!$requestedGroupId || (int) $requestedGroupId === (int) $activeGroup->id) && (int) $activeGroup->leader_id === (int) $user->id) {
+                    return Limit::perMinute(1)->by('app-submit:group:' . $activeGroup->id);
+                }
+
+                return Limit::perMinute(1)->by('app-submit:user:' . $user->id);
+            }
+
+            return Limit::perMinute(1)->by('app-submit:ip:' . $request->ip());
         });
     }
 }

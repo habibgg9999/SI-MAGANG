@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard CDC — SIMAGANG')
+@section('title', 'Dashboard CDC')
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -14,23 +14,25 @@
                 <span>Career Development Center (CDC)</span>
             </div>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Portal CDC</h1>
-            <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Career Development Center (CDC) &mdash; Verifikasi berkas dan penerbitan Surat Permohonan Magang (CDC).</p>
+            <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Verifikasi berkas masuk dari Admin TU dan penerbitan Surat Permohonan Magang (CDC) ber-QR Code.</p>
         </div>
 
-        <div class="inline-flex items-center gap-2.5 px-4 h-10 rounded-xl bg-white border border-slate-200/80 shadow-xs text-xs font-semibold text-slate-700 self-start sm:self-auto max-w-full min-w-0 shrink-0">
-            <span class="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
-            <span class="truncate">{{ Auth::user()?->name ?? 'Admin CDC' }}</span>
-        </div>
+        @if(($stats['menunggu_tu'] ?? 0) > 0)
+            <div class="inline-flex items-center gap-2 px-3.5 h-10 rounded-xl bg-amber-50 border border-amber-200/80 text-xs font-semibold text-amber-800 self-start sm:self-auto whitespace-nowrap shrink-0 tabular-nums">
+                <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                <span>{{ $stats['menunggu_tu'] }} Menunggu Surat TU</span>
+            </div>
+        @endif
     </div>
 
-    {{-- Symmetrical KPI Cards --}}
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+    {{-- Symmetrical KPI Cards (lg:grid-cols-3 agar teks label tidak tertumpuk ikon di layar 1280px) --}}
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5 flex items-center justify-between gap-3">
-            <div class="min-w-0">
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Menunggu Persetujuan CDC</p>
+            <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 leading-snug break-words">Siap Disetujui CDC</p>
                 <p class="mt-1.5 text-2xl font-bold tracking-tight font-sans tabular-nums text-indigo-600">{{ $stats['menunggu_cdc'] }}</p>
             </div>
-            <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -38,11 +40,11 @@
         </div>
 
         <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5 flex items-center justify-between gap-3">
-            <div class="min-w-0">
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Surat Permohonan Terbit</p>
+            <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 leading-snug break-words">Surat Permohonan Terbit</p>
                 <p class="mt-1.5 text-2xl font-bold tracking-tight font-sans tabular-nums text-emerald-600">{{ $stats['disetujui_cdc'] }}</p>
             </div>
-            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
@@ -50,11 +52,11 @@
         </div>
 
         <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-5 flex items-center justify-between gap-3">
-            <div class="min-w-0">
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Mahasiswa Terdaftar</p>
+            <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 leading-snug break-words">Total Mahasiswa</p>
                 <p class="mt-1.5 text-2xl font-bold tracking-tight font-sans tabular-nums text-slate-900">{{ $stats['total_mahasiswa'] }}</p>
             </div>
-            <div class="w-11 h-11 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
                 <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z" />
                 </svg>
@@ -67,9 +69,9 @@
         <div class="px-6 py-5 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
-                    <h2 class="text-base font-semibold tracking-normal text-slate-900">Dokumen Siap Disetujui CDC</h2>
+                    <h2 class="text-base font-semibold tracking-normal text-slate-900">Antrean Berkas Masuk CDC</h2>
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold font-sans tabular-nums bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20 whitespace-nowrap shrink-0">
-                        {{ $pendingDocuments->total() }}
+                        {{ $stats['menunggu_cdc'] }} siap disetujui &bull; {{ $pendingDocuments->total() }} total masuk
                     </span>
                 </div>
                 <p class="text-xs text-slate-600 mt-0.5">Berkas sudah diverifikasi Koordinator Magang Program Studi, menunggu Surat Pengantar TU ke CDC dan penerbitan Surat Permohonan Magang (CDC).</p>
@@ -91,31 +93,28 @@
                 <table class="min-w-full divide-y divide-slate-200/80 text-sm">
                     <thead class="bg-slate-50/80 border-b border-slate-200/80">
                         <tr>
-                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mahasiswa</th>
-                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">NIM</th>
-                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Instansi Tujuan</th>
-                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Surat TU ke CDC</th>
-                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Berkas</th>
-                            <th class="px-5 py-3.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">Aksi</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mahasiswa</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Instansi Tujuan</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Surat TU</th>
+                            <th class="px-4 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Berkas</th>
+                            <th class="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach($pendingDocuments as $doc)
                             @php
-                                $targetCompany = $doc->student->currentActiveGroup()?->latestApplication?->company?->name ?? '-';
+                                $targetCompany = $doc->application?->company?->name ?? $doc->student->currentActiveGroup()?->latestApplication?->company?->name ?? '-';
                             @endphp
                             <tr class="hover:bg-slate-50/70 transition align-top">
-                                <td class="px-5 py-4">
-                                    <p class="font-semibold text-slate-900">{{ $doc->student->name }}</p>
-                                    <p class="text-xs text-slate-500">{{ $doc->student->prodi ?? $doc->student->email }}</p>
+                                <td class="px-4 py-3.5 min-w-0 max-w-[200px]">
+                                    <p class="font-semibold text-xs sm:text-sm text-slate-900 break-words">{{ $doc->student->name }}</p>
+                                    <p class="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">{{ $doc->student->nim ?? '-' }}</p>
+                                    <p class="text-[11px] text-slate-400 truncate">{{ $doc->student->prodi ?? $doc->student->email }}</p>
                                 </td>
-                                <td class="px-5 py-4 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">
-                                    {{ $doc->student->nim ?? '-' }}
-                                </td>
-                                <td class="px-5 py-4 text-xs font-medium text-slate-800 min-w-[180px] max-w-xs">
+                                <td class="px-4 py-3.5 text-xs font-medium text-slate-800 min-w-[140px] max-w-[220px]">
                                     <span class="line-clamp-2 break-words">{{ $targetCompany }}</span>
                                 </td>
-                                <td class="px-5 py-4 whitespace-nowrap">
+                                <td class="px-4 py-3.5 whitespace-nowrap">
                                     @if($doc->tu_letter_issued_at && $doc->tu_letter_path)
                                         <a href="{{ route('tu.documents.download-cdc-letter', $doc) }}" target="_blank"
                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 hover:bg-emerald-100/70 transition whitespace-nowrap shrink-0">
@@ -129,29 +128,29 @@
                                         </span>
                                     @endif
                                 </td>
-                                <td class="px-5 py-4">
-                                    <div class="flex gap-1.5 flex-wrap max-w-[200px]">
+                                <td class="px-4 py-3.5">
+                                    <div class="flex gap-1 flex-wrap max-w-[160px]">
                                         @foreach(['proposal_file'=>'Proposal','cv_file'=>'CV','krs_file'=>'KRS','ukt_proof_file'=>'UKT'] as $field=>$label)
                                             @if($doc->$field)
                                                 <a href="{{ route('documents.file.download', [$doc, $field]) }}" target="_blank"
-                                                   class="inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 ring-1 ring-inset ring-indigo-600/15 transition whitespace-nowrap shrink-0">
+                                                   class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-lg font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 ring-1 ring-inset ring-indigo-600/15 transition whitespace-nowrap shrink-0">
                                                     {{ $label }}
                                                 </a>
                                             @else
-                                                <span class="text-xs px-2.5 py-1 rounded-lg text-slate-400 bg-slate-100 whitespace-nowrap shrink-0">{{ $label }}</span>
+                                                <span class="text-[11px] px-2 py-0.5 rounded-lg text-slate-400 bg-slate-100 whitespace-nowrap shrink-0">{{ $label }}</span>
                                             @endif
                                         @endforeach
                                     </div>
                                 </td>
-                                <td class="px-5 py-4 text-right">
+                                <td class="px-4 py-3.5 text-right">
                                     <div class="flex flex-col items-end gap-2">
                                         <div class="inline-flex items-center gap-2">
                                             @if($doc->tu_letter_issued_at !== null)
                                                 <form action="{{ route('cdc.issue-letter', $doc) }}" method="POST"
-                                                      onsubmit="return confirm('Luluskan proposal dan terbitkan Surat Permohonan Magang (CDC) ke {{ $targetCompany }} untuk {{ $doc->student->name }}?')">
+                                                      data-confirm="Luluskan proposal dan terbitkan Surat Permohonan Magang (CDC) ke {{ $targetCompany }} untuk {{ $doc->student->name }}?">
                                                     @csrf
                                                     <button type="submit"
-                                                            class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition whitespace-nowrap shrink-0">
+                                                            class="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition whitespace-nowrap shrink-0">
                                                         <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                                                             <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
                                                         </svg>
@@ -161,7 +160,7 @@
                                             @else
                                                 <button type="button" disabled
                                                         title="Admin Tata Usaha (TU) belum menerbitkan Surat Pengantar TU ke CDC"
-                                                        class="inline-flex items-center gap-1.5 px-3.5 h-9 rounded-xl text-xs font-semibold text-slate-400 bg-slate-100 border border-slate-200 cursor-not-allowed whitespace-nowrap shrink-0">
+                                                        class="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-semibold text-slate-400 bg-slate-100 border border-slate-200 cursor-not-allowed whitespace-nowrap shrink-0">
                                                     <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                                                         <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
                                                     </svg>
@@ -170,24 +169,26 @@
                                             @endif
                                         </div>
 
-                                        {{-- Compact Tolak / Revisi toggle --}}
-                                        <details class="w-full max-w-[260px] text-right">
-                                            <summary class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer list-none select-none transition">
-                                                Tolak / Revisi
-                                            </summary>
-                                            <div class="pt-2 text-left">
-                                                <form action="{{ route('cdc.reject-document', $doc) }}" method="POST"
-                                                      class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col gap-2">
-                                                    @csrf
-                                                    <input type="text" name="rejection_note" placeholder="Alasan revisi..." required
-                                                           class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 focus:outline-none">
-                                                    <button type="submit"
-                                                            class="w-full px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">
-                                                        Kirim Permintaan Revisi
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        </details>
+                                        @if($doc->tu_letter_issued_at !== null)
+                                            {{-- Compact Tolak / Revisi toggle --}}
+                                            <details class="w-full max-w-[240px] text-right">
+                                                <summary class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 cursor-pointer list-none select-none transition">
+                                                    Tolak / Revisi
+                                                </summary>
+                                                <div class="pt-2 text-left">
+                                                    <form action="{{ route('cdc.reject-document', $doc) }}" method="POST"
+                                                          class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/80 flex flex-col gap-2">
+                                                        @csrf
+                                                        <input type="text" name="rejection_note" placeholder="Alasan revisi..." required
+                                                               class="w-full px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 focus:outline-none">
+                                                        <button type="submit"
+                                                                class="w-full px-3 py-1.5 rounded-lg text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 transition">
+                                                            Kirim Permintaan Revisi
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            </details>
+                                        @endif
                                     </div>
                                 </td>
                             </tr>

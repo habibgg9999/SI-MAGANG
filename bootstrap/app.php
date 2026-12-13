@@ -17,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'idempotent'  => \App\Http\Middleware\EnsureIdempotency::class,
             'role'        => \App\Http\Middleware\EnsureUserHasRole::class,
         ]);
-        $middleware->prependToGroup('web', \App\Http\Middleware\EnsureIdempotency::class);
+        $middleware->appendToGroup('web', \App\Http\Middleware\EnsureUserIsActive::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, \Illuminate\Http\Request $request) {
@@ -25,6 +25,10 @@ return Application::configure(basePath: dirname(__DIR__))
                 if ($request->is('login') || $request->routeIs('login')) {
                     return redirect()->route('login')
                         ->with('error', 'Sesi formulir telah kedaluwarsa. Token keamanan baru telah dimuat, silakan klik Masuk kembali.');
+                }
+                if (\Illuminate\Support\Facades\Auth::check()) {
+                    return back()
+                        ->with('error', 'Token keamanan formulir telah kedaluwarsa. Silakan ulangi aksi Anda.');
                 }
                 return redirect()->route('login')
                     ->with('error', 'Sesi Anda telah kedaluwarsa. Silakan masuk kembali.');

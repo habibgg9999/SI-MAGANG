@@ -649,6 +649,22 @@ class SimagangZeroDefectTest extends TestCase
 
         $cdc = $this->makeCdc();
         $student = $this->makeMahasiswa(['nim' => '2022778899', 'email' => 'cdc_verif_mhs@test.com']);
+        $company = Company::factory()->create(['is_active' => true, 'is_approved' => true]);
+        $group = Group::create([
+            'name'        => 'Kelompok CDC Verif',
+            'leader_id'   => $student->id,
+            'max_members' => 2,
+            'is_open'     => false,
+            'is_active'   => true,
+        ]);
+        GroupMember::create(['group_id' => $group->id, 'user_id' => $student->id, 'status' => 'aktif']);
+        InternshipApplication::create([
+            'group_id'   => $group->id,
+            'company_id' => $company->id,
+            'status'     => 'menunggu',
+            'applied_at' => now(),
+        ]);
+
         $doc = InitialStudentDocument::create([
             'user_id' => $student->id,
             'krs_file' => 'test/krs.pdf',
@@ -1175,8 +1191,16 @@ class SimagangZeroDefectTest extends TestCase
         $this->assertEquals(1, $manualGroup->max_members);
         $this->assertFalse($manualGroup->is_open);
 
-        // 2. Mahasiswa tanpa kelompok melihat tombol "Ajukan Sebagai Individu (Solo)" pada detail instansi
+        // 2. Mahasiswa tanpa kelompok yang sudah lengkapi berkas dasar melihat tombol "Ajukan Sebagai Individu (Solo)" pada detail instansi
         $soloApplicant = $this->makeMahasiswa(['nim' => '202299002', 'email' => 'autosolo@test.com', 'name' => 'Bintang Solo']);
+        InitialStudentDocument::create([
+            'user_id'        => $soloApplicant->id,
+            'krs_file'       => 'documents/autosolo_krs.pdf',
+            'cv_file'        => 'documents/autosolo_cv.pdf',
+            'ukt_proof_file' => 'documents/autosolo_ukt.pdf',
+            'status'         => InitialStudentDocument::STATUS_DRAFT,
+        ]);
+
         $this->actingAs($soloApplicant)->get(route('companies.show', $company))
             ->assertStatus(200)
             ->assertSee('Ajukan Sebagai Individu (Solo)');

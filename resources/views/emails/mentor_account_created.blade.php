@@ -110,7 +110,7 @@
 
             <p>
                 Terima kasih atas kesediaan Anda mendampingi mahasiswa kami dalam program magang industri di <strong>{{ $company?->name ?? 'Instansi Mitra' }}</strong>.
-                Berdasarkan Surat Penerimaan (*Letter of Acceptance* / LoA) yang telah diverifikasi, Anda telah resmi ditetapkan sebagai <strong>Mentor Industri / Pembimbing Lapangan</strong>.
+                Berdasarkan Surat Penerimaan (<em>Letter of Acceptance</em> / LoA) yang telah diverifikasi, Anda telah resmi ditetapkan sebagai <strong>Mentor Industri / Pembimbing Lapangan</strong>.
             </p>
 
             <p><strong>Mahasiswa / Kelompok Bimbingan Anda:</strong></p>
@@ -128,7 +128,7 @@
             </ul>
 
             <p>
-                Berikut adalah kredensial akses Anda untuk masuk ke <strong>Portal Mentor SIMAGANG</strong> guna memantau *E-Logbook* harian dan mengisi evaluasi penilaian magang (bobot 50%):
+                Berikut adalah kredensial akses Anda untuk masuk ke <strong>Portal Mentor SIMAGANG</strong> guna memantau <em>E-Logbook</em> harian dan mengisi evaluasi penilaian magang (bobot 50%):
             </p>
 
             <div class="credential-box">
@@ -153,7 +153,7 @@
         </div>
 
         <div class="footer">
-            <p>&copy; 2026 Tim Pengelola Magang Program Studi Teknik Informatika.</p>
+            <p>&copy; {{ date('Y') }} Tim Pengelola Magang Program Studi Teknik Informatika.</p>
             <p>Email ini dikirim otomatis oleh sistem SIMAGANG. Jangan membalas email ini.</p>
         </div>
     </div>

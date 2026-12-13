@@ -74,7 +74,7 @@ class SendApplicationReminders extends Command
 
             try {
                 // Outbox Pattern (Pilar 5): Catat ke system_outbox secara transaksional
-                \App\Models\SystemOutbox::record('send_application_reminder', [
+                $outbox = \App\Models\SystemOutbox::record('send_application_reminder', [
                     'application_id' => $app->id,
                     'email' => $leader->email,
                     'group_name' => $group->name,
@@ -83,6 +83,12 @@ class SendApplicationReminders extends Command
 
                 // Kirim email Mailable ke ketua kelompok
                 Mail::to($leader->email)->send(new ApplicationReminderMail($app));
+
+                // Tandai outbox sudah diproses agar worker simagang:process-outbox tidak mengirim email ganda
+                $outbox->update([
+                    'status' => 'processed',
+                    'processed_at' => Carbon::now(),
+                ]);
 
                 // Perbarui timestamp reminder di database
                 $app->update([

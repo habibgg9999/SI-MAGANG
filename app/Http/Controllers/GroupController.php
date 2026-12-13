@@ -78,7 +78,9 @@ class GroupController extends Controller
                 ->with('error', "Anda sudah tergabung dalam kelompok aktif '{$activeGroup->name}'. Mahasiswa tidak dapat membuat kelompok baru sebelum keluar dari kelompok saat ini.");
         }
 
-        $assignedUserIds = GroupMember::where('status', 'aktif')->pluck('user_id');
+        $assignedUserIds = GroupMember::where('status', 'aktif')
+            ->whereHas('group', fn ($q) => $q->where('is_active', true))
+            ->pluck('user_id');
 
         $availableStudents = User::where('role', 'mahasiswa')
             ->where('id', '!=', $user->id)
@@ -121,7 +123,9 @@ class GroupController extends Controller
             'max_members.max' => 'Batas maksimal anggota adalah 10 mahasiswa.',
         ]);
 
-        $group = DB::transaction(function () use ($validated, $user) {
+        $invitedCount = 0;
+
+        $group = DB::transaction(function () use ($validated, $user, &$invitedCount) {
             $maxMembers = (int) ($validated['max_members'] ?? 5);
 
             $group = Group::create([
@@ -137,6 +141,7 @@ class GroupController extends Controller
             $aggregate = \App\Domain\GroupAggregate::for($group);
             $aggregate->addMember($user);
 
+            $invitedUserIds = [];
             foreach ($validated['member_identifiers'] ?? [] as $identifier) {
                 $identifier = trim($identifier);
                 if (!$identifier) {
@@ -147,16 +152,20 @@ class GroupController extends Controller
                     ->where(fn($q) => $q->where('nim', $identifier)->orWhere('email', $identifier))
                     ->first();
 
-                if ($invited) {
+                if ($invited && !in_array($invited->id, $invitedUserIds, true)) {
                     // Validasi wajib 1 Prodi & 1 Angkatan dengan Ketua Kelompok
                     \App\Domain\GroupAggregate::assertSameCohort($user, $invited, 'member_identifiers');
 
-                    if (!$invited->hasActiveGroup()) {
-                        try {
-                            $aggregate->addMember($invited);
-                        } catch (\Throwable $e) {
-                            // Lewati jika kuota kelompok sudah penuh
-                        }
+                    if (!$invited->hasActiveGroup() && $maxMembers > 1) {
+                        \App\Models\AppNotification::create([
+                            'user_id'    => $invited->id,
+                            'title'      => 'Undangan Bergabung Kelompok',
+                            'message'    => "{$user->name} mengundang Anda bergabung ke kelompok '{$group->name}'.",
+                            'type'       => 'group_invite',
+                            'action_url' => route('groups.show', $group),
+                        ]);
+                        $invitedUserIds[] = $invited->id;
+                        $invitedCount++;
                     }
                 }
             }
@@ -164,8 +173,12 @@ class GroupController extends Controller
             return $group;
         });
 
+        $inviteMsg = $invitedCount > 0
+            ? " {$invitedCount} undangan notifikasi telah dikirim kepada calon anggota."
+            : '';
+
         return redirect()->route('groups.show', $group)
-            ->with('success', "Kelompok '{$group->name}' berhasil dibuat! Anda otomatis terdaftar sebagai Ketua Kelompok.");
+            ->with('success', "Kelompok '{$group->name}' berhasil dibuat! Anda otomatis terdaftar sebagai Ketua Kelompok.{$inviteMsg}");
     }
 
     /**
@@ -188,13 +201,15 @@ class GroupController extends Controller
         $currentUser = Auth::user();
         $isLeader = $currentUser && $currentUser->id === $group->leader_id;
         $isMember = $currentUser && $group->activeMembers->contains('user_id', $currentUser->id);
-        $canJoin = $currentUser && !$currentUser->hasActiveGroup() && $group->canAcceptMoreMembers();
+        $canJoin = $currentUser && $currentUser->isMahasiswa() && !$currentUser->hasActiveGroup() && $group->canAcceptMoreMembers();
 
         // Ambil daftar mahasiswa yang belum memiliki kelompok aktif & sesuai Prodi + Angkatan Ketua
         $availableStudents = collect();
         if ($isLeader && !$group->isFull()) {
             $leader = $group->leader;
-            $assignedUserIds = GroupMember::where('status', 'aktif')->pluck('user_id');
+            $assignedUserIds = GroupMember::where('status', 'aktif')
+                ->whereHas('group', fn ($q) => $q->where('is_active', true))
+                ->pluck('user_id');
             $availableStudents = User::where('role', 'mahasiswa')
                 ->where('id', '!=', $group->leader_id)
                 ->whereNotIn('id', $assignedUserIds)
@@ -241,12 +256,17 @@ class GroupController extends Controller
         try {
             $targetUser = User::findOrFail($validated['user_id']);
 
+            if (!$targetUser->isMahasiswa()) {
+                return redirect()->route('groups.show', $group)
+                    ->with('error', 'Hanya pengguna dengan peran Mahasiswa yang dapat diundang ke dalam kelompok.');
+            }
+
             // Validasi aturan 1 Prodi & 1 Angkatan dengan Ketua Kelompok
             \App\Domain\GroupAggregate::assertSameCohort($group->leader ?? $currentUser, $targetUser);
 
-            if ($group->hasAcceptedApplication()) {
+            if ($group->hasBlockingApplication()) {
                 return redirect()->route('groups.show', $group)
-                    ->with('error', "Kelompok '{$group->name}' sudah berstatus DITERIMA di instansi magang.");
+                    ->with('error', "Kelompok '{$group->name}' sedang memiliki pengajuan magang aktif (Menunggu/Diterima/Selesai). Susunan anggota terkunci.");
             }
 
             if ($group->activeMembers()->count() >= $group->max_members) {
@@ -368,5 +388,51 @@ class GroupController extends Controller
 
         return redirect()->route('groups.show', $group)
             ->with('success', "Status rekrutmen kelompok diubah menjadi: {$statusStr}.");
+    }
+
+    /**
+     * Serahkan kepemimpinan kelompok ke anggota aktif lain (Khusus Ketua).
+     */
+    public function transferLeader(Group $group, User $user): RedirectResponse
+    {
+        $currentUser = Auth::user();
+        if (!$currentUser) {
+            return redirect()->route('login')->with('error', 'Silakan login terlebih dahulu.');
+        }
+
+        try {
+            \App\Domain\GroupAggregate::for($group)->transferLeadership($user, $currentUser);
+
+            return redirect()->route('groups.show', $group)
+                ->with('success', "Kepemimpinan kelompok '{$group->name}' telah diserahkan kepada {$user->name}.");
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $firstError = collect($e->errors())->flatten()->first();
+            return redirect()->route('groups.show', $group)
+                ->withErrors($e->errors())
+                ->with('error', $firstError);
+        }
+    }
+
+    /**
+     * Bubarkan kelompok (Khusus Ketua, saat tidak memiliki pengajuan aktif).
+     */
+    public function dissolve(Group $group): RedirectResponse
+    {
+        $currentUser = Auth::user();
+        if (!$currentUser) {
+            return redirect()->route('login')->with('error', 'Silakan login terlebih dahulu.');
+        }
+
+        try {
+            \App\Domain\GroupAggregate::for($group)->dissolve($currentUser);
+
+            return redirect()->route('groups.index')
+                ->with('success', "Kelompok '{$group->name}' berhasil dibubarkan. Anda sekarang dapat membuat atau bergabung ke kelompok lain.");
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            $firstError = collect($e->errors())->flatten()->first();
+            return redirect()->route('groups.show', $group)
+                ->withErrors($e->errors())
+                ->with('error', $firstError);
+        }
     }
 }

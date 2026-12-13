@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'E-Logbook Harian')
+@section('suppress_global_errors', true)
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -98,12 +99,12 @@
                         <span class="text-sm font-bold text-slate-900">Tambah Entri Logbook Hari Ini</span>
                     </div>
                 </div>
-                <svg id="form-arrow" class="w-4 h-4 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <svg id="form-arrow" class="w-4 h-4 text-slate-400 transition-transform duration-200 {{ ($errors->any() || session('error')) ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
                 </svg>
             </button>
 
-            <div id="logbook-form" class="hidden px-6 pb-6 pt-4 border-t border-slate-100">
+            <div id="logbook-form" class="{{ ($errors->any() || session('error')) ? '' : 'hidden' }} px-6 pb-6 pt-4 border-t border-slate-100">
                 <form action="{{ route('logbook.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                     @csrf
                     <input type="hidden" name="application_id" value="{{ $application->id }}">
@@ -111,17 +112,17 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="space-y-1.5">
                             <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Tanggal</label>
-                            <input type="date" name="date" value="{{ date('Y-m-d') }}" required
+                            <input type="date" name="date" value="{{ old('date', date('Y-m-d')) }}" required
                                    class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2.5 text-sm tabular-nums text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
                         </div>
                         <div class="space-y-1.5">
                             <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Jam Masuk</label>
-                            <input type="time" name="time_in" required
+                            <input type="time" name="time_in" value="{{ old('time_in') }}" required
                                    class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2.5 text-sm tabular-nums text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
                         </div>
                         <div class="space-y-1.5">
                             <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Jam Pulang</label>
-                            <input type="time" name="time_out"
+                            <input type="time" name="time_out" value="{{ old('time_out') }}"
                                    class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2.5 text-sm tabular-nums text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
                         </div>
                     </div>
@@ -131,7 +132,7 @@
                         <div class="flex flex-wrap gap-3">
                             @foreach(['hadir' => 'Hadir', 'izin' => 'Izin', 'sakit' => 'Sakit'] as $val => $label)
                                 <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 has-checked:border-indigo-500 has-checked:bg-indigo-50/60 cursor-pointer text-xs text-slate-700 transition-colors">
-                                    <input type="radio" name="attendance_status" value="{{ $val }}" {{ $val === 'hadir' ? 'checked' : '' }}
+                                    <input type="radio" name="attendance_status" value="{{ $val }}" {{ old('attendance_status', 'hadir') === $val ? 'checked' : '' }}
                                            class="text-indigo-600 focus:ring-indigo-500">
                                     <span class="font-semibold">{{ $label }}</span>
                                 </label>
@@ -142,7 +143,7 @@
                     <div class="space-y-1.5">
                         <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Deskripsi Kegiatan</label>
                         <textarea name="activity_description" rows="3" required placeholder="Tuliskan kegiatan yang dilakukan hari ini (minimal 10 karakter)..."
-                                  class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all"></textarea>
+                                  class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">{{ old('activity_description') }}</textarea>
                     </div>
 
                     <div class="space-y-1.5">
@@ -214,7 +215,7 @@
                                             class="text-indigo-600 hover:text-indigo-700 font-semibold">
                                         Edit
                                     </button>
-                                    <form action="{{ route('logbook.destroy', $log) }}" method="POST" onsubmit="return confirm('Hapus logbook ini?')">
+                                    <form action="{{ route('logbook.destroy', $log) }}" method="POST" data-confirm="Hapus logbook ini?">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="text-rose-600 hover:text-rose-700 font-semibold">Hapus</button>
                                     </form>

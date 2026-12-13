@@ -33,32 +33,34 @@ class ApplicationController extends Controller
 
         $existingDoc = \App\Models\InitialStudentDocument::where('user_id', $user->id)->latest()->first();
 
-        if ($request->hasFile('proposal_file')) {
-            $proposalPath = $request->file('proposal_file')->store("documents/{$user->id}", 'local');
-            $doc = $existingDoc ?? new \App\Models\InitialStudentDocument(['user_id' => $user->id]);
-            if ($doc->proposal_file) {
-                \Illuminate\Support\Facades\Storage::disk('local')->delete($doc->proposal_file);
+        // 1. Validasi 3 berkas dasar wajib (KRS, CV, Bukti UKT) milik pengaju (ketua / individu)
+        if (!$existingDoc || !$existingDoc->hasBasicDocuments()) {
+            $missingMsg = 'Lengkapi 3 berkas dasar wajib (KRS, CV, dan Bukti UKT) di menu Berkas Magang terlebih dahulu sebelum mengajukan ke instansi.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $missingMsg], 422);
             }
-            $doc->proposal_file = $proposalPath;
-            if (!$doc->status || in_array($doc->status, [
-                \App\Models\InitialStudentDocument::STATUS_DRAFT,
-                \App\Models\InitialStudentDocument::STATUS_REJECTED,
-                \App\Models\InitialStudentDocument::STATUS_APPROVED_CDC,
-            ])) {
-                $doc->status = \App\Models\InitialStudentDocument::STATUS_SUBMITTED;
-                $doc->rejection_note = null;
-                $doc->tu_letter_path = null;
-                $doc->tu_letter_issued_at = null;
-                $doc->introduction_letter_path = null;
-                $doc->cdc_verified_at = null;
+            return redirect()->route('documents.upload')->with('error', $missingMsg);
+        }
+
+        // 2. Cek apakah proposal baru wajib diunggah (server-side guard, tidak bergantung input client)
+        $needsFreshProposal = empty($existingDoc->proposal_file)
+            || $existingDoc->status === \App\Models\InitialStudentDocument::STATUS_REJECTED
+            || $existingDoc->status === \App\Models\InitialStudentDocument::STATUS_APPROVED_CDC
+            || $existingDoc->application_id !== null;
+
+        if (!$request->hasFile('proposal_file') && $needsFreshProposal) {
+            $propMsg = empty($existingDoc->proposal_file)
+                ? 'Silakan unggah Proposal Magang terlebih dahulu sebelum mengajukan ke instansi.'
+                : 'Silakan unggah ulang Proposal Magang baru yang sesuai dengan instansi tujuan ini.';
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $propMsg], 422);
             }
-            $doc->save();
-        } elseif ($request->boolean('require_proposal') && !($existingDoc && $existingDoc->proposal_file)) {
-            return back()->with('error', 'Silakan unggah Proposal Magang terlebih dahulu sebelum mengajukan ke instansi.');
+            return back()->with('error', $propMsg);
         }
 
         $applyType = $validated['apply_type'] ?? 'kelompok';
 
+        // 3. Jalankan submitApplication() TERLEBIH DAHULU agar berkas tidak rusak bila validasi semester/kuota/periode gagal
         $application = $this->submissionService->submitApplication(
             groupId: isset($validated['group_id']) ? (int) $validated['group_id'] : null,
             companyId: (int) $validated['company_id'],
@@ -67,6 +69,42 @@ class ApplicationController extends Controller
             idempotencyKey: $idempotencyKey,
             applyType: $applyType
         );
+
+        $isIdempotentReplay = (bool) $application->getAttribute('_idempotent_replay');
+        unset($application['_idempotent_replay']);
+
+        // 4. Jalankan mutasi dokumen & notifikasi HANYA untuk submission baru (bukan replay idempotency)
+        if (!$isIdempotentReplay) {
+            if ($request->hasFile('proposal_file')) {
+                if ($existingDoc->proposal_file) {
+                    \Illuminate\Support\Facades\Storage::disk('local')->delete($existingDoc->proposal_file);
+                    \Illuminate\Support\Facades\Storage::disk('public')->delete($existingDoc->proposal_file);
+                }
+                $existingDoc->proposal_file = \App\Services\FileResponseService::storePrivateFile(
+                    $request->file('proposal_file'),
+                    "documents/{$user->id}",
+                    ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx']
+                );
+            }
+
+            $existingDoc->clearIssuedLetters();
+            $existingDoc->application_id = $application->id;
+            $existingDoc->rejection_note = null;
+            $existingDoc->status = \App\Models\InitialStudentDocument::STATUS_SUBMITTED;
+            $existingDoc->save();
+
+            // Kirim notifikasi ke seluruh Koordinator agar segera memverifikasi berkas pengajuan baru
+            $companyNameForNotif = Company::find($validated['company_id'])?->name ?? 'Instansi Mitra';
+            \App\Models\User::where('role', 'koordinator')->pluck('id')->each(function ($coordId) use ($user, $companyNameForNotif) {
+                \App\Models\AppNotification::notifyUser(
+                    $coordId,
+                    'Pengajuan & Berkas Magang Baru',
+                    "{$user->name} mengajukan magang ke {$companyNameForNotif} beserta berkas persyaratan untuk diverifikasi.",
+                    'info',
+                    route('admin.dashboard')
+                );
+            });
+        }
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -112,6 +150,18 @@ class ApplicationController extends Controller
             actor: $user,
             idempotencyKey: $idempotencyKey
         );
+
+        // Bila ditolak/dibatalkan, reset berkas ketua agar tidak terkunci (deadlock) saat mendaftar ulang ke instansi baru
+        if (in_array($newStatus, ['ditolak', 'dibatalkan'], true) && $updatedApp->group?->leader_id) {
+            $leaderDoc = \App\Models\InitialStudentDocument::where('user_id', $updatedApp->group->leader_id)->latest()->first();
+            if ($leaderDoc && ($leaderDoc->application_id === null || (int) $leaderDoc->application_id === (int) $updatedApp->id)) {
+                $leaderDoc->clearIssuedLetters();
+                $leaderDoc->application_id = null;
+                $leaderDoc->status = \App\Models\InitialStudentDocument::STATUS_DRAFT;
+                $leaderDoc->rejection_note = null;
+                $leaderDoc->save();
+            }
+        }
 
         $statusLabels = [
             'diterima' => 'DITERIMA',

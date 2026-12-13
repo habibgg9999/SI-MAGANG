@@ -49,12 +49,14 @@ class DocumentVerification extends Model
     public function getTypeLabelAttribute(): string
     {
         return match ($this->document_type) {
-            'surat_pengantar'    => 'Surat Pengantar Magang CDC',
-            'surat_tugas_dpl'    => 'Surat Tugas Dosen Pembimbing Lapangan',
-            'berita_acara_nilai' => 'Berita Acara Penilaian Magang',
-            'rekap_akademik'     => 'Rekapitulasi Evaluasi Akademik Kaprodi',
-            'logbook'            => 'Rekap E-Logbook Magang Harian',
-            default              => ucfirst(str_replace('_', ' ', $this->document_type)),
+            'surat_pengantar'     => 'Surat Pengantar Magang CDC',
+            'surat_pengantar_cdc' => 'Surat Pengantar Magang CDC',
+            'surat_tugas_dpl'     => 'Surat Tugas Dosen Pembimbing Lapangan',
+            'berita_acara_nilai'  => 'Berita Acara Penilaian Magang',
+            'rekap_akademik'      => 'Rekapitulasi Evaluasi Akademik Kaprodi',
+            'logbook', 'rekap_logbook' => 'Rekap E-Logbook Magang Harian',
+            'transkrip_magang'    => 'Transkrip Nilai Magang Mahasiswa',
+            default               => ucfirst(str_replace('_', ' ', $this->document_type)),
         };
     }
 }

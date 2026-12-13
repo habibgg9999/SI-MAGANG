@@ -38,7 +38,7 @@ Route::middleware('guest')->group(function () {
     Route::get('/forgot-password', [PasswordResetController::class, 'showForgotForm'])->name('password.request');
     Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])->middleware('throttle:login')->name('password.email');
     Route::get('/reset-password/{token}', [PasswordResetController::class, 'showResetForm'])->name('password.reset');
-    Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])->name('password.update');
+    Route::post('/reset-password', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:login')->name('password.update');
 });
 
 Route::middleware('auth')->group(function () {
@@ -49,18 +49,18 @@ Route::middleware('auth')->group(function () {
     // Notifikasi In-App
     Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
-    Route::post('/notifications/{notification}/accept-invite', [NotificationController::class, 'acceptInvite'])->name('notifications.accept-invite');
-    Route::post('/notifications/{notification}/decline-invite', [NotificationController::class, 'declineInvite'])->name('notifications.decline-invite');
+    Route::post('/notifications/{notification}/accept-invite', [NotificationController::class, 'acceptInvite'])->middleware('role:mahasiswa')->name('notifications.accept-invite');
+    Route::post('/notifications/{notification}/decline-invite', [NotificationController::class, 'declineInvite'])->middleware('role:mahasiswa')->name('notifications.decline-invite');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 
-    // Usulan Instansi Mitra Baru (Mahasiswa)
-    Route::get('/company-requests', [CompanyRequestController::class, 'index'])->name('company-requests.index');
-    Route::get('/company-requests/create', [CompanyRequestController::class, 'create'])->name('company-requests.create');
-    Route::post('/company-requests', [CompanyRequestController::class, 'store'])->name('company-requests.store');
+    // Usulan Instansi Mitra Baru (Mahasiswa) + Unduh Surat Penawaran (Pengusul / Koordinator)
+    Route::get('/company-requests', [CompanyRequestController::class, 'index'])->middleware('role:mahasiswa')->name('company-requests.index');
+    Route::get('/company-requests/create', [CompanyRequestController::class, 'create'])->middleware('role:mahasiswa')->name('company-requests.create');
+    Route::post('/company-requests', [CompanyRequestController::class, 'store'])->middleware('role:mahasiswa')->name('company-requests.store');
     Route::get('/company-requests/{companyRequest}/offer-letter', [CompanyRequestController::class, 'downloadOfferLetter'])->name('company-requests.offer-letter');
 
     // Nilai & Transkrip Magang Mahasiswa
-    Route::get('/my-evaluations', [StudentEvaluationController::class, 'index'])->name('student.evaluations.index');
+    Route::get('/my-evaluations', [StudentEvaluationController::class, 'index'])->middleware('role:mahasiswa')->name('student.evaluations.index');
     Route::get('/my-evaluations/{evaluation}/transcript', [StudentEvaluationController::class, 'downloadTranscript'])->name('student.evaluations.transcript');
 });
 
@@ -74,7 +74,7 @@ Route::prefix('companies')->name('companies.')->group(function () {
     Route::get('/', [CompanyController::class, 'index'])->name('index');
     Route::get('/{company}', [CompanyController::class, 'show'])->name('show');
     Route::post('/{company}/apply', [ApplicationController::class, 'store'])
-        ->middleware(['auth', 'idempotent', 'throttle:application-submission'])
+        ->middleware(['auth', 'role:mahasiswa', 'idempotent', 'throttle:application-submission'])
         ->name('apply');
 });
 
@@ -88,6 +88,8 @@ Route::prefix('groups')->name('groups.')->group(function () {
     Route::get('/{group}', [GroupController::class, 'show'])->name('show');
     Route::post('/{group}/members', [GroupController::class, 'addMember'])->middleware(['auth', 'role:mahasiswa'])->name('members.add');
     Route::delete('/{group}/members/{user}', [GroupController::class, 'removeMember'])->middleware(['auth', 'role:mahasiswa'])->name('members.remove');
+    Route::post('/{group}/transfer-leader/{user}', [GroupController::class, 'transferLeader'])->middleware(['auth', 'role:mahasiswa'])->name('transfer-leader');
+    Route::post('/{group}/dissolve', [GroupController::class, 'dissolve'])->middleware(['auth', 'role:mahasiswa'])->name('dissolve');
     Route::post('/{group}/join', [GroupController::class, 'join'])->middleware(['auth', 'role:mahasiswa'])->name('join');
     Route::post('/{group}/toggle-open', [GroupController::class, 'toggleOpen'])->middleware(['auth', 'role:mahasiswa'])->name('toggle-open');
 });
@@ -95,7 +97,7 @@ Route::prefix('groups')->name('groups.')->group(function () {
 // Manajemen Pengajuan Magang & Update Status (Modul 3)
 Route::prefix('applications')->name('applications.')->group(function () {
     Route::post('/', [ApplicationController::class, 'store'])
-        ->middleware(['auth', 'idempotent', 'throttle:application-submission'])
+        ->middleware(['auth', 'role:mahasiswa', 'idempotent', 'throttle:application-submission'])
         ->name('store');
     Route::patch('/{application}/status', [ApplicationController::class, 'updateStatus'])
         ->middleware(['auth', 'idempotent'])
@@ -105,9 +107,9 @@ Route::prefix('applications')->name('applications.')->group(function () {
 // Forum Pencarian Tim / Matchmaking & WhatsApp Link (Modul 4)
 Route::prefix('forum')->name('forum.')->group(function () {
     Route::get('/', [ForumController::class, 'index'])->name('index');
-    Route::get('/create', [ForumController::class, 'create'])->middleware('auth')->name('create');
+    Route::get('/create', [ForumController::class, 'create'])->middleware(['auth', 'role:mahasiswa'])->name('create');
     Route::post('/', [ForumController::class, 'store'])
-        ->middleware(['auth', 'throttle:forum-post'])
+        ->middleware(['auth', 'role:mahasiswa', 'throttle:forum-post'])
         ->name('store');
     Route::patch('/{post}/toggle', [ForumController::class, 'toggleFulfilled'])->middleware('auth')->name('toggle');
     Route::delete('/{post}', [ForumController::class, 'destroy'])->middleware('auth')->name('destroy');
@@ -116,7 +118,7 @@ Route::prefix('forum')->name('forum.')->group(function () {
 // Modul 5: Dashboard Koordinator (Admin Kampus)
 Route::prefix('admin')->name('admin.')->middleware(['auth', 'koordinator'])->group(function () {
     Route::get('/', [\App\Http\Controllers\Admin\AdminCoordinatorController::class, 'dashboard'])->name('dashboard');
-    Route::get('/dashboard', [\App\Http\Controllers\Admin\AdminCoordinatorController::class, 'dashboard']);
+    Route::get('/dashboard', [\App\Http\Controllers\Admin\AdminCoordinatorController::class, 'dashboard'])->name('dashboard.home');
     Route::get('/export-csv', [\App\Http\Controllers\Admin\AdminCoordinatorController::class, 'exportCsv'])->name('export.csv');
 
     // Review Usulan Instansi Mahasiswa
@@ -137,8 +139,9 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'koordinator'])->gro
     Route::post('/documents/{document}/verify', [StudentDocumentController::class, 'verifyByKoordinator'])->name('documents.verify');
     Route::post('/documents/{document}/reject', [StudentDocumentController::class, 'rejectByKoordinator'])->name('documents.reject');
 
-    // LOA Approval & Mentor Binding
+    // LOA Approval, Rejection & Mentor Binding
     Route::post('/applications/{application}/approve-loa', [LoaSubmissionController::class, 'approveLoa'])->name('applications.approve-loa');
+    Route::post('/applications/{application}/reject-loa', [LoaSubmissionController::class, 'rejectLoa'])->name('applications.reject-loa');
 
     // Plotting DPL
     Route::get('/plotting-dpl', [\App\Http\Controllers\Admin\DplPlottingController::class, 'index'])->name('plotting-dpl.index');
@@ -152,16 +155,22 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'koordinator'])->gro
 
 // Dokumen Persyaratan Mahasiswa
 Route::prefix('documents')->name('documents.')->middleware('auth')->group(function () {
-    Route::get('/upload', [StudentDocumentController::class, 'showUploadForm'])->name('upload');
-    Route::post('/upload', [StudentDocumentController::class, 'upload']);
-    Route::post('/submit', [StudentDocumentController::class, 'submit'])->name('submit');
-    Route::post('/switch-company', [StudentDocumentController::class, 'switchCompanyForRevision'])->name('switch-company');
+    Route::get('/upload', [StudentDocumentController::class, 'showUploadForm'])->middleware('role:mahasiswa')->name('upload');
+    Route::post('/upload', [StudentDocumentController::class, 'upload'])->middleware('role:mahasiswa');
+    Route::post('/submit', [StudentDocumentController::class, 'submit'])->middleware('role:mahasiswa')->name('submit');
+    Route::post('/switch-company', [StudentDocumentController::class, 'switchCompanyForRevision'])->middleware('role:mahasiswa')->name('switch-company');
     Route::get('/{document}/file/{field}', [StudentDocumentController::class, 'downloadFile'])->name('file.download');
     Route::get('/{document}/download-letter', [CDCController::class, 'downloadLetter'])->name('letter.download');
 });
 Route::get('/tu/documents/{document}/download-cdc-letter', [TuController::class, 'downloadCdcLetter'])
     ->middleware('auth')
     ->name('tu.documents.download-cdc-letter');
+
+// Print dokumen resmi PDF (diakses oleh staf berwenang & pemilik dokumen sesuai otorisasi controller)
+Route::middleware('auth')->group(function () {
+    Route::get('/admin/documents/{document}/print-surat-pengantar', [DocumentPrintController::class, 'suratPengantar'])->name('admin.documents.print.surat-pengantar');
+    Route::get('/admin/applications/{application}/print-surat-tugas-dpl', [DocumentPrintController::class, 'suratTugasDpl'])->name('admin.applications.print.surat-tugas-dpl');
+});
 
 // Portal CDC
 Route::prefix('cdc')->name('cdc.')->middleware(['auth', 'role:cdc,koordinator'])->group(function () {
@@ -171,12 +180,12 @@ Route::prefix('cdc')->name('cdc.')->middleware(['auth', 'role:cdc,koordinator'])
     Route::get('/documents/{document}/download-letter', [CDCController::class, 'downloadLetter'])->name('download-letter');
 });
 
-// LOA Upload (Mahasiswa)
+// LOA Upload (Mahasiswa) & Download (Terotorisasi)
 Route::prefix('applications')->name('applications.')->middleware('auth')->group(function () {
-    Route::get('/{application}/upload-loa', [LoaSubmissionController::class, 'showLoaForm'])->name('loa.form');
-    Route::post('/{application}/upload-loa', [LoaSubmissionController::class, 'uploadLoa'])->name('loa.upload');
+    Route::get('/{application}/upload-loa', [LoaSubmissionController::class, 'showLoaForm'])->middleware('role:mahasiswa')->name('loa.form');
+    Route::post('/{application}/upload-loa', [LoaSubmissionController::class, 'uploadLoa'])->middleware('role:mahasiswa')->name('loa.upload');
     Route::get('/{application}/loa', [LoaSubmissionController::class, 'downloadLoa'])->name('loa.download');
-    Route::post('/{application}/request-cancel', [\App\Http\Controllers\ApplicationCancellationController::class, 'requestCancel'])->name('request-cancel');
+    Route::post('/{application}/request-cancel', [\App\Http\Controllers\ApplicationCancellationController::class, 'requestCancel'])->middleware('role:mahasiswa')->name('request-cancel');
 });
 
 // Verifikasi QR Publik
@@ -189,15 +198,15 @@ Route::get('/verify-letter/{code}', [CDCController::class, 'verifyLetter'])->nam
 
 // E-Logbook Mahasiswa
 Route::prefix('logbook')->name('logbook.')->middleware('auth')->group(function () {
-    Route::get('/', [DailyLogbookController::class, 'index'])->name('index');
-    Route::post('/', [DailyLogbookController::class, 'store'])->name('store');
-    Route::put('/{logbook}', [DailyLogbookController::class, 'update'])->name('update');
-    Route::delete('/{logbook}', [DailyLogbookController::class, 'destroy'])->name('destroy');
+    Route::get('/', [DailyLogbookController::class, 'index'])->middleware('role:mahasiswa')->name('index');
+    Route::post('/', [DailyLogbookController::class, 'store'])->middleware('role:mahasiswa')->name('store');
+    Route::put('/{logbook}', [DailyLogbookController::class, 'update'])->middleware('role:mahasiswa')->name('update');
+    Route::delete('/{logbook}', [DailyLogbookController::class, 'destroy'])->middleware('role:mahasiswa')->name('destroy');
     Route::get('/applications/{application}/export-pdf', [DailyLogbookController::class, 'exportPdf'])->name('export-pdf');
 });
 
 // Emergency Complaints (Mahasiswa)
-Route::prefix('emergency')->name('emergency.')->middleware('auth')->group(function () {
+Route::prefix('emergency')->name('emergency.')->middleware(['auth', 'role:mahasiswa'])->group(function () {
     Route::get('/create', [EmergencyComplaintController::class, 'create'])->name('create');
     Route::post('/', [EmergencyComplaintController::class, 'store'])->name('store');
 });
@@ -225,7 +234,7 @@ Route::prefix('dpl')->name('dpl.')->middleware(['auth', 'role:dpl'])->group(func
 });
 
 // Admin: Emergency & Evaluations (Koordinator Only)
-Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:koordinator,admin'])->group(function () {
+Route::prefix('admin')->name('admin.')->middleware(['auth', 'koordinator'])->group(function () {
     Route::get('/emergencies', [EmergencyComplaintController::class, 'adminIndex'])->name('emergencies.index');
     Route::get('/emergencies/{complaint}/attachment', [EmergencyComplaintController::class, 'downloadAttachment'])->name('emergencies.attachment');
     Route::post('/emergencies/{complaint}/respond', [EmergencyComplaintController::class, 'respond'])->name('emergencies.respond');
@@ -256,20 +265,17 @@ Route::prefix('admin')->name('admin.')->middleware(['auth', 'role:koordinator,ad
     // Audit Log & Pembatalan Magang
     Route::get('/audit-logs', [\App\Http\Controllers\Admin\AdminAuditLogController::class, 'index'])->name('audit-logs.index');
     Route::post('/applications/{application}/approve-cancel', [\App\Http\Controllers\ApplicationCancellationController::class, 'approveCancel'])->name('applications.approve-cancel');
-
-    // Print dokumen resmi PDF (QR SVG, anti-crash Dompdf)
-    Route::get('/documents/{document}/print-surat-pengantar', [DocumentPrintController::class, 'suratPengantar'])->name('documents.print.surat-pengantar');
-    Route::get('/applications/{application}/print-surat-tugas-dpl', [DocumentPrintController::class, 'suratTugasDpl'])->name('applications.print.surat-tugas-dpl');
+    Route::post('/applications/{application}/reject-cancel', [\App\Http\Controllers\ApplicationCancellationController::class, 'rejectCancel'])->name('applications.reject-cancel');
 });
 
 // =========================================================================
 // SPRINT 4: LAPORAN AKHIR MAGANG & PENDAFTARAN SIDANG (Mahasiswa)
 // =========================================================================
 Route::prefix('reports')->name('reports.')->middleware('auth')->group(function () {
-    Route::get('/', [InternshipReportController::class, 'index'])->name('index');
-    Route::post('/', [InternshipReportController::class, 'store'])->name('store');
+    Route::get('/', [InternshipReportController::class, 'index'])->middleware('role:mahasiswa')->name('index');
+    Route::post('/', [InternshipReportController::class, 'store'])->middleware('role:mahasiswa')->name('store');
     Route::get('/{report}/file', [InternshipReportController::class, 'downloadReport'])->name('download');
-    Route::post('/{report}/register-defense', [InternshipReportController::class, 'registerDefense'])->name('register-defense');
+    Route::post('/{report}/register-defense', [InternshipReportController::class, 'registerDefense'])->middleware('role:mahasiswa')->name('register-defense');
 });
 
 // =========================================================================
@@ -282,6 +288,7 @@ Route::prefix('tu')->name('tu.')->middleware(['auth', 'role:tu,koordinator,kapro
     Route::get('/student-detail/{user}', [TuController::class, 'studentDetail'])->name('student.detail');
     Route::get('/documents',           [TuController::class, 'documents'])->name('documents');
     Route::post('/documents/{document}/issue-cdc-letter', [TuController::class, 'issueCdcLetter'])->name('documents.issue-cdc-letter');
+    Route::post('/documents/{document}/reject', [TuController::class, 'rejectDocument'])->name('documents.reject');
     Route::get('/applications',        [TuController::class, 'applications'])->name('applications');
     Route::get('/export-students-csv', [TuController::class, 'exportStudentsCsv'])->name('students.export-csv');
     Route::get('/export-csv',          [TuController::class, 'exportStudentsCsv'])->name('export-students-csv');

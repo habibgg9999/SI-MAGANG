@@ -23,8 +23,9 @@ class UpdateApplicationStatusRequest extends FormRequest
             return false;
         }
 
-        // Celah 2: Otorisasi ketat - Hanya Ketua Kelompok bersangkutan atau Koordinator
-        return $user->isKoordinator() || $user->id === $application->group->leader_id;
+        // Otorisasi ketat: Hanya Koordinator yang berhak mengubah status pengajuan secara langsung.
+        // Mahasiswa wajib melalui alur resmi LOA/Penolakan atau Permintaan Pembatalan agar tidak membypass verifikasi.
+        return $user->isKoordinator();
     }
 
     /**

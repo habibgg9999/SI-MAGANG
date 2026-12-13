@@ -41,24 +41,42 @@ class NotificationController extends Controller
 
     public function markAllRead(): RedirectResponse
     {
+        // Jangan otomatis menandai undangan kelompok yang belum direspons agar tombol Terima/Tolak tetap tersedia
         AppNotification::where('user_id', Auth::id())
             ->whereNull('read_at')
+            ->where('type', '!=', 'group_invite')
             ->update(['read_at' => now()]);
 
-        return back()->with('success', 'Semua notifikasi ditandai sudah dibaca.');
+        return back()->with('success', 'Semua notifikasi (kecuali undangan kelompok tertunda) ditandai sudah dibaca.');
     }
 
     public function acceptInvite(AppNotification $notification): RedirectResponse
     {
-        if ($notification->user_id !== Auth::id() || $notification->type !== 'group_invite') {
+        $user = Auth::user();
+        if ($notification->user_id !== $user->id || $notification->type !== 'group_invite' || !$user->isMahasiswa()) {
             abort(403);
         }
 
+        // Cegah replay undangan yang sudah diterima atau ditolak sebelumnya
+        if ($notification->read_at !== null) {
+            return back()->with('error', 'Undangan kelompok ini sudah pernah diproses atau kedaluwarsa.');
+        }
+
         $groupId = (int) basename((string) parse_url((string) $notification->action_url, PHP_URL_PATH));
-        $group = \App\Models\Group::findOrFail($groupId);
+        $group = \App\Models\Group::find($groupId);
+
+        if (!$group || !$group->is_active) {
+            $notification->update(['read_at' => now()]);
+            return back()->with('error', 'Kelompok tujuan sudah tidak aktif atau tidak ditemukan.');
+        }
 
         try {
-            \App\Domain\GroupAggregate::for($group)->addMember(Auth::user());
+            if ($group->hasBlockingApplication()) {
+                $notification->update(['read_at' => now()]);
+                return back()->with('error', "Kelompok '{$group->name}' sudah memiliki pengajuan magang aktif sehingga tidak dapat menerima anggota baru.");
+            }
+
+            \App\Domain\GroupAggregate::for($group)->addMember($user);
             $notification->update(['read_at' => now()]);
 
             return redirect()->route('groups.show', $group)
@@ -73,6 +91,10 @@ class NotificationController extends Controller
     {
         if ($notification->user_id !== Auth::id() || $notification->type !== 'group_invite') {
             abort(403);
+        }
+
+        if ($notification->read_at !== null) {
+            return back()->with('error', 'Undangan kelompok ini sudah pernah diproses.');
         }
 
         $notification->update(['read_at' => now()]);

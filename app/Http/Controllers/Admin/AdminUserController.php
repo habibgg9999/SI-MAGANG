@@ -55,11 +55,13 @@ class AdminUserController extends Controller
             'username' => ['required', 'string', 'max:50', 'unique:users,username'],
             'role'     => ['required', 'in:' . implode(',', User::ROLES)],
             'password' => ['required', 'string', 'min:6'],
-            'nim'      => ['nullable', 'string', 'max:30'],
+            'nim'      => ['nullable', 'string', 'max:30', 'unique:users,nim'],
             'nip'      => ['nullable', 'string', 'max:30'],
             'prodi'    => ['nullable', 'string', 'max:100'],
             'jabatan'  => ['nullable', 'string', 'max:100'],
             'phone'    => ['nullable', 'string', 'max:20'],
+        ], [
+            'nim.unique' => 'NIM ini sudah terdaftar pada akun lain.',
         ]);
 
         $created = User::create([
@@ -68,8 +70,8 @@ class AdminUserController extends Controller
             'username'  => $validated['username'],
             'role'      => $validated['role'],
             'password'  => Hash::make($validated['password']),
-            'nim'       => $validated['nim'] ?? null,
-            'nip'       => $validated['nip'] ?? null,
+            'nim'       => !empty($validated['nim']) ? $validated['nim'] : null,
+            'nip'       => !empty($validated['nip']) ? $validated['nip'] : null,
             'prodi'     => $validated['prodi'] ?? null,
             'jabatan'   => $validated['jabatan'] ?? null,
             'phone'     => $validated['phone'] ?? null,
@@ -96,9 +98,29 @@ class AdminUserController extends Controller
             'username' => ['required', 'string', 'max:50', 'unique:users,username,' . $user->id],
             'role'     => ['required', 'in:' . implode(',', User::ROLES)],
             'prodi'    => ['nullable', 'string', 'max:100'],
-            'nim'      => ['nullable', 'string', 'max:30'],
+            'nim'      => ['nullable', 'string', 'max:30', 'unique:users,nim,' . $user->id],
+            'nip'      => ['nullable', 'string', 'max:30'],
+            'jabatan'  => ['nullable', 'string', 'max:100'],
             'phone'    => ['nullable', 'string', 'max:20'],
+        ], [
+            'nim.unique' => 'NIM ini sudah digunakan oleh pengguna lain.',
         ]);
+
+        // Cegah Koordinator menurunkan role dirinya sendiri (self-lockout)
+        if ($user->id === Auth::id() && $validated['role'] !== 'koordinator') {
+            return back()->withInput()->with('error', 'Anda tidak dapat mengubah role akun Koordinator milik Anda sendiri.');
+        }
+
+        $isMahasiswa = $validated['role'] === 'mahasiswa';
+        $nimValue = $isMahasiswa
+            ? ($request->has('nim') ? (filled($validated['nim'] ?? null) ? $validated['nim'] : null) : $user->nim)
+            : null;
+        $nipValue = !$isMahasiswa
+            ? ($request->has('nip') ? (filled($validated['nip'] ?? null) ? $validated['nip'] : null) : $user->nip)
+            : null;
+        $jabatanValue = $request->has('jabatan')
+            ? (filled($validated['jabatan'] ?? null) ? $validated['jabatan'] : null)
+            : $user->jabatan;
 
         $user->update([
             'name'     => $validated['name'],
@@ -106,8 +128,9 @@ class AdminUserController extends Controller
             'username' => $validated['username'],
             'role'     => $validated['role'],
             'prodi'    => $validated['prodi'] ?? null,
-            'nim'      => $validated['role'] === 'mahasiswa' ? ($validated['nim'] ?? null) : $user->nim,
-            'nip'      => $validated['role'] !== 'mahasiswa' ? ($validated['nim'] ?? $user->nip) : $user->nip,
+            'nim'      => $nimValue,
+            'nip'      => $nipValue,
+            'jabatan'  => $jabatanValue,
             'phone'    => $validated['phone'] ?? null,
         ]);
 
@@ -124,7 +147,15 @@ class AdminUserController extends Controller
         }
 
         $user->is_active = !$user->is_active;
+        if (!$user->is_active) {
+            $user->setRememberToken(Str::random(60));
+        }
         $user->save();
+
+        // Putus semua sesi aktif pengguna yang baru dinonaktifkan
+        if (!$user->is_active && \Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+            \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
 
         $statusLabel = $user->is_active ? 'diaktifkan' : 'dinonaktifkan';
         AdminAuditLog::record('user.toggled', "Akun {$user->name} {$statusLabel}.", $user);
@@ -140,6 +171,11 @@ class AdminUserController extends Controller
         $user->password = Hash::make($validated['new_password']);
         $user->setRememberToken(Str::random(60));
         $user->save();
+
+        // Putus semua sesi aktif pengguna setelah reset password oleh admin
+        if (\Illuminate\Support\Facades\Schema::hasTable('sessions')) {
+            \Illuminate\Support\Facades\DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
 
         AdminAuditLog::record('user.password_reset', "Mereset password akun {$user->name}.", $user);
         return back()->with('success', "Password untuk {$user->name} berhasil direset.");

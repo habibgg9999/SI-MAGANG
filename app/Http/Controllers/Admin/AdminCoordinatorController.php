@@ -27,8 +27,10 @@ class AdminCoordinatorController extends Controller
         // 1. STATISTIK UTAMA: Total mahasiswa vs mahasiswa yang sudah dapat tempat magang
         $totalStudents = User::where('role', 'mahasiswa')->count();
 
-        // Mahasiswa yang tergabung dalam kelompok berstatus 'diterima' atau 'selesai' pada suatu instansi
+        // Mahasiswa yang tergabung dalam kelompok aktif berstatus 'diterima' atau 'selesai' pada suatu instansi
         $placedStudents = GroupMember::where('status', 'aktif')
+            ->whereHas('user', fn ($q) => $q->where('role', 'mahasiswa'))
+            ->whereHas('group', fn ($q) => $q->where('is_active', true))
             ->whereIn('group_id', function ($query) {
                 $query->select('group_id')
                       ->from('internship_applications')
@@ -84,22 +86,18 @@ class AdminCoordinatorController extends Controller
             ->latest('loa_uploaded_at')
             ->get();
 
-        // Berkas kelompok (ketua) atau mahasiswa individu yang menunggu verifikasi koordinator
+        // Berkas kelompok (ketua) atau mahasiswa individu yang benar-benar sudah diajukan (status = submitted)
         $pendingDocuments = \App\Models\InitialStudentDocument::with([
                 'user.activeGroups.activeMembers.user.initialDocument',
                 'user.activeGroups.latestApplication.company',
+                'application.company',
             ])
-            ->where(function ($q) {
-                $q->where('status', 'submitted')
-                  ->orWhere(function ($q2) {
-                      $q2->where('status', 'draft')->whereNotNull('proposal_file');
-                  });
-            })
+            ->where('status', \App\Models\InitialStudentDocument::STATUS_SUBMITTED)
             ->latest()
             ->get()
             ->filter(function ($doc) {
-                $group = $doc->user?->currentActiveGroup();
-                return !$group || $group->leader_id === $doc->user_id;
+                $group = $doc->user?->activeGroups?->first();
+                return !$group || (int) $group->leader_id === (int) $doc->user_id;
             })
             ->values();
 
@@ -153,32 +151,58 @@ class AdminCoordinatorController extends Controller
      */
     public function approveRequest(CompanyRequest $companyRequest): RedirectResponse
     {
-        if ($companyRequest->status !== 'pending') {
-            return back()->with('error', 'Usulan instansi ini sudah pernah ditinjau sebelumnya.');
-        }
+        $approved = DB::transaction(function () use ($companyRequest) {
+            $lockedRequest = CompanyRequest::where('id', $companyRequest->id)->lockForUpdate()->firstOrFail();
 
-        DB::transaction(function () use ($companyRequest) {
-            $companyRequest->update([
-                'status' => 'approved',
+            if ($lockedRequest->status !== 'pending') {
+                return 'already_reviewed';
+            }
+
+            if (Company::whereRaw('LOWER(name) = ?', [mb_strtolower(trim($lockedRequest->name))])->exists()) {
+                return 'duplicate_company';
+            }
+
+            $lockedRequest->update([
+                'status'      => 'approved',
                 'reviewed_by' => Auth::id(),
                 'reviewed_at' => now(),
             ]);
 
             // Otomatis masukkan ke katalog companies aktif
             Company::create([
-                'name'           => $companyRequest->name,
-                'address'        => $companyRequest->address,
-                'type'           => $companyRequest->type ?? 'swasta',
-                'field'          => $companyRequest->field,
-                'city'           => $companyRequest->city,
-                'quota'          => $companyRequest->quota_estimate ?? 2,
-                'contact_person' => $companyRequest->pic_name ?: $companyRequest->contact_person,
-                'contact_phone'  => $companyRequest->pic_phone,
+                'name'           => $lockedRequest->name,
+                'address'        => $lockedRequest->address,
+                'type'           => $lockedRequest->type ?? 'swasta',
+                'field'          => $lockedRequest->field,
+                'city'           => $lockedRequest->city,
+                'quota'          => $lockedRequest->quota_estimate ?? 2,
+                'contact_person' => $lockedRequest->pic_name ?: $lockedRequest->contact_person,
+                'contact_phone'  => $lockedRequest->pic_phone,
                 'is_active'      => true,
                 'is_approved'    => true,
-                'requested_by'   => $companyRequest->requested_by,
+                'requested_by'   => $lockedRequest->requested_by,
             ]);
-        });
+
+            return 'ok';
+        }, 5);
+
+        if ($approved === 'already_reviewed') {
+            return back()->with('error', 'Usulan instansi ini sudah pernah ditinjau sebelumnya.');
+        }
+
+        if ($approved === 'duplicate_company') {
+            return back()->with('error', "Instansi dengan nama '{$companyRequest->name}' sudah terdaftar di katalog instansi.");
+        }
+
+        if ($companyRequest->requested_by) {
+            \App\Models\AppNotification::notifyUser(
+                (int) $companyRequest->requested_by,
+                'Usulan Instansi Mitra Disetujui',
+                "Usulan instansi '{$companyRequest->name}' telah disetujui Koordinator dan kini tersedia di Radar Kuota.",
+                'success',
+                route('companies.index')
+            );
+        }
 
         return back()->with('success', "Usulan instansi '{$companyRequest->name}' berhasil disetujui dan telah masuk ke katalog instansi aktif!");
     }
@@ -188,6 +212,10 @@ class AdminCoordinatorController extends Controller
      */
     public function rejectRequest(Request $request, CompanyRequest $companyRequest): RedirectResponse
     {
+        if ($companyRequest->status !== 'pending') {
+            return back()->with('error', 'Usulan instansi ini sudah pernah ditinjau sebelumnya.');
+        }
+
         $validated = $request->validate([
             'reject_reason' => ['required', 'string', 'min:3', 'max:500'],
         ], [
@@ -201,6 +229,16 @@ class AdminCoordinatorController extends Controller
             'reviewed_by' => Auth::id(),
             'reviewed_at' => now(),
         ]);
+
+        if ($companyRequest->requested_by) {
+            \App\Models\AppNotification::notifyUser(
+                (int) $companyRequest->requested_by,
+                'Usulan Instansi Mitra Ditolak',
+                "Usulan instansi '{$companyRequest->name}' ditolak Koordinator. Alasan: {$validated['reject_reason']}",
+                'warning',
+                route('company-requests.index')
+            );
+        }
 
         return back()->with('success', "Usulan instansi '{$companyRequest->name}' ditolak. Alasan telah dicatat dan dapat dilihat mahasiswa.");
     }
@@ -275,7 +313,7 @@ class AdminCoordinatorController extends Controller
                     $peranKelompok = $group->leader_id === $mhs->id ? 'Ketua Kelompok' : 'Anggota';
                 }
 
-                fputcsv($handle, [
+                fputcsv($handle, \App\Helpers\ExportSanitizer::row([
                     $no++,
                     $mhs->nim ?? '-',
                     $mhs->name,
@@ -291,7 +329,7 @@ class AdminCoordinatorController extends Controller
                     $company ? $company->city : '-',
                     $statusMagang,
                     $tglMagang,
-                ], ';');
+                ]), ';');
             }
 
             fclose($handle);

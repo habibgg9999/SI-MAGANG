@@ -104,7 +104,7 @@ class Company extends Model
         return $query
             ->select('companies.*')
             ->selectSub(function ($sub) use ($activePeriod) {
-                $sub->selectRaw('COALESCE(COUNT(gm.id), 0)')
+                $sub->selectRaw('COALESCE(COUNT(DISTINCT gm.id), 0)')
                     ->from('group_members as gm')
                     ->join('internship_applications as ia', 'ia.group_id', '=', 'gm.group_id')
                     ->whereColumn('ia.company_id', 'companies.id')
@@ -112,7 +112,7 @@ class Company extends Model
                 self::applyAcceptedQuotaStatusFilter($sub, $activePeriod, 'ia');
             }, 'accepted_members_count')
             ->selectSub(function ($sub) {
-                $sub->selectRaw('COALESCE(COUNT(gm.id), 0)')
+                $sub->selectRaw('COALESCE(COUNT(DISTINCT gm.id), 0)')
                     ->from('group_members as gm')
                     ->join('internship_applications as ia', 'ia.group_id', '=', 'gm.group_id')
                     ->whereColumn('ia.company_id', 'companies.id')
@@ -158,6 +158,24 @@ class Company extends Model
     }
 
     /**
+     * Hitung total mahasiswa aktif yang menempati kuota instansi saat ini
+     * ('diterima' atau 'selesai' dalam periode aktif). Single source of truth untuk semua modul.
+     */
+    public static function countActiveQuotaMembers(int $companyId): int
+    {
+        $activePeriod = InternshipPeriod::currentActive();
+
+        return (int) GroupMember::where('status', 'aktif')
+            ->whereIn('group_id', function ($query) use ($companyId, $activePeriod) {
+                $query->select('ia.group_id')
+                    ->from('internship_applications as ia')
+                    ->where('ia.company_id', $companyId);
+                self::applyAcceptedQuotaStatusFilter($query, $activePeriod, 'ia');
+            })
+            ->count();
+    }
+
+    /**
      * Hitung jumlah mahasiswa dari kelompok yang status pengajuannya 'diterima'
      * atau 'selesai' dalam periode berjalan.
      */
@@ -167,23 +185,14 @@ class Company extends Model
             return (int) $this->attributes['accepted_members_count'];
         }
 
-        $activePeriod = InternshipPeriod::currentActive();
-
-        return (int) GroupMember::where('status', 'aktif')
-            ->whereIn('group_id', function ($query) use ($activePeriod) {
-                $query->select('ia.group_id')
-                    ->from('internship_applications as ia')
-                    ->where('ia.company_id', $this->id);
-                self::applyAcceptedQuotaStatusFilter($query, $activePeriod, 'ia');
-            })
-            ->count();
+        return self::countActiveQuotaMembers($this->id);
     }
 
     /**
      * Helper terpadu untuk menghitung status penempatan aktif ('diterima')
      * serta 'selesai' pada periode berjalan.
      */
-    private static function applyAcceptedQuotaStatusFilter($query, ?InternshipPeriod $activePeriod, string $prefix = 'ia'): void
+    public static function applyAcceptedQuotaStatusFilter($query, ?InternshipPeriod $activePeriod, string $prefix = 'ia'): void
     {
         $query->where(function ($statusQ) use ($activePeriod, $prefix) {
             $statusQ->where("{$prefix}.status", 'diterima')
@@ -235,7 +244,7 @@ class Company extends Model
     public function getQuotaPercentageAttribute(): float
     {
         if ($this->quota <= 0) {
-            return $this->accepted_members_count > 0 ? 100.0 : 0.0;
+            return 100.0;
         }
 
         $pct = ($this->accepted_members_count / $this->quota) * 100;

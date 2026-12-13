@@ -74,8 +74,8 @@ class AdminCompanyController extends Controller
             'address' => $validated['address'] ?? null,
             'contact_person' => $validated['contact_person'] ?? null,
             'contact_phone' => $validated['contact_phone'] ?? null,
-            'is_active' => $request->boolean('is_active', true),
-            'is_approved' => $request->boolean('is_approved', true),
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
+            'is_approved' => $request->has('is_approved') ? $request->boolean('is_approved') : true,
             'requested_by' => null,
         ]);
 
@@ -97,17 +97,21 @@ class AdminCompanyController extends Controller
      */
     public function update(Request $request, Company $company): RedirectResponse
     {
+        $minQuota = max(0, (int) $company->accepted_members_count);
+
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:150', 'unique:companies,name,' . $company->id],
             'type' => ['required', 'in:pemerintah,swasta,BUMN,NGO'],
-            'quota' => ['required', 'integer', 'min:0', 'max:100'],
+            'quota' => ['required', 'integer', "min:{$minQuota}", 'max:100'],
             'field' => ['nullable', 'string', 'max:100'],
             'city' => ['nullable', 'string', 'max:100'],
             'address' => ['nullable', 'string', 'max:500'],
             'contact_person' => ['nullable', 'string', 'max:100'],
             'contact_phone' => ['nullable', 'string', 'max:25'],
-            'is_active' => ['boolean'],
-            'is_approved' => ['boolean'],
+            'is_active' => ['nullable', 'boolean'],
+            'is_approved' => ['nullable', 'boolean'],
+        ], [
+            'quota.min' => "Kuota tidak dapat diturunkan di bawah jumlah mahasiswa yang sudah diterima ({$minQuota} orang).",
         ]);
 
         $company->update([
@@ -119,8 +123,8 @@ class AdminCompanyController extends Controller
             'address' => $validated['address'] ?? null,
             'contact_person' => $validated['contact_person'] ?? null,
             'contact_phone' => $validated['contact_phone'] ?? null,
-            'is_active' => $request->boolean('is_active', true),
-            'is_approved' => $request->boolean('is_approved', true),
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $company->is_active,
+            'is_approved' => $request->has('is_approved') ? $request->boolean('is_approved') : $company->is_approved,
         ]);
 
         return redirect()->route('admin.companies.index')
@@ -128,13 +132,13 @@ class AdminCompanyController extends Controller
     }
 
     /**
-     * Hapus instansi.
+     * Hapus instansi (hanya jika tidak memiliki riwayat pengajuan aktif/selesai maupun pengaduan darurat).
      */
     public function destroy(Company $company): RedirectResponse
     {
-        // Cek apakah ada permohonan magang aktif
-        if ($company->applications()->whereIn('status', ['menunggu', 'diterima'])->exists()) {
-            return back()->with('error', "Instansi '{$company->name}' tidak dapat dihapus karena masih memiliki riwayat kelompok pendaftar berstatus aktif/diterima. Anda dapat menonaktifkan status aktifnya saja.");
+        if ($company->applications()->whereIn('status', ['menunggu', 'diterima', 'selesai'])->exists()
+            || $company->emergencyComplaints()->exists()) {
+            return back()->with('error', "Instansi '{$company->name}' tidak dapat dihapus karena memiliki riwayat magang (aktif/selesai) atau laporan darurat. Gunakan tombol nonaktifkan agar arsip akademik tetap terjaga.");
         }
 
         $name = $company->name;

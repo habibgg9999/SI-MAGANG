@@ -41,16 +41,15 @@ return new class extends Migration
          */
         $driver = DB::getDriverName();
 
-        if ($driver === 'sqlite') {
-            // SQLite: cukup ubah existing rows — kolom `role` sudah string,
-            // Laravel enum di SQLite = VARCHAR. Tambah nilai baru langsung bisa.
-            // Tidak perlu alter; nilai enum baru akan diterima oleh DB.
-            // Kita hanya perlu memastikan model PHP menerima nilai baru.
-        } else {
-            // MySQL / PostgreSQL — ubah enum secara eksplisit
+        if ($driver === 'mysql' || $driver === 'mariadb') {
             DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM(
                 'mahasiswa','koordinator','cdc','dpl','mentor_mitra','tu','kaprodi'
             ) NOT NULL DEFAULT 'mahasiswa'");
+        } else {
+            // SQLite & PostgreSQL: ubah kolom role menjadi VARCHAR(30) bebas CHECK constraint enum lama
+            Schema::table('users', function (Blueprint $table) {
+                $table->string('role', 30)->default('mahasiswa')->change();
+            });
         }
     }
 

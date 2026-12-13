@@ -20,11 +20,20 @@
 </style>
 </head>
 <body>
+@php
+  $pdfLogoPath = public_path('images/logo-si-magang.svg');
+  $pdfLogoB64 = file_exists($pdfLogoPath) ? base64_encode(file_get_contents($pdfLogoPath)) : null;
+@endphp
 <table class="kop">
   <tr>
+    @if($pdfLogoB64)
+      <td style="width: 68px; padding-right: 12px;">
+        <img src="data:image/svg+xml;base64,{{ $pdfLogoB64 }}" alt="SI-MAGANG" style="width:58px;height:42px;">
+      </td>
+    @endif
     <td>
-      <div class="nama-kampus">Tata Usaha Jurusan Teknologi Informasi</div>
-      <div class="alamat">Politeknik Negeri Lhokseumawe &bull; Sistem Informasi Magang (SI-MAGANG)</div>
+      <div class="nama-kampus">Tata Usaha {{ config('app.institution_department', 'Jurusan Teknologi Informasi dan Komputer') }}</div>
+      <div class="alamat">{{ config('app.institution_name', 'Politeknik Negeri Lhokseumawe') }} &bull; Sistem Informasi Magang (SI-MAGANG)</div>
     </td>
   </tr>
 </table>

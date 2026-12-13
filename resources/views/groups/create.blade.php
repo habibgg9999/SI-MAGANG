@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Buat Kelompok Baru')
+@section('suppress_global_errors', true)
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -60,9 +61,9 @@
                             </label>
                             <input type="text"
                                    name="name"
-                                   value="{{ old('name', 'Tim Lentera') }}"
+                                   value="{{ old('name') }}"
                                    required
-                                   placeholder="Masukkan nama kelompok..."
+                                   placeholder="Contoh: Tim Lentera"
                                    class="w-full text-xs sm:text-sm bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
                         </div>
 
@@ -97,45 +98,12 @@
 
                     <div class="space-y-1.5">
                         <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                            Deskripsi kelompok
+                            Deskripsi &amp; fokus magang kelompok
                         </label>
                         <textarea name="description"
                                   rows="3"
-                                  placeholder="Jelaskan fokus atau preferensi proyek magang tim..."
-                                  class="w-full text-xs sm:text-sm bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl p-3.5 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">{{ old('description', 'Tim yang berfokus pada pengembangan sistem informasi dan pengalaman pengguna untuk layanan publik.') }}</textarea>
-                    </div>
-
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-                                Bidang magang <span class="text-rose-500">*</span> <span class="text-slate-400 font-normal normal-case">(pilih 1+)</span>
-                            </label>
-                            <div class="grid grid-cols-2 gap-1.5">
-                                @foreach(['Sistem Informasi', 'Web Development', 'Jaringan Komputer', 'Multimedia & Desain', 'Mobile Development', 'Keamanan Siber'] as $opt)
-                                    <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-indigo-50/50 has-checked:border-indigo-500 has-checked:bg-indigo-50/60 cursor-pointer text-xs text-slate-700 transition-colors">
-                                        <input type="checkbox" name="fields[]" value="{{ $opt }}" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                        <span class="truncate">{{ $opt }}</span>
-                                    </label>
-                                @endforeach
-                                <label class="col-span-2 flex items-center gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-indigo-50/50 cursor-pointer text-xs text-slate-700 transition-colors">
-                                    <input type="checkbox" id="other-field-toggle" onchange="document.getElementById('other-field-input').classList.toggle('hidden', !this.checked)" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500">
-                                    <span>Dan lainnya</span>
-                                </label>
-                            </div>
-                            <input type="text" id="other-field-input" name="other_field" placeholder="Tuliskan bidang magang lainnya..."
-                                   class="hidden mt-2 w-full text-xs bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
-                        </div>
-
-                        <div class="space-y-1.5">
-                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                                Periode magang <span class="text-rose-500">*</span>
-                            </label>
-                            <select name="period"
-                                    class="w-full text-xs sm:text-sm bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 cursor-pointer focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
-                                <option value="Januari – Maret 2027">Januari &ndash; Maret 2027</option>
-                                <option value="Juli – September 2027">Juli &ndash; September 2027</option>
-                            </select>
-                        </div>
+                                  placeholder="Contoh: Tim yang berfokus pada pengembangan sistem informasi, web development, atau jaringan komputer..."
+                                  class="w-full text-xs sm:text-sm bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl p-3.5 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">{{ old('description') }}</textarea>
                     </div>
                 </div>
 

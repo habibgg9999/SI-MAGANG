@@ -8,6 +8,7 @@
     $isFull = $group->isFull();
     $isOpen = $group->is_open && !$isFull;
     $latestApp = $group->latestApplication;
+    $canViewPrivate = $isMember || ($currentUser && !$currentUser->isMahasiswa());
 @endphp
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -43,7 +44,7 @@
                 <span>Buka Forum Tim</span>
             </a>
 
-            @if($isLeader && !$isFull)
+            @if($isLeader && !$isFull && !$group->hasBlockingApplication())
                 <button type="button"
                         onclick="document.getElementById('inviteMemberSection')?.scrollIntoView({ behavior: 'smooth' })"
                         class="inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition-all whitespace-nowrap shrink-0">
@@ -88,7 +89,12 @@
             @if($latestApp)
                 <div class="text-left lg:text-right">
                     <span class="text-[11px] text-slate-400 block font-medium">Status Pengajuan Mitra</span>
-                    @if($latestApp->status === 'diterima')
+                    @if($latestApp->status === 'selesai')
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 mt-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                            <span>Magang Selesai</span>
+                        </span>
+                    @elseif($latestApp->status === 'diterima')
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 mt-1">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                             <span>Diterima Mitra</span>
@@ -97,6 +103,11 @@
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 mt-1">
                             <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                             <span>Pengajuan Ditolak</span>
+                        </span>
+                    @elseif($latestApp->status === 'dibatalkan')
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-300 mt-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
+                            <span>Pengajuan Dibatalkan</span>
                         </span>
                     @else
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20 mt-1">
@@ -169,11 +180,27 @@
                                 </button>
                             </form>
                         @endif
+                        @if($isLeader && !$group->hasBlockingApplication())
+                            <form action="{{ route('groups.dissolve', $group) }}" method="POST"
+                                  data-confirm="Yakin ingin membubarkan kelompok {{ $group->name }}? Seluruh anggota akan dilepas."
+                                  class="inline">
+                                @csrf
+                                <button type="submit"
+                                        class="px-3 py-1 rounded-full text-xs font-semibold ring-1 ring-inset ring-rose-600/25 bg-rose-50 text-rose-700 hover:bg-rose-100 transition-colors">
+                                    Bubarkan Kelompok
+                                </button>
+                            </form>
+                        @endif
                     </div>
                 </div>
 
-                <!-- Form Tambah Anggota -->
-                @if($isLeader && !$isFull)
+                <!-- Form Tambah Anggota (terkunci saat pengajuan aktif: Menunggu/Diterima/Selesai) -->
+                @if($group->hasBlockingApplication())
+                    <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80 text-xs text-slate-600 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-slate-400 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                        <span>Susunan anggota terkunci selama pengajuan magang sedang diproses/aktif demi konsistensi surat resmi dan kuota instansi.</span>
+                    </div>
+                @elseif($isLeader && !$isFull)
                     <div id="inviteMemberSection" class="p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-2.5">
                         <span class="text-xs font-semibold text-slate-800 block">Tambah / Undang Anggota Baru (1 Prodi &amp; Angkatan)</span>
                         @if($availableStudents->isNotEmpty())
@@ -235,22 +262,38 @@
                                         @endif
                                     </div>
                                     <p class="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                                        NIM: <span class="font-mono font-semibold text-slate-700">{{ $u?->nim ?? '-' }}</span> &bull; {{ $u?->prodi ?? '-' }} &bull; Angkatan {{ $u?->angkatan ?? '-' }}
+                                        @if($canViewPrivate)
+                                            NIM: <span class="font-mono font-semibold text-slate-700">{{ $u?->nim ?? '-' }}</span> &bull;
+                                        @endif
+                                        {{ $u?->prodi ?? '-' }} &bull; Angkatan {{ $u?->angkatan ?? '-' }}
                                     </p>
                                 </div>
                             </div>
 
-                            <div class="flex items-center gap-3 shrink-0">
+                            <div class="flex flex-wrap items-center justify-end gap-2 shrink-0">
                                 <span class="hidden sm:inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
                                     <span>Aktif</span>
                                 </span>
 
-                                @if(!$isLeaderRow && ($isLeader || ($currentUser && $currentUser->id === $gm->user_id)) && $u)
-                                    <form action="{{ route('groups.members.remove', [$group, $u]) }}" method="POST" onsubmit="return confirm('Keluarkan anggota ini dari kelompok?');" class="inline">
+                                @if(!$isLeaderRow && !$group->hasBlockingApplication() && $isLeader && $u)
+                                    <form action="{{ route('groups.transfer-leader', [$group, $u]) }}" method="POST"
+                                          data-confirm="Alihkan jabatan Ketua Kelompok kepada {{ $u->name }}?"
+                                          class="inline">
+                                        @csrf
+                                        <button type="submit" class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-indigo-50/70 text-xs text-indigo-700 hover:bg-indigo-100 font-semibold transition-colors whitespace-nowrap">
+                                            Jadikan Ketua
+                                        </button>
+                                    </form>
+                                @endif
+
+                                @if(!$isLeaderRow && !$group->hasBlockingApplication() && ($isLeader || ($currentUser && $currentUser->id === $gm->user_id)) && $u)
+                                    <form action="{{ route('groups.members.remove', [$group, $u]) }}" method="POST"
+                                          data-confirm="{{ $currentUser && $currentUser->id === $gm->user_id ? 'Keluar dari kelompok ' . $group->name . '?' : 'Keluarkan ' . $u->name . ' dari kelompok?' }}"
+                                          class="inline">
                                         @csrf
                                         @method('DELETE')
-                                        <button type="submit" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-white text-xs text-rose-600 hover:bg-rose-50 font-semibold transition-colors">
+                                        <button type="submit" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-white text-xs text-rose-600 hover:bg-rose-50 font-semibold transition-colors whitespace-nowrap">
                                             {{ $currentUser && $currentUser->id === $gm->user_id ? 'Keluar' : 'Keluarkan' }}
                                         </button>
                                     </form>
@@ -297,17 +340,19 @@
                                     Lihat Radar Mitra
                                 </a>
                             @endif
-                            @if(($isLeader || ($currentUser && $currentUser->isKoordinator())) && $latestApp->status === 'menunggu')
+                            @if($currentUser && $currentUser->isKoordinator() && $latestApp->status === 'menunggu')
                                 <button type="button"
-                                        onclick="openUpdateStatusModal({{ $latestApp->id }}, '{{ addslashes($latestApp->company?->name ?? 'Instansi') }}')"
-                                        class="px-3.5 py-1.5 rounded-xl bg-slate-900 hover:bg-indigo-600 text-white text-xs font-semibold transition-colors">
-                                    Update Status
+                                        data-app-id="{{ $latestApp->id }}"
+                                        data-company-name="{{ $latestApp->company?->name ?? 'Instansi' }}"
+                                        onclick="openUpdateStatusModal(this.dataset.appId, this.dataset.companyName)"
+                                        class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-2xs transition-colors">
+                                    Update Status (Koordinator)
                                 </button>
                             @endif
                         </div>
                     </div>
 
-                    @if($latestApp->statusLogs->isNotEmpty())
+                    @if($canViewPrivate && $latestApp->statusLogs->isNotEmpty())
                         <div class="pt-3 border-t border-slate-100 space-y-3">
                             <span class="text-xs font-bold text-slate-700 block">Riwayat Audit Perubahan Status</span>
                             <ol class="relative border-l border-slate-200 ml-2.5 space-y-4">
@@ -354,17 +399,20 @@
             <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] space-y-4">
                 <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
                     <h3 class="font-semibold text-slate-900 text-base tracking-normal">Dokumen pengajuan</h3>
-                    <a href="{{ route('documents.upload') }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1">
-                        <span>Kelola Berkas</span>
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
-                    </a>
+                    @if($isMember)
+                        <a href="{{ route('documents.upload') }}" class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1">
+                            <span>Kelola Berkas</span>
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                        </a>
+                    @endif
                 </div>
 
+                @if($canViewPrivate)
                 @php
                     $doc = \App\Models\InitialStudentDocument::where('user_id', $group->leader_id)->latest()->first();
                     $hasProposal = !empty($doc?->proposal_file);
-                    $hasTuLetter = !empty($doc?->tu_letter_path);
-                    $hasIntro = !empty($doc?->introduction_letter_path);
+                    $hasTuLetter = !empty($doc?->tu_letter_path) && !empty($doc?->tu_letter_issued_at);
+                    $hasIntro = $doc?->status === \App\Models\InitialStudentDocument::STATUS_APPROVED_CDC && !empty($doc?->introduction_letter_path);
                     $hasCv = !empty($doc?->cv_file);
                 @endphp
 
@@ -428,16 +476,27 @@
 
                 @if($isLeader && $latestApp && in_array($latestApp->status, ['menunggu', 'diterima']))
                     <div class="pt-3 border-t border-slate-100">
-                        <a href="{{ route('applications.loa.form', $latestApp) }}"
-                           class="w-full h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center shadow-xs transition-colors whitespace-nowrap">
-                            Unggah Hasil Instansi (LoA / Penolakan)
-                        </a>
+                        @if($latestApp->status === 'diterima' || $hasIntro)
+                            <a href="{{ route('applications.loa.form', $latestApp) }}"
+                               class="w-full h-10 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold flex items-center justify-center shadow-xs transition-colors whitespace-nowrap">
+                                {{ $latestApp->status === 'diterima' ? 'Perbarui LoA & Data Mentor' : 'Unggah Hasil Instansi (LoA / Penolakan)' }}
+                            </a>
+                        @else
+                            <div class="p-3 rounded-xl bg-amber-50/80 ring-1 ring-inset ring-amber-600/20 text-[11px] text-amber-800 leading-relaxed">
+                                Unggah LoA / Bukti Penolakan instansi akan terbuka otomatis setelah <strong>Surat Permohonan Magang (CDC)</strong> terbit.
+                            </div>
+                        @endif
                     </div>
                 @endif
 
                 <p class="text-[11px] text-slate-400 pt-2 border-t border-slate-100">
                     Berkas dikunci otomatis selama proses verifikasi Koordinator Magang Program Studi, Admin Tata Usaha (TU), dan Career Development Center (CDC).
                 </p>
+                @else
+                    <div class="p-4 rounded-xl bg-slate-50/70 border border-slate-200/70 text-xs text-slate-600 leading-relaxed">
+                        Berkas administrasi, NIM anggota, dan log verifikasi bersifat privat dan hanya dapat dilihat oleh anggota kelompok serta staf akademik terkait.
+                    </div>
+                @endif
             </div>
 
             <div class="bg-indigo-50/70 ring-1 ring-inset ring-indigo-600/15 rounded-2xl p-5 space-y-2">

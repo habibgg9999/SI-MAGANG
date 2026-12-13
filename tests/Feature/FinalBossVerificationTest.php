@@ -263,6 +263,15 @@ class FinalBossVerificationTest extends TestCase
             'is_approved'    => true,
         ]);
 
+        \App\Models\InitialStudentDocument::create([
+            'user_id'        => $leader->id,
+            'krs_file'       => 'documents/fb_krs.pdf',
+            'cv_file'        => 'documents/fb_cv.pdf',
+            'ukt_proof_file' => 'documents/fb_ukt.pdf',
+            'proposal_file'  => 'documents/fb_prop.pdf',
+            'status'         => \App\Models\InitialStudentDocument::STATUS_DRAFT,
+        ]);
+
         // 1. Pengajuan pertama ke Telkom -> BERHASIL
         $firstApply = $this->actingAs($leader)->post(route('applications.store'), [
             'group_id'   => $group->id,

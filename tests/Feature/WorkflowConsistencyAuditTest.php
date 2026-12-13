@@ -83,6 +83,15 @@ class WorkflowConsistencyAuditTest extends TestCase
             ->assertStatus(200)
             ->assertSee('Rekrutmen Post ApplyMenunggu');
 
+        \App\Models\InitialStudentDocument::create([
+            'user_id'        => $leaderA->id,
+            'krs_file'       => 'documents/wca_krs.pdf',
+            'cv_file'        => 'documents/wca_cv.pdf',
+            'ukt_proof_file' => 'documents/wca_ukt.pdf',
+            'proposal_file'  => 'documents/wca_prop.pdf',
+            'status'         => \App\Models\InitialStudentDocument::STATUS_DRAFT,
+        ]);
+
         // 1. Saat submitApplication -> menunggu: is_open & forum otomatis tertutup
         $this->actingAs($leaderA)
             ->post(route('companies.apply', $company), [
@@ -612,9 +621,12 @@ class WorkflowConsistencyAuditTest extends TestCase
         ]);
 
         $doc = \App\Models\InitialStudentDocument::create([
-            'user_id'       => $leader->id,
-            'proposal_file' => 'documents/test_tu.pdf',
-            'status'        => \App\Models\InitialStudentDocument::STATUS_SUBMITTED,
+            'user_id'        => $leader->id,
+            'krs_file'       => 'documents/test_tu_krs.pdf',
+            'cv_file'        => 'documents/test_tu_cv.pdf',
+            'ukt_proof_file' => 'documents/test_tu_ukt.pdf',
+            'proposal_file'  => 'documents/test_tu.pdf',
+            'status'         => \App\Models\InitialStudentDocument::STATUS_SUBMITTED,
         ]);
 
         // Koordinator memverifikasi -> anggota non-ketua juga ternotifikasi dan melihat banner progres

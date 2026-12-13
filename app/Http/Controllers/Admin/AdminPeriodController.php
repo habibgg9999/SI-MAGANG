@@ -22,33 +22,39 @@ class AdminPeriodController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        $endRules = ['nullable', 'date'];
+        if ($request->filled('internship_start')) {
+            $endRules[] = 'after_or_equal:internship_start';
+        }
+
         $validated = $request->validate([
             'name'               => ['required', 'string', 'max:150'],
             'academic_year'      => ['nullable', 'string', 'max:30'],
             'registration_start' => ['required', 'date'],
             'registration_end'   => ['required', 'date', 'after_or_equal:registration_start'],
             'internship_start'   => ['nullable', 'date'],
-            'internship_end'     => ['nullable', 'date', 'after_or_equal:internship_start'],
-            'min_sks'            => ['required', 'integer', 'min:0', 'max:160'],
+            'internship_end'     => $endRules,
             'min_semester'       => ['required', 'integer', 'min:1', 'max:14'],
             'is_active'          => ['nullable', 'boolean'],
         ]);
 
-        if ($request->boolean('is_active')) {
-            InternshipPeriod::query()->update(['is_active' => false]);
-        }
+        $period = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $validated) {
+            if ($request->boolean('is_active')) {
+                InternshipPeriod::query()->update(['is_active' => false]);
+            }
 
-        $period = InternshipPeriod::create([
-            'name'               => $validated['name'],
-            'academic_year'      => $validated['academic_year'] ?? null,
-            'registration_start' => $validated['registration_start'],
-            'registration_end'   => $validated['registration_end'],
-            'internship_start'   => $validated['internship_start'] ?? null,
-            'internship_end'     => $validated['internship_end'] ?? null,
-            'min_sks'            => $validated['min_sks'],
-            'min_semester'       => $validated['min_semester'],
-            'is_active'          => $request->boolean('is_active'),
-        ]);
+            return InternshipPeriod::create([
+                'name'               => $validated['name'],
+                'academic_year'      => $validated['academic_year'] ?? null,
+                'registration_start' => $validated['registration_start'],
+                'registration_end'   => $validated['registration_end'],
+                'internship_start'   => $validated['internship_start'] ?? null,
+                'internship_end'     => $validated['internship_end'] ?? null,
+                'min_sks'            => 0,
+                'min_semester'       => $validated['min_semester'],
+                'is_active'          => $request->boolean('is_active'),
+            ]);
+        }, 5);
 
         AdminAuditLog::record('period.created', "Menambahkan periode magang '{$period->name}'.", $period);
 
@@ -58,8 +64,10 @@ class AdminPeriodController extends Controller
 
     public function activate(InternshipPeriod $period): RedirectResponse
     {
-        InternshipPeriod::query()->update(['is_active' => false]);
-        $period->update(['is_active' => true]);
+        \Illuminate\Support\Facades\DB::transaction(function () use ($period) {
+            InternshipPeriod::query()->update(['is_active' => false]);
+            $period->update(['is_active' => true]);
+        }, 5);
 
         AdminAuditLog::record('period.activated', "Mengaktifkan periode magang '{$period->name}'.", $period);
 

@@ -43,16 +43,32 @@ class DocumentPrintController extends Controller
             return back()->with('error', 'Surat pengantar hanya tersedia setelah disetujui CDC.');
         }
 
-        $student      = $document->student;
-        $activeGroup  = $student?->currentActiveGroup();
+        $student = $document->student;
+        if (!$student) {
+            abort(404, 'Data mahasiswa pemilik dokumen tidak ditemukan.');
+        }
+
+        $activeGroup  = $student->currentActiveGroup();
         $groupMembers = $activeGroup
             ? $activeGroup->activeMembers()->with('user')->get()->pluck('user')->filter()
                 ->sortByDesc(fn ($member) => (int) $member->id === (int) $student->id)
                 ->values()
-            : collect();
-        $companyName  = $activeGroup?->latestApplication?->company?->name ?? 'Instansi / Perusahaan Mitra';
-        $verifyCode   = Str::upper(Str::random(12));
-        $verifyUrl    = url("/verify-letter/{$verifyCode}");
+            : collect([$student]);
+        $companyName  = $document->application?->company?->name
+            ?? $activeGroup?->latestApplication?->company?->name
+            ?? 'Instansi / Perusahaan Mitra';
+
+        // Gunakan catatan verifikasi eksisting untuk dokumen ini agar GET preview tidak membuat kode ganda
+        $existingVerif = DocumentVerification::where('document_type', 'surat_pengantar')
+            ->where('user_id', $student->id)
+            ->where('company_name', $companyName)
+            ->latest('id')
+            ->first();
+
+        $verifyCode     = $existingVerif?->verification_code ?? Str::upper(Str::random(12));
+        $documentNumber = $existingVerif?->document_number ?? ('SPM/CDC/' . now()->format('Ymd') . '/' . ($student->nim ?: $document->id));
+        $signatoryTitle = $existingVerif?->signatory_title ?? (Auth::user()->jabatan ?: (Auth::user()->isCdc() ? 'Staff CDC Kampus' : 'Koordinator Program Magang'));
+        $verifyUrl      = url("/verify-letter/{$verifyCode}");
 
         // QR SVG Base64 — tidak butuh ext-gd
         $qrCode = QrCodeService::svgBase64($verifyUrl, 95);
@@ -62,34 +78,38 @@ class DocumentPrintController extends Controller
             'document'       => $document,
             'companyName'    => $companyName,
             'groupMembers'   => $groupMembers,
+            'documentNumber' => $documentNumber,
+            'signatoryTitle' => $signatoryTitle,
             'verifyCode'     => $verifyCode,
             'verifyUrl'      => $verifyUrl,
             'qrCode'         => $qrCode,
-            'issuedAt'       => now()->translatedFormat('d F Y'),
-            'issuedBy'       => Auth::user()->name,
-            'kota'           => config('app.kota_kampus', 'Kota Kampus'),
-            'nipCoordinator' => Auth::user()->nip ?? null,
+            'issuedAt'       => ($existingVerif?->issued_at ?? now())->translatedFormat('d F Y'),
+            'issuedBy'       => $existingVerif?->signatory_name ?? Auth::user()->name,
+            'kota'           => config('app.kota_kampus', 'Lhokseumawe'),
+            'nipCoordinator' => $existingVerif?->signatory_nip ?? Auth::user()->nip ?? null,
         ])->setPaper('a4', 'portrait');
 
         $filename = 'surat-pengantar-' . Str::slug($student->name) . '-' . now()->format('Ymd') . '.pdf';
 
-        DocumentVerification::firstOrCreate(
-            ['verification_code' => $verifyCode],
-            [
-                'document_type'   => 'surat_pengantar',
-                'document_title'  => 'Surat Pengantar Magang CDC',
-                'document_number' => 'SPM/CDC/' . now()->format('Ymd') . "/{$student->nim}",
-                'user_id'         => $student->id,
-                'student_name'    => $student->name,
-                'student_nim'     => $student->nim,
-                'student_prodi'   => $student->prodi ?? 'D4 Teknik Informatika',
-                'company_name'    => $companyName,
-                'signatory_name'  => Auth::user()->name,
-                'signatory_nip'   => Auth::user()->nip ?? null,
-                'signatory_title' => Auth::user()->jabatan ?? 'Koordinator Program Magang',
-                'issued_at'       => now(),
-            ]
-        );
+        if (!$existingVerif) {
+            DocumentVerification::firstOrCreate(
+                ['verification_code' => $verifyCode],
+                [
+                    'document_type'   => 'surat_pengantar',
+                    'document_title'  => 'Surat Pengantar Magang CDC',
+                    'document_number' => $documentNumber,
+                    'user_id'         => $student->id,
+                    'student_name'    => $student->name,
+                    'student_nim'     => $student->nim,
+                    'student_prodi'   => $student->prodi ?? 'D4 Teknik Informatika',
+                    'company_name'    => $companyName,
+                    'signatory_name'  => Auth::user()->name,
+                    'signatory_nip'   => Auth::user()->nip ?? null,
+                    'signatory_title' => $signatoryTitle,
+                    'issued_at'       => now(),
+                ]
+            );
+        }
 
         return response($pdf->output(), 200, [
             'Content-Type'        => 'application/pdf',
@@ -100,11 +120,13 @@ class DocumentPrintController extends Controller
     // ── Surat Tugas DPL ─────────────────────────────────────────────────────
 
     /**
-     * Cetak Surat Tugas DPL ber-QR (koordinator only).
+     * Cetak Surat Tugas DPL ber-QR (Koordinator, TU, Kaprodi, atau DPL yang ditugaskan).
      */
     public function suratTugasDpl(InternshipApplication $application): mixed
     {
-        if (!in_array(Auth::user()->role, ['koordinator', 'admin'])) {
+        $user = Auth::user();
+        $isAssignedDpl = $user->isDpl() && (int) $application->dpl_id === (int) $user->id;
+        if (!in_array($user->role, ['koordinator', 'tu', 'kaprodi'], true) && !$isAssignedDpl) {
             abort(403);
         }
 
@@ -116,47 +138,53 @@ class DocumentPrintController extends Controller
         $company = $application->company;
         $group   = $application->group()->with(['activeUsers', 'activeMembers.user', 'leader'])->first();
 
-        $verifyCode = Str::upper(Str::random(12));
-        $verifyUrl  = url("/verify-letter/{$verifyCode}");
-        $qrCode     = QrCodeService::svgBase64($verifyUrl, 95);
+        $existingVerif = DocumentVerification::where('document_type', 'surat_tugas_dpl')
+            ->where('user_id', $dpl->id)
+            ->where('company_name', $company?->name ?? 'Mitra Industri')
+            ->latest('id')
+            ->first();
+
+        $verifyCode     = $existingVerif?->verification_code ?? Str::upper(Str::random(12));
+        $documentNumber = $existingVerif?->document_number ?? ('ST-DPL/' . now()->format('Ymd') . "/{$application->id}");
+        $verifyUrl      = url("/verify-letter/{$verifyCode}");
+        $qrCode         = QrCodeService::svgBase64($verifyUrl, 95);
 
         $pdf = Pdf::loadView('pdf.surat_tugas_dpl', [
             'application'    => $application,
             'dpl'            => $dpl,
             'company'        => $company,
             'group'          => $group,
+            'documentNumber' => $documentNumber,
             'verifyCode'     => $verifyCode,
             'verifyUrl'      => $verifyUrl,
             'qrCode'         => $qrCode,
-            'issuedAt'       => now()->translatedFormat('d F Y'),
-            'issuedBy'       => Auth::user()->name,
-            'kota'           => config('app.kota_kampus', 'Kota Kampus'),
-            'nipCoordinator' => Auth::user()->nip ?? null,
+            'issuedAt'       => ($existingVerif?->issued_at ?? now())->translatedFormat('d F Y'),
+            'issuedBy'       => $existingVerif?->signatory_name ?? $user->name,
+            'kota'           => config('app.kota_kampus', 'Lhokseumawe'),
+            'nipCoordinator' => $existingVerif?->signatory_nip ?? $user->nip ?? null,
         ])->setPaper('a4', 'portrait');
 
         $filename = 'surat-tugas-dpl-' . Str::slug($dpl->name) . '-' . now()->format('Ymd') . '.pdf';
 
-        // Simpan ke storage privat agar terlindung dari akses publik langsung
-        $storagePath = "dpl-letters/{$application->id}/{$filename}";
-        Storage::disk('local')->put($storagePath, $pdf->output());
-
-        DocumentVerification::firstOrCreate(
-            ['verification_code' => $verifyCode],
-            [
-                'document_type'   => 'surat_tugas_dpl',
-                'document_title'  => 'Surat Tugas Dosen Pembimbing Lapangan',
-                'document_number' => 'ST/DPL/' . now()->format('Ymd') . "/{$dpl->id}",
-                'user_id'         => $dpl->id,
-                'student_name'    => $group?->leader?->name ?? 'Kelompok Magang',
-                'student_nim'     => $group?->leader?->nim ?? '-',
-                'student_prodi'   => $dpl->prodi ?? 'D4 Teknik Informatika',
-                'company_name'    => $company?->name ?? 'Mitra Industri',
-                'signatory_name'  => Auth::user()->name,
-                'signatory_nip'   => Auth::user()->nip ?? null,
-                'signatory_title' => Auth::user()->jabatan ?? 'Koordinator Program Magang',
-                'issued_at'       => now(),
-            ]
-        );
+        if (!$existingVerif) {
+            DocumentVerification::firstOrCreate(
+                ['verification_code' => $verifyCode],
+                [
+                    'document_type'   => 'surat_tugas_dpl',
+                    'document_title'  => 'Surat Tugas Dosen Pembimbing Lapangan',
+                    'document_number' => $documentNumber,
+                    'user_id'         => $dpl->id,
+                    'student_name'    => $group?->leader?->name ?? 'Kelompok Magang',
+                    'student_nim'     => $group?->leader?->nim ?? '-',
+                    'student_prodi'   => $dpl->prodi ?? 'D4 Teknik Informatika',
+                    'company_name'    => $company?->name ?? 'Mitra Industri',
+                    'signatory_name'  => $user->name,
+                    'signatory_nip'   => $user->nip ?? null,
+                    'signatory_title' => $user->jabatan ?? 'Koordinator Program Magang',
+                    'issued_at'       => now(),
+                ]
+            );
+        }
 
         return response($pdf->output(), 200, [
             'Content-Type'        => 'application/pdf',

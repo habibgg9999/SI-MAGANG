@@ -93,12 +93,13 @@ abstract class ApplicationState
     public static function fromApplication(InternshipApplication $application): self
     {
         return match ($application->status) {
-            'draft' => new DraftState($application),
+            'draft'        => new DraftState($application),
             'under_review' => new UnderReviewState($application),
-            'diterima' => new AcceptedState($application),
-            'ditolak' => new RejectedState($application),
-            'dibatalkan' => new WithdrawnState($application),
-            default => new SubmittedState($application), // default 'menunggu'
+            'diterima'     => new AcceptedState($application),
+            'selesai'      => new CompletedState($application),
+            'ditolak'      => new RejectedState($application),
+            'dibatalkan'   => new WithdrawnState($application),
+            default        => new SubmittedState($application), // default 'menunggu'
         };
     }
 }

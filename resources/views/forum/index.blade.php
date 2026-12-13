@@ -36,6 +36,9 @@
             @if(!empty($filters['type']))
                 <input type="hidden" name="type" value="{{ $filters['type'] }}">
             @endif
+            @if(!empty($filters['status']))
+                <input type="hidden" name="status" value="{{ $filters['status'] }}">
+            @endif
 
             <div class="flex flex-col sm:flex-row items-center gap-3">
                 <div class="relative flex-1 w-full">
@@ -71,16 +74,16 @@
             <!-- Filter Status & Kategori Pills -->
             <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100">
                 <div class="flex flex-wrap items-center gap-2">
-                    <a href="{{ request()->fullUrlWithQuery(['type' => null]) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['type' => null, 'page' => null]) }}"
                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums transition-all {{ empty($filters['type']) ? 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20' : 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100' }}">
                         <span>Semua feed {{ $totalPosts ?? 0 }}</span>
                     </a>
-                    <a href="{{ request()->fullUrlWithQuery(['type' => 'cari_anggota']) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['type' => 'cari_anggota', 'page' => null]) }}"
                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums transition-all {{ ($filters['type'] ?? '') === 'cari_anggota' ? 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20' : 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100' }}">
                         <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
                         <span>Butuh Anggota {{ $totalCariAnggota ?? 0 }}</span>
                     </a>
-                    <a href="{{ request()->fullUrlWithQuery(['type' => 'cari_kelompok']) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['type' => 'cari_kelompok', 'page' => null]) }}"
                        class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums transition-all {{ ($filters['type'] ?? '') === 'cari_kelompok' ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20' : 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100' }}">
                         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                         <span>Cari Kelompok {{ $totalCariKelompok ?? 0 }}</span>
@@ -89,12 +92,12 @@
 
                 <div class="flex items-center gap-2 text-xs tabular-nums">
                     <span class="text-slate-400">Status:</span>
-                    <a href="{{ request()->fullUrlWithQuery(['status' => 'open']) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['status' => 'open', 'page' => null]) }}"
                        class="font-semibold {{ ($filters['status'] ?? 'open') === 'open' ? 'text-indigo-600' : 'text-slate-500 hover:text-slate-800' }}">
                         Terbuka ({{ $totalOpen ?? 0 }})
                     </a>
                     <span class="text-slate-300">&bull;</span>
-                    <a href="{{ request()->fullUrlWithQuery(['status' => 'all']) }}"
+                    <a href="{{ request()->fullUrlWithQuery(['status' => 'all', 'page' => null]) }}"
                        class="font-semibold {{ ($filters['status'] ?? '') === 'all' ? 'text-indigo-600' : 'text-slate-500 hover:text-slate-800' }}">
                         Semua
                     </a>
@@ -110,7 +113,7 @@
                 @php
                     $isAuthor = $currentUser && $currentUser->id === $post->user_id;
                     $isCariAnggota = $post->type === 'cari_anggota';
-                    $waUrl = $post->whatsapp_url;
+                    $waUrl = auth()->check() ? $post->whatsapp_url : null;
                     $postUser = $post->user;
                     $uName = $postUser?->name ?? 'Mahasiswa';
                     $in = strtoupper(substr($uName, 0, 1));
@@ -212,10 +215,14 @@
                             <div class="py-2 px-3 rounded-xl bg-slate-100 text-center text-xs font-semibold text-slate-500">
                                 Sudah terpenuhi
                             </div>
-                        @else
+                        @elseif(!auth()->check())
                             <a href="{{ route('login') }}" class="w-full inline-flex items-center justify-center py-2.5 rounded-xl text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 transition-colors">
                                 Masuk untuk menghubungi
                             </a>
+                        @else
+                            <div class="py-2 px-3 rounded-xl bg-slate-100 text-center text-xs font-medium text-slate-500">
+                                Nomor WA belum diisi
+                            </div>
                         @endif
 
                         @if($isAuthor || ($currentUser && $currentUser->isKoordinator()))
@@ -227,7 +234,7 @@
                                         {{ $post->is_fulfilled ? 'Buka kembali' : 'Tandai selesai' }}
                                     </button>
                                 </form>
-                                <form action="{{ route('forum.destroy', $post) }}" method="POST" onsubmit="return confirm('Hapus postingan ini?');">
+                                <form action="{{ route('forum.destroy', $post) }}" method="POST" data-confirm="Hapus postingan ini?">
                                     @csrf
                                     @method('DELETE')
                                     <button type="submit" class="font-semibold text-rose-600 hover:text-rose-700">

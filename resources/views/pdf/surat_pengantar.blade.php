@@ -49,15 +49,21 @@
 <body>
 
 {{-- KOP SURAT --}}
+@php
+  $pdfLogoPath = public_path('images/logo-si-magang.svg');
+  $pdfLogoB64 = file_exists($pdfLogoPath) ? base64_encode(file_get_contents($pdfLogoPath)) : null;
+@endphp
 <table class="kop">
   <tr>
     <td class="logo">
-      <table style="width:70px;height:70px;border:2px solid #0E3D32;border-radius:50%;"><tr><td style="text-align:center;font-size:9pt;font-weight:bold;color:#0E3D32;vertical-align:middle;">LOGO</td></tr></table>
+      @if($pdfLogoB64)
+        <img src="data:image/svg+xml;base64,{{ $pdfLogoB64 }}" alt="SI-MAGANG" style="width:68px;height:49px;">
+      @endif
     </td>
     <td class="instansi">
-      <div class="nama-kampus">Politeknik Negeri / Universitas</div>
-      <div class="alamat">Jurusan Teknologi Informasi · Jl. Kampus No. 1, Kota · Telp. (0XX) XXXX-XXXX</div>
-      <div class="alamat">Email: ti@kampus.ac.id · Website: www.kampus.ac.id</div>
+      <div class="nama-kampus">{{ config('app.institution_name', 'Politeknik Negeri Lhokseumawe') }}</div>
+      <div class="alamat">{{ config('app.institution_department', 'Jurusan Teknologi Informasi dan Komputer') }} &bull; {{ config('app.institution_address') }} &bull; Telp. {{ config('app.institution_phone') }}</div>
+      <div class="alamat">Email: {{ config('app.institution_email') }} &bull; Website: {{ config('app.institution_website') }}</div>
     </td>
   </tr>
 </table>
@@ -67,7 +73,7 @@
 <div class="judul-surat">
   <p>Surat Permohonan &amp; Pengantar Magang</p>
 </div>
-<div class="nomor-surat">Nomor: {{ $nomor ?? ('SP/' . now()->format('Y') . '/' . str_pad($document->id, 4, '0', STR_PAD_LEFT)) }}</div>
+<div class="nomor-surat">Nomor: {{ $documentNumber ?? $nomor ?? ('SP/' . now()->format('Y') . '/' . str_pad($document->id, 4, '0', STR_PAD_LEFT)) }}</div>
 
 <div style="margin-bottom: 12px;">
   Kepada Yth. Pimpinan <strong>{{ $companyName ?? 'Instansi / Perusahaan Mitra' }}</strong><br>
@@ -150,8 +156,8 @@
       </div>
     </td>
     <td>
-      <div class="kota-tgl">{{ $kota ?? 'Kota Kampus' }}, {{ $issuedAt }}</div>
-      <div>Koordinator Program Magang,</div>
+      <div class="kota-tgl">{{ $kota ?? config('app.kota_kampus', 'Lhokseumawe') }}, {{ $issuedAt }}</div>
+      <div>{{ $signatoryTitle ?? 'Koordinator Program Magang' }},</div>
       <div class="nama-ttd">{{ $issuedBy }}</div>
       <div class="nip">NIP. {{ $nipCoordinator ?? '.....................' }}</div>
     </td>

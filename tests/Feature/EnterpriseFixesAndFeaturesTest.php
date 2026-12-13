@@ -269,18 +269,49 @@ class EnterpriseFixesAndFeaturesTest extends TestCase
 
         $student = User::factory()->create([
             'role'      => 'mahasiswa',
-            'semester'  => 5,
-            'sks_lulus' => 60, // di bawah minimal 80
+            'semester'  => 4, // di bawah minimal semester 5
+            'sks_lulus' => 100,
+        ]);
+        $eligibleLowSksStudent = User::factory()->create([
+            'role'      => 'mahasiswa',
+            'semester'  => 5, // memenuhi minimal semester 5 meskipun SKS rendah (SKS tidak dicek)
+            'sks_lulus' => 20,
         ]);
         $otherStudent = User::factory()->create(['role' => 'mahasiswa']);
         $company = Company::factory()->create(['quota' => 5, 'is_active' => true, 'is_approved' => true]);
         $group = Group::create(['name' => 'G-Period', 'leader_id' => $student->id, 'max_members' => 3, 'is_active' => true]);
         GroupMember::create(['group_id' => $group->id, 'user_id' => $student->id, 'status' => 'aktif']);
 
+        \App\Models\InitialStudentDocument::create([
+            'user_id'        => $student->id,
+            'krs_file'       => 'documents/s4_krs.pdf',
+            'cv_file'        => 'documents/s4_cv.pdf',
+            'ukt_proof_file' => 'documents/s4_ukt.pdf',
+            'proposal_file'  => 'documents/s4_prop.pdf',
+            'status'         => \App\Models\InitialStudentDocument::STATUS_DRAFT,
+        ]);
+
         $this->actingAs($student)->post(route('applications.store'), [
             'group_id'   => $group->id,
             'company_id' => $company->id,
         ])->assertSessionHasErrors('group_id');
+
+        // Mahasiswa semester 5 dengan SKS rendah tetap diperbolehkan mengajukan magang (tidak mengikuti syarat SKS)
+        $eligibleGroup = Group::create(['name' => 'G-Sem5-OK', 'leader_id' => $eligibleLowSksStudent->id, 'max_members' => 3, 'is_active' => true]);
+        GroupMember::create(['group_id' => $eligibleGroup->id, 'user_id' => $eligibleLowSksStudent->id, 'status' => 'aktif']);
+        \App\Models\InitialStudentDocument::create([
+            'user_id'        => $eligibleLowSksStudent->id,
+            'krs_file'       => 'documents/s5_krs.pdf',
+            'cv_file'        => 'documents/s5_cv.pdf',
+            'ukt_proof_file' => 'documents/s5_ukt.pdf',
+            'proposal_file'  => 'documents/s5_prop.pdf',
+            'status'         => \App\Models\InitialStudentDocument::STATUS_DRAFT,
+        ]);
+
+        $this->actingAs($eligibleLowSksStudent)->post(route('applications.store'), [
+            'group_id'   => $eligibleGroup->id,
+            'company_id' => $company->id,
+        ])->assertSessionHas('success');
 
         // Upload berkas ke disk lokal & uji akses terotorisasi
         $this->actingAs($student)->post(route('documents.upload'), [

@@ -247,19 +247,32 @@
             </div>
             <div class="divide-y divide-amber-200/60 bg-white rounded-xl p-2 border border-amber-200/70 text-xs">
                 @foreach($cancelRequests as $creq)
-                    <div class="py-2.5 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div>
+                    <div class="py-2.5 px-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                        <div class="min-w-0 flex-1">
                             <span class="font-bold text-slate-900">{{ $creq->group?->name }}</span>
                             <span class="text-slate-300 mx-1">&bull;</span>
                             <span class="text-slate-600">{{ $creq->company?->name }}</span>
                             <p class="text-[11px] text-slate-500 mt-0.5">Alasan: {{ $creq->cancel_reason }}</p>
                         </div>
-                        <form action="{{ route('admin.applications.approve-cancel', $creq) }}" method="POST" onsubmit="return confirm('Setujui pembatalan magang kelompok ini?')">
-                            @csrf
-                            <button type="submit" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-2xs transition-colors">
-                                Setujui Pembatalan
-                            </button>
-                        </form>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <form action="{{ route('admin.applications.approve-cancel', $creq) }}" method="POST" onsubmit="return confirm('Setujui pembatalan magang kelompok ini?')">
+                                @csrf
+                                <button type="submit" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold shadow-2xs transition-colors whitespace-nowrap">
+                                    Setujui Pembatalan
+                                </button>
+                            </form>
+                            <details class="relative">
+                                <summary class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 ring-1 ring-inset ring-rose-600/20 text-xs font-semibold cursor-pointer list-none select-none transition-colors whitespace-nowrap">
+                                    Tolak
+                                </summary>
+                                <form action="{{ route('admin.applications.reject-cancel', $creq) }}" method="POST"
+                                      class="mt-2 flex items-center gap-1.5">
+                                    @csrf
+                                    <input type="text" name="rejection_note" placeholder="Catatan penolakan..." class="w-40 px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs focus:border-rose-500 focus:outline-none">
+                                    <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap">Kirim</button>
+                                </form>
+                            </details>
+                        </div>
                     </div>
                 @endforeach
             </div>
@@ -293,12 +306,28 @@
                                 Lihat Berkas LoA &rarr;
                             </a>
                         </div>
-                        <form action="{{ route('admin.applications.approve-loa', $loaApp) }}" method="POST" onsubmit="return confirm('Setujui LoA (Surat Diterima) ini?')" class="shrink-0">
-                            @csrf
-                            <button type="submit" class="px-4 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0">
-                                {{ str_contains($loaApp->notes ?? '', '[MENTOR_DATA]') ? 'Setujui LoA & Buat Akun Mentor' : 'Setujui LoA' }}
-                            </button>
-                        </form>
+                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                            <form action="{{ route('admin.applications.approve-loa', $loaApp) }}" method="POST" onsubmit="return confirm('Setujui LoA (Surat Diterima) ini?')" class="shrink-0">
+                                @csrf
+                                <button type="submit" class="px-4 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition-colors whitespace-nowrap shrink-0">
+                                    {{ str_contains($loaApp->notes ?? '', '[MENTOR_DATA]') ? 'Setujui LoA & Buat Akun Mentor' : 'Setujui LoA' }}
+                                </button>
+                            </form>
+                            @if($loaApp->status === 'menunggu')
+                                <details class="text-right">
+                                    <summary class="inline-flex items-center px-3 h-9 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 ring-1 ring-inset ring-rose-600/20 text-xs font-semibold cursor-pointer list-none select-none transition-colors whitespace-nowrap">
+                                        Tolak LoA
+                                    </summary>
+                                    <form action="{{ route('admin.applications.reject-loa', $loaApp) }}" method="POST"
+                                          class="mt-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-1.5">
+                                        @csrf
+                                        <input type="text" name="rejection_note" required minlength="3" placeholder="Alasan tolak LoA..."
+                                               class="w-40 px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-xs focus:border-rose-500 focus:outline-none">
+                                        <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold whitespace-nowrap">Kirim</button>
+                                    </form>
+                                </details>
+                            @endif
+                        </div>
                     </div>
                 @endforeach
             </div>
@@ -323,11 +352,12 @@
             <div class="divide-y divide-rose-200/60 bg-white rounded-xl p-2 border border-rose-200/70 text-xs">
                 @foreach($hangingApplications as $app)
                     <div class="py-2.5 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                        <div class="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span class="font-semibold text-slate-900 break-words">{{ $app->group->name }}</span>
-                            <span class="text-slate-300">&bull;</span>
-                            <span class="text-slate-600 break-words">{{ $app->company->name }}</span>
-                            <span class="text-rose-600 font-semibold text-[11px] font-sans tabular-nums whitespace-nowrap shrink-0">({{ (int) $app->applied_at?->diffInDays(now()) }} Hari Lalu)</span>
+                        <div class="min-w-0 flex-1 space-y-0.5">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="font-semibold text-slate-900 break-words">{{ $app->group->name }}</span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 font-sans tabular-nums whitespace-nowrap shrink-0">{{ (int) $app->applied_at?->diffInDays(now()) }} Hari Lalu</span>
+                            </div>
+                            <p class="text-[11px] text-slate-600 break-words">{{ $app->company->name }}</p>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
                             <a href="{{ route('groups.show', $app->group) }}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0">
@@ -365,14 +395,14 @@
             <table class="w-full text-left text-xs">
                 <thead class="bg-slate-50/80 border-b border-slate-200/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                     <tr>
-                        <th class="py-3.5 px-4 whitespace-nowrap">Mitra / Instansi</th>
-                        <th class="py-3.5 px-3 whitespace-nowrap">Tipe</th>
-                        <th class="py-3.5 px-3 text-center whitespace-nowrap">Status Kuota</th>
-                        <th class="py-3.5 px-3 text-center whitespace-nowrap">Kuota Resmi</th>
-                        <th class="py-3.5 px-3 text-center whitespace-nowrap">Diterima</th>
-                        <th class="py-3.5 px-3 text-center whitespace-nowrap">Sisa Slot</th>
-                        <th class="py-3.5 px-3 w-40 whitespace-nowrap">Utilisasi</th>
-                        <th class="py-3.5 px-4 text-right whitespace-nowrap">Aksi</th>
+                        <th class="py-3 px-3 whitespace-nowrap">Mitra / Instansi</th>
+                        <th class="py-3 px-2.5 whitespace-nowrap">Tipe</th>
+                        <th class="py-3 px-2.5 text-center whitespace-nowrap">Status</th>
+                        <th class="py-3 px-2 text-center whitespace-nowrap">Kuota</th>
+                        <th class="py-3 px-2 text-center whitespace-nowrap">Terisi</th>
+                        <th class="py-3 px-2 text-center whitespace-nowrap">Sisa</th>
+                        <th class="py-3 px-2.5 w-32 whitespace-nowrap">Utilisasi</th>
+                        <th class="py-3 px-3 text-right whitespace-nowrap">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">

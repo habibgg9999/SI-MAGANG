@@ -65,7 +65,7 @@ return [
     |
     */
 
-    'timezone' => 'UTC',
+    'timezone' => env('APP_TIMEZONE', 'Asia/Jakarta'),
 
     /*
     |--------------------------------------------------------------------------
@@ -124,6 +124,12 @@ return [
     ],
 
     'coordinator_registration_code' => env('COORDINATOR_REGISTRATION_CODE') ?: (env('APP_ENV', 'production') === 'production' ? null : 'KOORDINATOR2026'),
-    'kota_kampus' => env('APP_KOTA_KAMPUS', 'Surabaya'),
+    'kota_kampus' => env('APP_KOTA_KAMPUS', 'Lhokseumawe'),
+    'institution_name' => env('APP_INSTITUTION_NAME', 'Politeknik Negeri Lhokseumawe'),
+    'institution_department' => env('APP_INSTITUTION_DEPARTMENT', 'Jurusan Teknologi Informasi dan Komputer'),
+    'institution_address' => env('APP_INSTITUTION_ADDRESS', 'Jl. Banda Aceh - Medan Km. 280, Buketrata, Lhokseumawe'),
+    'institution_phone' => env('APP_INSTITUTION_PHONE', '(0645) 42670'),
+    'institution_email' => env('APP_INSTITUTION_EMAIL', 'tik@pnl.ac.id'),
+    'institution_website' => env('APP_INSTITUTION_WEBSITE', 'www.pnl.ac.id'),
 
 ];

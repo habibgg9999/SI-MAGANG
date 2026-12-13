@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Edit Pengguna')
+@section('suppress_global_errors', true)
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -67,9 +68,24 @@
                 </div>
 
                 <div>
-                    <label for="nim" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">NIM / NIP</label>
-                    <input type="text" id="nim" name="nim" value="{{ old('nim', $user->nim ?? $user->nip) }}"
-                           class="w-full h-10 font-mono tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                    <label for="nim" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">NIM (Mahasiswa)</label>
+                    <input type="text" id="nim" name="nim" value="{{ old('nim', $user->nim) }}"
+                           placeholder="Khusus mahasiswa"
+                           class="w-full h-10 font-mono tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                </div>
+
+                <div>
+                    <label for="nip" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">NIP (Dosen / Staf)</label>
+                    <input type="text" id="nip" name="nip" value="{{ old('nip', $user->nip) }}"
+                           placeholder="Khusus dosen / staf"
+                           class="w-full h-10 font-mono tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                </div>
+
+                <div>
+                    <label for="jabatan" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Jabatan / Unit Kerja</label>
+                    <input type="text" id="jabatan" name="jabatan" value="{{ old('jabatan', $user->jabatan) }}"
+                           placeholder="Contoh: Dosen Pembimbing / Kepala TU"
+                           class="w-full h-10 bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
                 </div>
 
                 <div>

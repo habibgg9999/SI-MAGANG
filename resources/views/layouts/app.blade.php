@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard Mahasiswa') - SI-MAGANG</title>
+    <link rel="icon" type="image/svg+xml" href="{{ asset('favicon.svg') }}">
 
     <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -76,12 +77,8 @@
             <!-- Brand Identity -->
             <div class="flex items-center justify-between px-2 pt-1">
                 <a href="{{ route('dashboard') }}" class="flex items-center gap-3 group">
-                    <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm ring-1 ring-white/15 group-hover:bg-indigo-500 transition-colors">
-                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 14v7" />
-                        </svg>
+                    <div class="w-10 h-9 flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
+                        <x-brand-logo variant="dark" class="w-9 h-7" />
                     </div>
                     <div>
                         <span class="block font-bold text-sm text-white tracking-tight leading-none">SI-MAGANG</span>
@@ -125,7 +122,7 @@
                                 </a>
                             @endif
 
-                            @php $isRadar = request()->routeIs('companies.*') && !request()->routeIs('admin.*'); @endphp
+                            @php $isRadar = request()->routeIs('home', 'companies.*') && !request()->routeIs('admin.*'); @endphp
                             <a href="{{ route('companies.index') }}"
                                class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ $isRadar ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
                                 <svg class="w-4 h-4 shrink-0 {{ $isRadar ? 'text-white' : 'text-slate-400' }}" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
@@ -217,13 +214,33 @@
                 @if($currentUser && $currentUser->isKoordinator())
                     <div class="pt-3 border-t border-slate-800/80 space-y-0.5">
                         <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 px-2.5 mb-1.5">Koordinator Magang</span>
-                        <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('admin.dashboard') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
+                        <a href="{{ route('admin.dashboard') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('admin.dashboard*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
                             <span class="truncate min-w-0">Panel Koordinator</span>
+                        </a>
+                        <a href="{{ route('admin.companies.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('admin.companies.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>
+                            <span class="truncate min-w-0">Mitra Industri</span>
+                        </a>
+                        <a href="{{ route('admin.requests.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('admin.requests.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                            <span class="truncate min-w-0">Usulan Mitra</span>
+                        </a>
+                        <a href="{{ route('admin.plotting-dpl.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('admin.plotting-dpl.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                            <span class="truncate min-w-0">Plotting DPL</span>
+                        </a>
+                        <a href="{{ route('admin.evaluations.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('admin.evaluations.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                            <span class="truncate min-w-0">Rekap Nilai</span>
                         </a>
                         <a href="{{ route('admin.defenses.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('admin.defenses.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
                             <span class="truncate min-w-0">Jadwal Sidang</span>
+                        </a>
+                        <a href="{{ route('admin.emergencies.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('admin.emergencies.*') ? 'bg-rose-600 text-white shadow-xs' : 'text-slate-400 hover:text-rose-300 hover:bg-rose-950/50' }}">
+                            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                            <span class="truncate min-w-0">Pengaduan Darurat</span>
                         </a>
                         <a href="{{ route('admin.users.index') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('admin.users.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
@@ -269,7 +286,7 @@
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
                             <span class="truncate min-w-0">Dashboard TU</span>
                         </a>
-                        <a href="{{ route('tu.students') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('tu.students*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
+                        <a href="{{ route('tu.students') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('tu.students*', 'tu.student.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                             <span class="truncate min-w-0">Data Mahasiswa</span>
                         </a>
@@ -368,23 +385,23 @@
     <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden bg-slate-50">
 
         <!-- TOP BAR -->
-        <header class="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-8 flex items-center justify-between gap-3 sticky top-0 z-30">
+        <header class="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sticky top-0 z-30">
             <!-- Left: Mobile Toggle & Crisp Breadcrumb -->
-            <div class="flex items-center gap-2.5 text-xs font-medium min-w-0 flex-1">
+            <div class="flex items-center gap-2 text-xs font-medium min-w-0 flex-1">
                 <button type="button" onclick="toggleMobileSidebar(true)" aria-label="Buka Menu"
                         class="md:hidden p-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
                     </svg>
                 </button>
-                <span class="hidden sm:inline text-slate-400 shrink-0">Ruang kerja</span>
-                <svg class="hidden sm:inline w-3.5 h-3.5 text-slate-300 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                <span class="hidden xl:inline text-slate-400 shrink-0">Ruang kerja</span>
+                <svg class="hidden xl:inline w-3.5 h-3.5 text-slate-300 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
                 </svg>
                 <span class="font-semibold text-slate-900 truncate min-w-0">
                     @if(request()->routeIs('dashboard'))
                         Ringkasan
-                    @elseif(request()->routeIs('companies.*'))
+                    @elseif(request()->routeIs('home', 'companies.*'))
                         Radar Kuota
                     @elseif(request()->routeIs('company-requests.*'))
                         Usulan Instansi
@@ -403,29 +420,23 @@
                     @elseif(request()->routeIs('help.*'))
                         Pusat Bantuan
                     @elseif(request()->routeIs('admin.*'))
-                        Koordinator Magang Program Studi
+                        Panel Koordinator
                     @elseif(request()->routeIs('kaprodi.*'))
-                        Ketua Program Studi (Kaprodi)
+                        Portal Kaprodi
                     @elseif(request()->routeIs('tu.*'))
-                        Admin Tata Usaha (TU)
+                        Tata Usaha (TU)
                     @elseif(request()->routeIs('cdc.*'))
-                        Career Development Center (CDC)
+                        Portal CDC
                     @elseif(request()->routeIs('dpl.*'))
-                        Dosen Pembimbing Lapangan (DPL)
+                        Portal DPL
                     @elseif(request()->routeIs('mentor.*'))
-                        Pembimbing Lapangan (Mentor Industri)
+                        Portal Mentor
                     @elseif(request()->routeIs('logbook.*'))
                         E-Logbook
                     @elseif(request()->routeIs('emergency.*'))
                         Pengaduan Darurat
                     @elseif(request()->routeIs('profile.*'))
                         Profil Saya
-                    @elseif(request()->routeIs('login'))
-                        Masuk Akun
-                    @elseif(request()->routeIs('register'))
-                        Pendaftaran Akun
-                    @elseif(request()->routeIs('password.*'))
-                        Pemulihan Kata Sandi
                     @else
                         SI-MAGANG
                     @endif
@@ -433,8 +444,8 @@
             </div>
 
             <!-- Right: Period Pill, Notifications & Profile -->
-            <div class="flex items-center gap-2.5 sm:gap-3 shrink-0">
-                <span class="hidden lg:inline-flex items-center gap-2 px-3 py-1 bg-slate-50 text-slate-600 text-xs rounded-full border border-slate-200/80 font-medium whitespace-nowrap tabular-nums">
+            <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                <span class="hidden xl:inline-flex items-center gap-2 px-3 py-1 bg-slate-50 text-slate-600 text-xs rounded-full border border-slate-200/80 font-medium whitespace-nowrap tabular-nums">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                     <span>{{ $activePeriodBanner?->name ?? 'Semester Ganjil 2026/2027' }}</span>
                 </span>
@@ -466,7 +477,7 @@
                                     {{ $userInitials }}
                                 </div>
                             @endif
-                            <div class="hidden md:block text-left max-w-[150px] lg:max-w-[190px] min-w-0">
+                            <div class="hidden md:block text-left max-w-[130px] xl:max-w-[175px] min-w-0">
                                 <span class="block text-xs font-bold text-slate-900 leading-tight truncate">{{ auth()->user()->name }}</span>
                                 <span class="block text-[11px] font-medium text-slate-500 truncate">{{ auth()->user()->role_label }}</span>
                             </div>
@@ -550,6 +561,26 @@
                     </button>
                 </div>
             @endif
+            @if($errors->any() && !View::hasSection('suppress_global_errors'))
+                <div class="mx-4 sm:mx-8 mt-4 px-4 py-3.5 rounded-2xl bg-rose-50 ring-1 ring-inset ring-rose-600/20 text-rose-900 text-xs font-medium flex items-start justify-between gap-3 shadow-2xs">
+                    <div class="flex items-start gap-2.5 min-w-0">
+                        <svg class="w-4 h-4 text-rose-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                        </svg>
+                        <div class="space-y-1 min-w-0">
+                            <p class="font-semibold text-rose-900">Mohon periksa kembali isian formulir:</p>
+                            <ul class="list-disc list-inside space-y-0.5 text-rose-800">
+                                @foreach($errors->all() as $err)
+                                    <li>{{ $err }}</li>
+                                @endforeach
+                            </ul>
+                        </div>
+                    </div>
+                    <button type="button" onclick="this.parentElement.remove()" aria-label="Tutup pesan" class="p-1 rounded-lg text-rose-600 hover:bg-rose-100 transition-colors shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+            @endif
         </div>
 
         <!-- MAIN BODY VIEW -->
@@ -571,6 +602,15 @@
                 backdrop.classList.add('hidden');
             }
         }
+
+        document.addEventListener('submit', function (event) {
+            const form = event.target;
+            if (form && form.dataset && form.dataset.confirm) {
+                if (!window.confirm(form.dataset.confirm)) {
+                    event.preventDefault();
+                }
+            }
+        });
     </script>
     @stack('scripts')
 </body>

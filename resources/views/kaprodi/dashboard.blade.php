@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Dashboard Kaprodi — SIMAGANG')
+@section('title', 'Dashboard Kaprodi')
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -19,14 +19,14 @@
 
         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
             <a href="{{ route('kaprodi.academic_report') }}"
-               class="inline-flex items-center gap-2 h-10 px-4 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition whitespace-nowrap shrink-0">
+               class="inline-flex items-center gap-2 h-10 px-4 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition whitespace-nowrap shrink-0">
                 <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
                 </svg>
                 Laporan Akademik
             </a>
             <a href="{{ route('kaprodi.export_pdf') }}" target="_blank"
-               class="inline-flex items-center gap-2 h-10 px-4 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs whitespace-nowrap shrink-0">
+               class="inline-flex items-center gap-2 h-10 px-4 text-xs font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs whitespace-nowrap shrink-0">
                 <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
                 </svg>
@@ -57,15 +57,15 @@
                     'label' => 'Rata-rata Nilai Akhir',
                     'value' => number_format($avgNilaiAkhir ?? 0, 2),
                     'icon'  => 'M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z',
-                    'bg'    => 'bg-violet-50 text-violet-600',
-                    'text'  => 'text-violet-600',
+                    'bg'    => 'bg-indigo-50 text-indigo-600',
+                    'text'  => 'text-indigo-600',
                 ],
                 [
                     'label' => 'DPL Aktif',
                     'value' => $totalDplAktif,
                     'icon'  => 'M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z',
-                    'bg'    => 'bg-sky-50 text-sky-600',
-                    'text'  => 'text-sky-600',
+                    'bg'    => 'bg-slate-100 text-slate-700',
+                    'text'  => 'text-slate-900',
                 ],
                 [
                     'label' => 'Instansi Mitra',
@@ -102,8 +102,11 @@
                         </svg>
                     </div>
                     <div class="space-y-1.5 min-w-0">
+                        @php
+                            $alertNoDplStudents = $alertNoDpl->sum(fn($a) => $a->group?->activeUsers?->count() ?? 0);
+                        @endphp
                         <h3 class="font-semibold text-amber-900 text-sm tabular-nums">
-                            {{ $alertNoDpl->count() }} Mahasiswa Belum Punya DPL
+                            {{ $alertNoDpl->count() }} Kelompok ({{ $alertNoDplStudents }} Mahasiswa) Belum Punya DPL
                         </h3>
                         <p class="text-xs text-amber-700">Status pengajuan diterima namun belum memiliki pembimbing akademik.</p>
                         <ul class="space-y-1 pt-1">
@@ -130,7 +133,7 @@
                     </div>
                     <div class="space-y-1.5 min-w-0">
                         <h3 class="font-semibold text-rose-900 text-sm tabular-nums">
-                            {{ $alertNoEvaluation->count() }} Nilai Belum Diinput (&gt;1 Bulan)
+                            {{ $alertNoEvaluation->count() }} Kelompok Belum Memiliki Nilai (&gt;1 Bulan)
                         </h3>
                         <p class="text-xs text-rose-700">Sudah diterima lebih dari 1 bulan namun belum ada evaluasi nilai.</p>
                         <ul class="space-y-1 pt-1">
@@ -246,7 +249,7 @@
                                     @endif
                                 </td>
                                 <td class="px-5 py-3.5 text-right font-sans tabular-nums">
-                                    @if($d['avg_dpl'])
+                                    @if($d['avg_dpl'] !== null)
                                         <span class="font-semibold text-indigo-600">{{ number_format($d['avg_dpl'], 2) }}</span>
                                     @else
                                         <span class="text-xs font-sans text-slate-400">Belum ada</span>

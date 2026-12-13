@@ -1,9 +1,9 @@
-@extends('layouts.app')
+@extends('layouts.auth')
 
-@section('title', 'Lupa Password — SIMAGANG')
+@section('title', 'Lupa Kata Sandi')
 
 @section('content')
-<div class="max-w-md mx-auto px-4 sm:px-6 pt-12 pb-16 space-y-6">
+<div class="w-full max-w-md mx-auto space-y-6">
     <div class="bg-white rounded-2xl p-7 sm:p-9 border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] space-y-6">
         <div class="space-y-1.5 text-center">
             <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-600/20 flex items-center justify-center mx-auto">

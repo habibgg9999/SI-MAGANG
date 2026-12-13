@@ -86,6 +86,9 @@
                                    max="100"
                                    required
                                    class="w-full h-10 text-xs sm:text-sm font-semibold font-sans tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
+                            @error('quota')
+                                <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p>
+                            @enderror
                             <p class="text-[11px] text-slate-500">Dasar perhitungan radar.</p>
                         </div>
 
@@ -99,6 +102,9 @@
                                    value="{{ old('city') }}"
                                    placeholder="Lhokseumawe / Jakarta"
                                    class="w-full text-xs sm:text-sm bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
+                            @error('city')
+                                <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p>
+                            @enderror
                         </div>
 
                         <div class="space-y-1.5">
@@ -111,6 +117,9 @@
                                    value="{{ old('field') }}"
                                    placeholder="Sistem informasi / IT"
                                    class="w-full text-xs sm:text-sm bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
+                            @error('field')
+                                <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 
@@ -123,6 +132,9 @@
                                   rows="2"
                                   placeholder="Alamat kantor atau lokasi pelaksanaan magang..."
                                   class="w-full text-xs sm:text-sm bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl p-3.5 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">{{ old('address') }}</textarea>
+                        @error('address')
+                            <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -136,6 +148,9 @@
                                    value="{{ old('contact_person') }}"
                                    placeholder="Contoh: Bpk. Budi Santoso"
                                    class="w-full text-xs sm:text-sm bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
+                            @error('contact_person')
+                                <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p>
+                            @enderror
                         </div>
 
                         <div class="space-y-1.5">
@@ -148,11 +163,15 @@
                                    value="{{ old('contact_phone') }}"
                                    placeholder="081234567890"
                                    class="w-full text-xs sm:text-sm tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
+                            @error('contact_phone')
+                                <p class="text-[11px] text-rose-600 mt-1">{{ $message }}</p>
+                            @enderror
                         </div>
                     </div>
 
                     <div class="pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <label class="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 cursor-pointer">
+                            <input type="hidden" name="is_active" value="0">
                             <input type="checkbox" name="is_active" value="1" {{ old('is_active', true) ? 'checked' : '' }} class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 border-slate-300">
                             <div class="min-w-0">
                                 <span class="text-xs font-semibold text-slate-800">Status aktif</span>
@@ -161,6 +180,7 @@
                         </label>
 
                         <label class="flex items-center gap-3 p-3.5 rounded-xl border border-slate-200/80 bg-slate-50/70 cursor-pointer">
+                            <input type="hidden" name="is_approved" value="0">
                             <input type="checkbox" name="is_approved" value="1" {{ old('is_approved', true) ? 'checked' : '' }} class="w-4 h-4 text-indigo-600 rounded focus:ring-indigo-500 border-slate-300">
                             <div class="min-w-0">
                                 <span class="text-xs font-semibold text-slate-800">Status terverifikasi</span>

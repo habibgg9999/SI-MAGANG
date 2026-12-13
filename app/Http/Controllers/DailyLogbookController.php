@@ -60,11 +60,17 @@ class DailyLogbookController extends Controller
             'time_out.after'                => 'Jam pulang harus setelah jam masuk.',
         ]);
 
-        $application = InternshipApplication::findOrFail($request->application_id);
+        $application = InternshipApplication::with('group')->findOrFail($request->application_id);
 
-        // Pastikan mahasiswa adalah anggota kelompok pengajuan tersebut
-        $isMember = $application->group->members()->where('user_id', $user->id)->exists();
-        if (!$isMember) abort(403);
+        // Pastikan mahasiswa adalah anggota AKTIF kelompok pengajuan tersebut
+        $isMember = $application->group && $application->group->activeMembers()->where('user_id', $user->id)->exists();
+        if (!$isMember) {
+            abort(403);
+        }
+
+        if ($application->status !== 'diterima') {
+            return back()->withInput()->with('error', 'E-Logbook harian hanya dapat diisi saat status magang aktif (Diterima).');
+        }
 
         // Cegah duplikat tanggal yang sama
         $exists = DailyLogbook::where('application_id', $application->id)
@@ -73,7 +79,7 @@ class DailyLogbookController extends Controller
             ->exists();
 
         if ($exists) {
-            return back()->with('error', "Logbook untuk tanggal {$request->date} sudah ada. Gunakan tombol Edit.");
+            return back()->withInput()->with('error', "Logbook untuk tanggal {$request->date} sudah ada. Gunakan tombol Edit.");
         }
 
         $photoPath = null;
@@ -83,17 +89,24 @@ class DailyLogbookController extends Controller
             );
         }
 
-        DailyLogbook::create([
-            'application_id'       => $application->id,
-            'user_id'              => $user->id,
-            'date'                 => $request->date,
-            'time_in'              => $request->time_in,
-            'time_out'             => $request->time_out,
-            'attendance_status'    => $request->attendance_status,
-            'activity_description' => $request->activity_description,
-            'photo_proof'          => $photoPath,
-            'is_acknowledged'      => false,
-        ]);
+        try {
+            DailyLogbook::create([
+                'application_id'       => $application->id,
+                'user_id'              => $user->id,
+                'date'                 => $request->date,
+                'time_in'              => $request->time_in,
+                'time_out'             => $request->time_out,
+                'attendance_status'    => $request->attendance_status,
+                'activity_description' => $request->activity_description,
+                'photo_proof'          => $photoPath,
+                'is_acknowledged'      => false,
+            ]);
+        } catch (\Illuminate\Database\UniqueConstraintViolationException|\Illuminate\Database\QueryException $e) {
+            if ($photoPath) {
+                Storage::disk('public')->delete($photoPath);
+            }
+            return back()->withInput()->with('error', "Logbook untuk tanggal {$request->date} sudah tersimpan.");
+        }
 
         if ($application->mentor_id) {
             \App\Models\AppNotification::notifyUser(
@@ -176,7 +189,7 @@ class DailyLogbookController extends Controller
         $user = Auth::user();
 
         if ($user->role === 'mahasiswa') {
-            if (!$application->group->members()->where('user_id', $user->id)->exists()) {
+            if (!$application->group || !$application->group->activeMembers()->where('user_id', $user->id)->exists()) {
                 abort(403);
             }
         } elseif ($user->role === 'mentor_mitra') {
@@ -193,13 +206,23 @@ class DailyLogbookController extends Controller
 
         $logbookQuery = DailyLogbook::where('application_id', $application->id);
         if ($user->role === 'mahasiswa') {
-            $logbookQuery->where('user_id', $user->id);
             $targetStudent = $user;
+            $logbookQuery->where('user_id', $user->id);
         } elseif ($request->filled('student_id')) {
-            $logbookQuery->where('user_id', (int) $request->input('student_id'));
-            $targetStudent = \App\Models\User::find($request->input('student_id')) ?? $application->group->leader;
+            $requestedStudentId = (int) $request->input('student_id');
+            // Pastikan student_id benar-benar anggota aktif kelompok pengajuan ini (cegah IDOR & pemalsuan QR)
+            $isGroupStudent = $application->group
+                && $application->group->activeMembers()->where('user_id', $requestedStudentId)->exists();
+            if (!$isGroupStudent) {
+                abort(403, 'Mahasiswa yang diminta bukan anggota aktif pada pengajuan magang ini.');
+            }
+            $targetStudent = \App\Models\User::findOrFail($requestedStudentId);
+            $logbookQuery->where('user_id', $targetStudent->id);
         } else {
-            $targetStudent = $application->group->leader ?? $user;
+            $targetStudent = $application->group?->leader ?? $application->group?->activeUsers()->first() ?? $user;
+            if ($targetStudent) {
+                $logbookQuery->where('user_id', $targetStudent->id);
+            }
         }
 
         $logbooks = $logbookQuery->orderBy('date')->get();

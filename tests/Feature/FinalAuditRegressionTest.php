@@ -243,9 +243,12 @@ class FinalAuditRegressionTest extends TestCase
         ]);
 
         $doc = InitialStudentDocument::create([
-            'user_id'       => $student->id,
-            'proposal_file' => 'documents/demo_proposal.pdf',
-            'status'        => InitialStudentDocument::STATUS_SUBMITTED,
+            'user_id'        => $student->id,
+            'krs_file'       => 'documents/demo_krs.pdf',
+            'cv_file'        => 'documents/demo_cv.pdf',
+            'ukt_proof_file' => 'documents/demo_ukt.pdf',
+            'proposal_file'  => 'documents/demo_proposal.pdf',
+            'status'         => InitialStudentDocument::STATUS_SUBMITTED,
         ]);
 
         $this->actingAs($koor)->post(route('admin.documents.verify', $doc))->assertRedirect();

@@ -61,11 +61,11 @@ class InternalEvaluationController extends Controller
      */
     public function exportExcel(Request $request)
     {
-        $evaluations = InternshipEvaluation::with(['student', 'application.company'])
-            ->when($request->filled('prodi'), fn($q) => $q->whereHas('student', fn($s) => $s->where('prodi', $request->prodi)))
-            ->when($request->filled('angkatan'), fn($q) => $q->whereHas('student', fn($s) => $s->where('angkatan', $request->angkatan)))
-            ->whereNotNull('final_combined_score')
-            ->get();
+        $evaluations = $this->applyExportFilters(
+            InternshipEvaluation::with(['student', 'application.company']),
+            $request,
+            defaultCompleteOnly: true
+        )->get();
 
         $spreadsheet = new Spreadsheet();
         $sheet       = $spreadsheet->getActiveSheet();
@@ -112,11 +112,11 @@ class InternalEvaluationController extends Controller
             $company = $eval->application?->company;
 
             $sheet->setCellValue("A{$row}", $i + 1);
-            $sheet->setCellValue("B{$row}", $student?->name ?? '-');
-            $sheet->setCellValue("C{$row}", $student?->nim ?? '-');
-            $sheet->setCellValue("D{$row}", $student?->prodi ?? '-');
-            $sheet->setCellValue("E{$row}", $student?->angkatan ?? '-');
-            $sheet->setCellValue("F{$row}", $company?->name ?? '-');
+            $sheet->setCellValue("B{$row}", \App\Helpers\ExportSanitizer::cell($student?->name ?? '-'));
+            $sheet->setCellValue("C{$row}", \App\Helpers\ExportSanitizer::cell($student?->nim ?? '-'));
+            $sheet->setCellValue("D{$row}", \App\Helpers\ExportSanitizer::cell($student?->prodi ?? '-'));
+            $sheet->setCellValue("E{$row}", \App\Helpers\ExportSanitizer::cell($student?->angkatan ?? '-'));
+            $sheet->setCellValue("F{$row}", \App\Helpers\ExportSanitizer::cell($company?->name ?? '-'));
             $sheet->setCellValue("G{$row}", $eval->mentor_final_score !== null ? number_format($eval->mentor_final_score, 2) : '-');
             $sheet->setCellValue("H{$row}", $eval->dpl_final_score !== null ? number_format($eval->dpl_final_score, 2) : '-');
             $sheet->setCellValue("I{$row}", $eval->final_combined_score !== null ? number_format($eval->final_combined_score, 2) : '-');
@@ -152,13 +152,15 @@ class InternalEvaluationController extends Controller
      */
     public function exportBeritaAcaraPdf(Request $request)
     {
-        $evaluations = InternshipEvaluation::with(['student', 'application.company'])
-            ->when($request->filled('prodi'), fn($q) => $q->whereHas('student', fn($s) => $s->where('prodi', $request->prodi)))
-            ->whereNotNull('final_combined_score')
-            ->get();
+        $evaluations = $this->applyExportFilters(
+            InternshipEvaluation::with(['student', 'application.company']),
+            $request,
+            defaultCompleteOnly: true
+        )->get();
 
-        $verifyCode = Str::upper(Str::random(12));
-        $verifyUrl  = url('/verify-letter/' . $verifyCode);
+        $verifyCode     = Str::upper(Str::random(12));
+        $verifyUrl      = url('/verify-letter/' . $verifyCode);
+        $documentNumber = 'BA-NILAI/' . now()->format('Ymd') . '/' . Str::upper(Str::random(4));
 
         // QR Code sebagai SVG Base64 (bebas ext-gd)
         $qrCode = QrCodeService::svgBase64($verifyUrl, 90);
@@ -168,11 +170,11 @@ class InternalEvaluationController extends Controller
             [
                 'document_type'   => 'berita_acara_nilai',
                 'document_title'  => 'Berita Acara Rekapitulasi Nilai Magang',
-                'document_number' => 'BA-NILAI/' . now()->format('Ymd') . '/' . Str::random(4),
+                'document_number' => $documentNumber,
                 'user_id'         => Auth::id(),
                 'student_name'    => 'Rekapitulasi Mahasiswa Magang',
                 'student_nim'     => null,
-                'student_prodi'   => $request->prodi ?? 'D4 Teknik Informatika',
+                'student_prodi'   => $request->prodi ?? 'Semua Program Studi',
                 'company_name'    => 'Seluruh Mitra Industri',
                 'signatory_name'  => Auth::user()?->name ?? 'Koordinator Magang',
                 'signatory_nip'   => Auth::user()?->nip ?? null,
@@ -182,10 +184,11 @@ class InternalEvaluationController extends Controller
         );
 
         $pdf = Pdf::loadView('pdf.berita_acara_nilai', [
-            'evaluations' => $evaluations,
-            'qrCode'      => $qrCode,
-            'verifyCode'  => $verifyCode,
-            'filterProdi' => $request->prodi ?? null,
+            'evaluations'    => $evaluations,
+            'qrCode'         => $qrCode,
+            'verifyCode'     => $verifyCode,
+            'documentNumber' => $documentNumber,
+            'filterProdi'    => $request->prodi ?? null,
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download('berita-acara-penilaian-' . now()->format('Ymd') . '.pdf');
@@ -196,10 +199,11 @@ class InternalEvaluationController extends Controller
      */
     public function exportCsv(Request $request)
     {
-        $evaluations = InternshipEvaluation::with(['student', 'application.company', 'application.mentor', 'application.dpl'])
-            ->when($request->filled('prodi'),    fn($q) => $q->whereHas('student', fn($s) => $s->where('prodi', $request->prodi)))
-            ->when($request->filled('angkatan'), fn($q) => $q->whereHas('student', fn($s) => $s->where('angkatan', $request->angkatan)))
-            ->get();
+        $evaluations = $this->applyExportFilters(
+            InternshipEvaluation::with(['student', 'application.company', 'application.mentor', 'application.dpl']),
+            $request,
+            defaultCompleteOnly: false
+        )->get();
 
         $filename = 'Rekap_Nilai_Magang_TI_' . now()->format('d-m-Y') . '.csv';
 
@@ -238,7 +242,7 @@ class InternalEvaluationController extends Controller
             ]);
 
             foreach ($evaluations as $eval) {
-                fputcsv($output, [
+                fputcsv($output, \App\Helpers\ExportSanitizer::row([
                     $eval->student?->nim ?? '-',
                     $eval->student?->name ?? '-',
                     $eval->student?->prodi ?? '-',
@@ -257,10 +261,27 @@ class InternalEvaluationController extends Controller
                     $eval->grade_letter ?? '-',
                     $eval->mbkm_credits_converted ?? 20,
                     $eval->isFullyEvaluated() ? 'Selesai' : 'Belum Lengkap',
-                ]);
+                ]));
             }
 
             fclose($output);
         }, 200, $headers);
+    }
+
+    private function applyExportFilters($query, Request $request, bool $defaultCompleteOnly = false)
+    {
+        $query->when($request->filled('prodi'), fn ($q) => $q->whereHas('student', fn ($s) => $s->where('prodi', $request->prodi)))
+            ->when($request->filled('angkatan'), fn ($q) => $q->whereHas('student', fn ($s) => $s->where('angkatan', $request->angkatan)));
+
+        $status = $request->input('status');
+        if ($status === 'complete') {
+            $query->whereNotNull('final_combined_score');
+        } elseif ($status === 'pending') {
+            $query->whereNull('final_combined_score');
+        } elseif ($defaultCompleteOnly) {
+            $query->whereNotNull('final_combined_score');
+        }
+
+        return $query;
     }
 }

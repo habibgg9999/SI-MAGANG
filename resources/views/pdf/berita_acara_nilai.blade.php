@@ -57,14 +57,20 @@
 <body>
 
 {{-- KOP SURAT --}}
+@php
+  $pdfLogoPath = public_path('images/logo-si-magang.svg');
+  $pdfLogoB64 = file_exists($pdfLogoPath) ? base64_encode(file_get_contents($pdfLogoPath)) : null;
+@endphp
 <table class="kop">
   <tr>
     <td class="logo">
-      <table style="width:65px;height:65px;border:2px solid #1a3c34;border-radius:50%;"><tr><td style="text-align:center;font-size:8pt;font-weight:bold;color:#1a3c34;vertical-align:middle;">LOGO</td></tr></table>
+      @if($pdfLogoB64)
+        <img src="data:image/svg+xml;base64,{{ $pdfLogoB64 }}" alt="SI-MAGANG" style="width:62px;height:45px;">
+      @endif
     </td>
     <td class="instansi">
-      <div class="nama-kampus">Politeknik Negeri / Universitas</div>
-      <div class="alamat">Jurusan Teknologi Informasi · Jl. Kampus No. 1, Kota · Telp. (0XX) XXXX-XXXX</div>
+      <div class="nama-kampus">{{ config('app.institution_name', 'Politeknik Negeri Lhokseumawe') }}</div>
+      <div class="alamat">{{ config('app.institution_department', 'Jurusan Teknologi Informasi dan Komputer') }} &bull; {{ config('app.institution_address') }} &bull; Telp. {{ config('app.institution_phone') }}</div>
     </td>
   </tr>
 </table>
@@ -74,7 +80,7 @@
 <div class="judul-surat">
   <p>Berita Acara Penilaian Magang</p>
 </div>
-<div class="nomor-surat">Nomor: {{ $nomor ?? ('BA-NILAI/' . now()->format('Y/m') . '/' . str_pad(1, 3, '0', STR_PAD_LEFT)) }}</div>
+<div class="nomor-surat">Nomor: {{ $documentNumber ?? $nomor ?? ('BA-NILAI/' . now()->format('Y/m') . '/' . str_pad(1, 3, '0', STR_PAD_LEFT)) }}</div>
 
 {{-- META INFO --}}
 <table class="meta">
@@ -114,8 +120,8 @@
     @endphp
     @forelse($evaluations as $i => $eval)
     @php
-      if ($eval->final_combined_score) {
-          $totalFinal += $eval->final_combined_score;
+      if ($eval->final_combined_score !== null) {
+          $totalFinal += (float) $eval->final_combined_score;
           $countFinal++;
           $g = $eval->grade_letter ?? 'N/A';
           $gradeCount[$g] = ($gradeCount[$g] ?? 0) + 1;
@@ -138,8 +144,8 @@
       <td class="center">{{ $eval->dpl_logbook_score ?? '-' }}</td>
       <td class="center">{{ $eval->dpl_report_score ?? '-' }}</td>
       <td class="center">{{ $eval->dpl_defense_score ?? '-' }}</td>
-      <td class="center bold" style="{{ $eval->final_combined_score ? 'font-size:11pt;' : '' }}">
-        {{ $eval->final_combined_score !== null ? number_format($eval->final_combined_score, 2) : '—' }}
+      <td class="center bold" style="{{ $eval->final_combined_score !== null ? 'font-size:11pt;' : '' }}">
+        {{ $eval->final_combined_score !== null ? number_format((float) $eval->final_combined_score, 2) : '—' }}
       </td>
       <td class="center" style="background:{{ $gradeColor }};">
         <span class="grade-label">{{ $eval->grade_letter ?? '—' }}</span>

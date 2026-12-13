@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('title', 'Form Penilaian Mentor — SIMAGANG')
+@section('title', 'Form Penilaian Mentor')
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -31,7 +31,8 @@
                 <span><strong>Perhatian:</strong> Setelah nilai dikirim, nilai <strong>terkunci dan tidak dapat diubah lagi</strong>. Pastikan seluruh komponen penilaian sudah sesuai.</span>
             </div>
 
-            <form action="{{ route('mentor.evaluate.submit', [$application, $student]) }}" method="POST" class="space-y-6">
+            <form action="{{ route('mentor.evaluate.submit', [$application, $student]) }}" method="POST" class="space-y-6"
+                  data-confirm="Kirim nilai? Nilai tidak dapat diubah setelah dikirim.">
                 @csrf
 
                 <div>
@@ -70,7 +71,7 @@
                               class="w-full bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">{{ old('mentor_notes') }}</textarea>
                 </div>
 
-                <button type="submit" onclick="return confirm('Kirim nilai? Nilai tidak dapat diubah setelah dikirim.')"
+                <button type="submit"
                         class="w-full h-11 rounded-xl font-semibold text-sm text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition whitespace-nowrap">
                     Kirim &amp; Kunci Penilaian
                 </button>
@@ -82,10 +83,17 @@
 
 <script>
 function updateScore(type, val) {
-    document.getElementById(type + '-val').textContent = val;
-    const soft = parseInt(document.querySelector('[name="mentor_softskills_score"]').value) || 0;
-    const hard = parseInt(document.querySelector('[name="mentor_hardskills_score"]').value) || 0;
-    document.getElementById('avg-preview').textContent = ((soft + hard) / 2).toFixed(2);
+    if (type && document.getElementById(type + '-val')) {
+        document.getElementById(type + '-val').textContent = val;
+    }
+    const softEl = document.querySelector('[name="mentor_softskills_score"]');
+    const hardEl = document.querySelector('[name="mentor_hardskills_score"]');
+    if (!softEl || !hardEl) return;
+    const soft = parseInt(softEl.value) || 0;
+    const hard = parseInt(hardEl.value) || 0;
+    const avgEl = document.getElementById('avg-preview');
+    if (avgEl) avgEl.textContent = ((soft + hard) / 2).toFixed(2);
 }
+document.addEventListener('DOMContentLoaded', () => updateScore());
 </script>
 @endsection

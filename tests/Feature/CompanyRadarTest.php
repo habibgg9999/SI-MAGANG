@@ -99,6 +99,17 @@ class CompanyRadarTest extends TestCase
         $group = Group::where('leader_id', $leader->id)->first();
         $company = Company::where('name', 'LIKE', '%GoTo%')->first();
 
+        \App\Models\InitialStudentDocument::updateOrCreate(
+            ['user_id' => $leader->id],
+            [
+                'krs_file'       => 'documents/budi_krs.pdf',
+                'cv_file'        => 'documents/budi_cv.pdf',
+                'ukt_proof_file' => 'documents/budi_ukt.pdf',
+                'proposal_file'  => 'documents/budi_proposal.pdf',
+                'status'         => \App\Models\InitialStudentDocument::STATUS_DRAFT,
+            ]
+        );
+
         $response = $this->actingAs($leader)
             ->post(route('companies.apply', $company), [
                 'group_id' => $group->id,
