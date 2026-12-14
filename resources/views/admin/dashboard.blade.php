@@ -136,11 +136,11 @@
                     <div class="py-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                         <div class="space-y-2 min-w-0 flex-1">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-semibold text-sm text-slate-900 break-words">{{ $docGroup ? $docGroup->name : ($doc->user->name ?? 'Mahasiswa') }}</span>
+                                <span class="font-semibold text-sm text-slate-900 break-words">{{ $docGroup ? $docGroup->name : ($doc->user?->name ?? 'Mahasiswa') }}</span>
                                 @if($docGroup)
-                                    <span class="text-xs text-slate-500 font-sans tabular-nums">&bull; Ketua: {{ $doc->user->name ?? '-' }} (<span class="font-mono">{{ $doc->user->nim ?? '-' }}</span>)</span>
+                                    <span class="text-xs text-slate-500 font-sans tabular-nums">&bull; Ketua: {{ $doc->user?->name ?? '-' }} (<span class="font-mono">{{ $doc->user?->nim ?? '-' }}</span>)</span>
                                 @else
-                                    <span class="text-xs text-slate-400 font-mono tabular-nums">({{ $doc->user->nim ?? '-' }})</span>
+                                    <span class="text-xs text-slate-400 font-mono tabular-nums">({{ $doc->user?->nim ?? '-' }})</span>
                                 @endif
                                 @if($docCompany)
                                     <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20 max-w-full break-words">
@@ -354,21 +354,23 @@
                     <div class="py-2.5 px-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                         <div class="min-w-0 flex-1 space-y-0.5">
                             <div class="flex flex-wrap items-center gap-2">
-                                <span class="font-semibold text-slate-900 break-words">{{ $app->group->name }}</span>
+                                <span class="font-semibold text-slate-900 break-words">{{ $app->group?->name ?? 'Kelompok' }}</span>
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 font-sans tabular-nums whitespace-nowrap shrink-0">{{ (int) $app->applied_at?->diffInDays(now()) }} Hari Lalu</span>
                             </div>
-                            <p class="text-[11px] text-slate-600 break-words">{{ $app->company->name }}</p>
+                            <p class="text-[11px] text-slate-600 break-words">{{ $app->company?->name ?? '-' }}</p>
                         </div>
                         <div class="flex items-center gap-2 shrink-0">
-                            <a href="{{ route('groups.show', $app->group) }}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0">
-                                Detail Tim
-                            </a>
-                            @if($app->company->contact_phone)
-                                @php
-                                    $cp = preg_replace('/[^0-9]/', '', $app->company->contact_phone);
-                                    if (str_starts_with($cp, '0')) { $cp = '62' . substr($cp, 1); }
-                                @endphp
-                                <a href="https://wa.me/{{ $cp }}" target="_blank" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700 whitespace-nowrap shrink-0">
+                            @if($app->group)
+                                <a href="{{ route('groups.show', $app->group) }}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0">
+                                    Detail Tim
+                                </a>
+                            @endif
+                            @php
+                                $cp = preg_replace('/[^0-9]/', '', (string) ($app->company?->contact_phone ?? ''));
+                                if (str_starts_with($cp, '0')) { $cp = '62' . substr($cp, 1); }
+                            @endphp
+                            @if($cp !== '')
+                                <a href="https://wa.me/{{ $cp }}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-semibold hover:bg-emerald-700 whitespace-nowrap shrink-0">
                                     Hubungi PIC
                                 </a>
                             @endif

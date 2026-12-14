@@ -94,9 +94,13 @@
                         @endphp
                         <tr class="hover:bg-slate-50/60 transition-colors">
                             <td class="py-3.5 px-5 min-w-0 max-w-xs">
-                                <a href="{{ route('companies.show', $company) }}" class="font-semibold text-slate-900 hover:text-indigo-600 transition-colors break-words">
-                                    {{ $company->name }}
-                                </a>
+                                @if($company->is_active && $company->is_approved)
+                                    <a href="{{ route('companies.show', $company) }}" class="font-semibold text-slate-900 hover:text-indigo-600 transition-colors break-words">
+                                        {{ $company->name }}
+                                    </a>
+                                @else
+                                    <span class="font-semibold text-slate-700 break-words">{{ $company->name }}</span>
+                                @endif
                                 <p class="text-[11px] text-slate-500 mt-0.5 break-words">{{ $company->field ?? 'Sistem informasi' }}</p>
                             </td>
                             <td class="py-3.5 px-4">

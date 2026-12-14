@@ -32,12 +32,12 @@ class SystemOutbox extends Model
     /**
      * Catat event baru ke outbox table secara transaksional.
      */
-    public static function record(string $eventType, array $payload): self
+    public static function record(string $eventType, array $payload, string $status = 'pending'): self
     {
         return self::create([
-            'event_type' => $eventType,
-            'payload' => $payload,
-            'status' => 'pending',
+            'event_type'  => $eventType,
+            'payload'     => $payload,
+            'status'      => $status,
             'retry_count' => 0,
         ]);
     }

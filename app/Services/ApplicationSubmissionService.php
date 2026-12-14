@@ -178,8 +178,10 @@ class ApplicationSubmissionService
 
                 $isRed = $company->quota_status['level'] === 'red';
                 $warningNote = $isRed ? ' [Pengajuan pada instansi dengan indikator MERAH / Kuota Kritis]' : '';
-                // Cegah injeksi tag internal [MENTOR_DATA] dari catatan mahasiswa
-                $cleanNotes = $notes ? trim((string) preg_replace('/\[MENTOR_DATA\]:[^\r\n]*/', '', $notes)) : '';
+                // Cegah injeksi tag internal [MENTOR_DATA] dan [DPL_LETTER] dari catatan mahasiswa
+                $cleanNotes = $notes
+                    ? trim((string) preg_replace('/\[(MENTOR_DATA|DPL_LETTER)\]:[^\r\n]*/i', '', $notes))
+                    : '';
 
                 $application = InternshipApplication::create([
                     'group_id' => $group->id,

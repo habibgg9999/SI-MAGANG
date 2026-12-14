@@ -35,7 +35,7 @@ class CompanyRequestController extends Controller
             'field'             => ['required', 'string', 'max:100'],
             'type'              => ['nullable', 'in:pemerintah,swasta,BUMN,NGO'],
             'legal_type'        => ['nullable', 'in:PT,CV,BUMN,Pemerintah,Yayasan,Lainnya'],
-            'website_url'       => ['nullable', 'url', 'max:255'],
+            'website_url'       => ['nullable', 'url:http,https', 'max:255'],
             'offer_letter_file' => ['nullable', 'file', 'mimes:pdf,jpg,jpeg,png', 'max:5120'],
             'job_description'   => ['nullable', 'string', 'max:2000'],
             'pic_name'          => ['nullable', 'string', 'max:150'],
@@ -106,7 +106,7 @@ class CompanyRequestController extends Controller
     public function downloadOfferLetter(CompanyRequest $companyRequest): mixed
     {
         $user = Auth::user();
-        if (!$user || (!$user->isKoordinator() && $companyRequest->requested_by !== $user->id)) {
+        if (!$user || (!$user->isKoordinator() && (int) $companyRequest->requested_by !== (int) $user->id)) {
             abort(403, 'Anda tidak memiliki izin untuk mengunduh berkas ini.');
         }
 

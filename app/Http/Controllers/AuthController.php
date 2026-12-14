@@ -72,12 +72,19 @@ class AuthController extends Controller
         if ($intended) {
             $intendedPath = '/' . ltrim((string) parse_url($intended, PHP_URL_PATH), '/');
             $portalGuards = [
-                '/admin'   => ['koordinator'],
-                '/tu'      => ['tu', 'koordinator', 'kaprodi'],
-                '/cdc'     => ['cdc', 'koordinator'],
-                '/kaprodi' => ['kaprodi'],
-                '/dpl'     => ['dpl'],
-                '/mentor'  => ['mentor_mitra'],
+                '/admin'            => ['koordinator'],
+                '/tu'               => ['tu', 'koordinator', 'kaprodi'],
+                '/cdc'              => ['cdc', 'koordinator'],
+                '/kaprodi'          => ['kaprodi'],
+                '/dpl'              => ['dpl'],
+                '/mentor'           => ['mentor_mitra'],
+                '/documents'        => ['mahasiswa'],
+                '/logbook'          => ['mahasiswa'],
+                '/consultations'    => ['mahasiswa'],
+                '/reports'          => ['mahasiswa'],
+                '/company-requests' => ['mahasiswa'],
+                '/my-evaluations'   => ['mahasiswa'],
+                '/emergency'        => ['mahasiswa'],
             ];
             foreach ($portalGuards as $prefix => $allowedRoles) {
                 if (($intendedPath === $prefix || str_starts_with($intendedPath, $prefix . '/'))
@@ -123,13 +130,13 @@ class AuthController extends Controller
         if ($role === 'koordinator') {
             $configuredCode = config('app.coordinator_registration_code');
 
-            if (app()->environment('production') && empty($configuredCode)) {
+            if (!app()->environment('testing') && empty($configuredCode)) {
                 return back()->withInput()->withErrors([
-                    'role' => 'Registrasi koordinator publik dinonaktifkan di production. Hubungi Admin Kampus.',
+                    'role' => 'Registrasi koordinator publik dinonaktifkan karena kode otorisasi belum dikonfigurasi. Hubungi Admin Kampus.',
                 ]);
             }
 
-            $expectedCode = (string) ($configuredCode ?: (app()->environment('production') ? '' : 'KOORDINATOR2026'));
+            $expectedCode = (string) ($configuredCode ?: (app()->environment('testing') ? 'KOORDINATOR2026' : ''));
             $providedCode = (string) $request->input('coordinator_code', '');
             if ($expectedCode === '' || !hash_equals($expectedCode, $providedCode)) {
                 return back()->withInput()->withErrors([
@@ -142,7 +149,7 @@ class AuthController extends Controller
             'name'                  => ['required', 'string', 'max:255'],
             'email'                 => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'username'              => ['nullable', 'string', 'max:50', 'unique:users,username'],
-            'password'              => ['required', 'string', 'min:6', 'confirmed'],
+            'password'              => ['required', 'string', 'min:8', 'confirmed'],
             'role'                  => ['required', 'in:mahasiswa,koordinator'],
             'nim'                   => ['nullable', 'string', 'max:30', 'unique:users,nim'],
             'nip'                   => ['nullable', 'string', 'max:30'],
@@ -162,7 +169,7 @@ class AuthController extends Controller
             'username.unique'       => 'Username ini sudah digunakan, silakan pilih yang lain.',
             'nim.unique'            => 'NIM ini sudah terdaftar pada akun lain.',
             'password.required'     => 'Password wajib diisi.',
-            'password.min'          => 'Password minimal harus 6 karakter.',
+            'password.min'          => 'Password minimal harus 8 karakter.',
             'password.confirmed'    => 'Konfirmasi password tidak cocok.',
             'role.required'         => 'Role pengguna wajib dipilih.',
             'role.in'               => 'Role wajib salah satu dari: mahasiswa atau koordinator.',
@@ -257,9 +264,11 @@ class AuthController extends Controller
             'avatar' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
 
+        $hasActiveGroup = $user->isMahasiswa() && $user->hasActiveGroup();
+
         if ($user->isMahasiswa()) {
-            $rules['prodi']     = ['required', 'string', 'max:100'];
-            $rules['angkatan']  = ['required', 'string', 'max:10'];
+            $rules['prodi']     = [$hasActiveGroup && filled($user->prodi) ? 'nullable' : 'required', 'string', 'max:100'];
+            $rules['angkatan']  = [$hasActiveGroup && filled($user->angkatan) ? 'nullable' : 'required', 'string', 'max:10'];
             $rules['semester']  = ['nullable', 'integer', 'min:1', 'max:14'];
             $rules['ipk']       = ['nullable', 'numeric', 'min:0.00', 'max:4.00'];
         } else {
@@ -282,8 +291,8 @@ class AuthController extends Controller
         ]);
 
         if ($request->hasFile('avatar')) {
-            if ($user->avatar && Storage::disk('public')->exists($user->avatar)) {
-                Storage::disk('public')->delete($user->avatar);
+            if ($user->avatar) {
+                \App\Services\FileResponseService::safeDelete($user->avatar, ['public']);
             }
             $user->avatar = $request->file('avatar')->store("avatars/{$user->id}", 'public');
         }
@@ -292,10 +301,17 @@ class AuthController extends Controller
         $user->phone = $validated['phone'] ?? null;
 
         if ($user->isMahasiswa()) {
-            $user->prodi    = $validated['prodi'];
-            $user->angkatan = $validated['angkatan'];
-            $user->semester  = $validated['semester'] ?? $user->semester;
-            $user->ipk       = $validated['ipk'] ?? $user->ipk;
+            // Kunci prodi/angkatan/semester selama mahasiswa tergabung dalam kelompok aktif untuk mencegah bypass 1-cohort & syarat semester
+            if (!$hasActiveGroup || !filled($user->prodi)) {
+                $user->prodi = $validated['prodi'] ?? $user->prodi;
+            }
+            if (!$hasActiveGroup || !filled($user->angkatan)) {
+                $user->angkatan = $validated['angkatan'] ?? $user->angkatan;
+            }
+            if ($user->semester === null) {
+                $user->semester = $validated['semester'] ?? $user->semester;
+            }
+            $user->ipk = $validated['ipk'] ?? $user->ipk;
         } else {
             $user->jabatan = $validated['jabatan'];
         }

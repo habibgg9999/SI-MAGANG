@@ -27,10 +27,20 @@ class InternshipReportController extends Controller
             : null;
 
         $report = $application
-            ? InternshipReport::where('application_id', $application->id)->first()
+            ? InternshipReport::where('application_id', $application->id)
+                ->where('user_id', $user->id)
+                ->first()
             : null;
 
-        return view('reports.index', compact('application', 'report', 'user', 'group'));
+        $groupMembers = $group?->activeMembers?->pluck('user')->filter()->values() ?? collect();
+        $groupReports = $application
+            ? InternshipReport::with('user')
+                ->where('application_id', $application->id)
+                ->get()
+                ->keyBy('user_id')
+            : collect();
+
+        return view('reports.index', compact('application', 'report', 'user', 'group', 'groupMembers', 'groupReports'));
     }
 
     /**
@@ -46,7 +56,9 @@ class InternshipReportController extends Controller
             abort(403, 'Laporan akhir hanya dapat diunggah saat pengajuan magang sudah berstatus Diterima.');
         }
 
-        $report = InternshipReport::where('application_id', $application->id)->first();
+        $report = InternshipReport::where('application_id', $application->id)
+            ->where('user_id', $user->id)
+            ->first();
 
         if ($report && in_array($report->defense_status, ['terdaftar', 'terjadwal', 'selesai'], true)) {
             return back()->with('error', 'Laporan akhir tidak dapat diubah karena sudah masuk tahap pendaftaran/penjadwalan sidang.');
@@ -55,16 +67,14 @@ class InternshipReportController extends Controller
         $validated = $request->validate([
             'title'       => ['required', 'string', 'min:5', 'max:255'],
             'report_file' => [$report ? 'nullable' : 'required', 'file', 'mimes:pdf,doc,docx', 'max:20480'], // max 20MB
-            'repo_url'    => ['nullable', 'url', 'max:255'],
-            'demo_url'    => ['nullable', 'url', 'max:255'],
+            'repo_url'    => ['nullable', 'url:http,https', 'max:255'],
         ], [
             'title.required'       => 'Judul laporan akhir magang wajib diisi.',
             'title.min'            => 'Judul laporan akhir minimal 5 karakter.',
             'report_file.required' => 'File laporan akhir wajib diunggah.',
             'report_file.mimes'    => 'File laporan harus berformat PDF, DOC, atau DOCX.',
             'report_file.max'      => 'Ukuran file laporan maksimal 20 MB.',
-            'repo_url.url'         => 'URL repositori harus berupa tautan yang valid (diawali http:// atau https://).',
-            'demo_url.url'         => 'URL demo harus berupa tautan yang valid (diawali http:// atau https://).',
+            'repo_url.url'         => 'URL repositori harus berupa tautan HTTP/HTTPS yang valid (diawali http:// atau https://).',
         ]);
 
         $filePath = $report?->report_file;
@@ -72,22 +82,20 @@ class InternshipReportController extends Controller
         if ($hasNewFile) {
             $filePath = FileResponseService::storePrivateFile(
                 $request->file('report_file'),
-                "reports/{$application->id}",
+                "reports/{$application->id}/{$user->id}",
                 ['pdf', 'doc', 'docx']
             );
 
             if ($report && $report->report_file) {
-                Storage::disk('local')->delete($report->report_file);
-                Storage::disk('public')->delete($report->report_file);
+                FileResponseService::safeDelete($report->report_file);
             }
         }
 
         $payload = [
-            'user_id'     => $user->id,
             'title'       => $validated['title'],
             'report_file' => $filePath,
             'repo_url'    => $validated['repo_url'] ?? null,
-            'demo_url'    => $validated['demo_url'] ?? null,
+            'demo_url'    => null,
         ];
 
         // Reset persetujuan & feedback lama jika file baru diunggah atau laporan pertama kali dibuat
@@ -101,7 +109,10 @@ class InternshipReportController extends Controller
         }
 
         InternshipReport::updateOrCreate(
-            ['application_id' => $application->id],
+            [
+                'application_id' => $application->id,
+                'user_id'        => $user->id,
+            ],
             $payload
         );
 
@@ -134,7 +145,7 @@ class InternshipReportController extends Controller
     public function mentorReview(Request $request, InternshipReport $report): RedirectResponse
     {
         $user = Auth::user();
-        if ($report->application->mentor_id !== $user->id) {
+        if ((int) $report->application?->mentor_id !== (int) $user->id) {
             abort(403, 'Akses ditolak. Anda bukan mentor industri untuk mahasiswa ini.');
         }
 
@@ -155,9 +166,22 @@ class InternshipReportController extends Controller
             'mentor_approved_at'     => $validated['status'] === 'approved' ? now() : null,
         ]);
 
+        $studentName = $report->user?->name ?? 'mahasiswa';
+        if ($report->user_id) {
+            \App\Models\AppNotification::notifyUser(
+                (int) $report->user_id,
+                $validated['status'] === 'approved' ? 'Laporan Akhir Disetujui Mentor' : 'Revisi Laporan Akhir dari Mentor',
+                $validated['status'] === 'approved'
+                    ? 'Laporan akhir Anda telah disetujui oleh Mentor Industri.'
+                    : 'Mentor Industri memberikan catatan revisi pada laporan akhir Anda.',
+                $validated['status'] === 'approved' ? 'success' : 'warning',
+                route('reports.index')
+            );
+        }
+
         $msg = $validated['status'] === 'approved'
-            ? 'Laporan akhir mahasiswa telah Anda setujui.'
-            : 'Catatan revisi laporan telah dikirimkan ke mahasiswa.';
+            ? "Laporan akhir {$studentName} telah Anda setujui."
+            : "Catatan revisi laporan telah dikirimkan ke {$studentName}.";
 
         return back()->with('success', $msg);
     }
@@ -168,7 +192,7 @@ class InternshipReportController extends Controller
     public function dplReview(Request $request, InternshipReport $report): RedirectResponse
     {
         $user = Auth::user();
-        if ($report->application->dpl_id !== $user->id) {
+        if ((int) $report->application?->dpl_id !== (int) $user->id) {
             abort(403, 'Akses ditolak. Anda bukan DPL untuk mahasiswa ini.');
         }
 
@@ -189,9 +213,22 @@ class InternshipReportController extends Controller
             'dpl_approved_at'     => $validated['status'] === 'approved' ? now() : null,
         ]);
 
+        $studentName = $report->user?->name ?? 'Mahasiswa';
+        if ($report->user_id) {
+            \App\Models\AppNotification::notifyUser(
+                (int) $report->user_id,
+                $validated['status'] === 'approved' ? 'Laporan Akhir Disetujui DPL' : 'Revisi Laporan Akhir dari DPL',
+                $validated['status'] === 'approved'
+                    ? 'Laporan akhir Anda telah disetujui oleh DPL. Silakan cek syarat pendaftaran sidang.'
+                    : 'Dosen Pembimbing Lapangan memberikan catatan revisi pada laporan akhir Anda.',
+                $validated['status'] === 'approved' ? 'success' : 'warning',
+                route('reports.index')
+            );
+        }
+
         $msg = $validated['status'] === 'approved'
-            ? 'Laporan akhir telah disetujui. Mahasiswa kini dapat mendaftar jadwal sidang magang.'
-            : 'Catatan revisi laporan telah dikirimkan ke mahasiswa.';
+            ? "Laporan akhir {$studentName} telah disetujui. Mahasiswa kini dapat mendaftar jadwal sidang magang."
+            : "Catatan revisi laporan telah dikirimkan ke {$studentName}.";
 
         return back()->with('success', $msg);
     }
@@ -204,7 +241,11 @@ class InternshipReportController extends Controller
         $user = Auth::user();
         $group = $report->application->group;
 
-        if (!$group || ($group->leader_id !== $user->id && !$group->activeMembers()->where('user_id', $user->id)->exists())) {
+        if ((int) $report->user_id !== (int) $user->id) {
+            abort(403, 'Anda hanya dapat mendaftarkan sidang untuk laporan akhir milik Anda sendiri.');
+        }
+
+        if (!$group || ((int) $group->leader_id !== (int) $user->id && !$group->activeMembers()->where('user_id', $user->id)->exists())) {
             abort(403);
         }
 
@@ -260,11 +301,11 @@ class InternshipReportController extends Controller
         }
 
         $validated = $request->validate([
-            'defense_date' => ['required', 'date', 'after:today'],
+            'defense_date' => ['required', 'date', 'after:now'],
             'defense_room' => ['required', 'string', 'max:100'],
         ], [
             'defense_date.required' => 'Tanggal & waktu sidang wajib diisi.',
-            'defense_date.after'    => 'Jadwal sidang harus berada di masa mendatang.',
+            'defense_date.after'    => 'Jadwal sidang harus berada di waktu yang akan datang.',
             'defense_room.required' => 'Ruangan sidang atau tautan meeting wajib diisi.',
         ]);
 
@@ -274,21 +315,18 @@ class InternshipReportController extends Controller
             'defense_status' => 'terjadwal',
         ]);
 
-        $recipientIds = collect([$report->user_id]);
-        if ($report->application?->group) {
-            $recipientIds = $recipientIds->merge($report->application->group->activeMembers()->pluck('user_id'));
-        }
-        $recipientIds->filter()->unique()->each(function ($recipientId) use ($report) {
+        if ($report->user_id) {
             \App\Models\AppNotification::notifyUser(
-                (int) $recipientId,
+                (int) $report->user_id,
                 'Jadwal Sidang Ditetapkan',
                 "Sidang magang Anda dijadwalkan pada {$report->defense_date->translatedFormat('d F Y H:i')} di {$report->defense_room}.",
                 'success',
                 route('reports.index')
             );
-        });
+        }
 
-        return back()->with('success', "Jadwal sidang untuk kelompok {$report->application->group?->name} berhasil ditetapkan pada {$report->defense_date->translatedFormat('d F Y H:i')} di {$report->defense_room}.");
+        $studentName = $report->user?->name ?? 'Mahasiswa';
+        return back()->with('success', "Jadwal sidang untuk {$studentName} ({$report->application->group?->name}) berhasil ditetapkan pada {$report->defense_date->translatedFormat('d F Y H:i')} di {$report->defense_room}.");
     }
 
     /**
@@ -305,35 +343,52 @@ class InternshipReportController extends Controller
             $lockedReport->update(['defense_status' => 'selesai']);
 
             if ($lockedReport->application && $lockedReport->application->status === 'diterima') {
-                $lockedApp = InternshipApplication::where('id', $lockedReport->application_id)->lockForUpdate()->first();
+                $lockedApp = InternshipApplication::with('group')
+                    ->where('id', $lockedReport->application_id)
+                    ->lockForUpdate()
+                    ->first();
+
                 if ($lockedApp && $lockedApp->status === 'diterima') {
-                    $lockedApp->update(['status' => 'selesai']);
-                    \App\Models\ApplicationStatusLog::recordMutation(
-                        application: $lockedApp,
-                        statusBefore: 'diterima',
-                        statusAfter: 'selesai',
-                        actor: Auth::user(),
-                        reason: 'Sidang magang telah selesai dan program magang dinyatakan selesai oleh Koordinator.'
-                    );
+                    $activeMemberIds = $lockedApp->group
+                        ? $lockedApp->group->activeMembers()->pluck('user_id')->filter()->unique()->values()
+                        : collect([$lockedReport->user_id]);
+
+                    if ($activeMemberIds->isEmpty()) {
+                        $activeMemberIds = collect([$lockedReport->user_id]);
+                    }
+
+                    $completedCount = InternshipReport::where('application_id', $lockedApp->id)
+                        ->whereIn('user_id', $activeMemberIds)
+                        ->where('defense_status', 'selesai')
+                        ->distinct('user_id')
+                        ->count('user_id');
+
+                    if ($completedCount >= $activeMemberIds->count()) {
+                        $lockedApp->update(['status' => 'selesai']);
+                        \App\Models\ApplicationStatusLog::recordMutation(
+                            application: $lockedApp,
+                            statusBefore: 'diterima',
+                            statusAfter: 'selesai',
+                            actor: Auth::user(),
+                            reason: 'Seluruh mahasiswa dalam kelompok telah menyelesaikan sidang laporan akhir magang.'
+                        );
+                    }
                 }
             }
         }, 5);
 
-        $recipientIds = collect([$report->user_id]);
-        if ($report->application?->group) {
-            $recipientIds = $recipientIds->merge($report->application->group->activeMembers()->pluck('user_id'));
-        }
-        $recipientIds->filter()->unique()->each(function ($recipientId) {
+        if ($report->user_id) {
             \App\Models\AppNotification::notifyUser(
-                (int) $recipientId,
+                (int) $report->user_id,
                 'Sidang & Magang Selesai',
                 'Sidang magang Anda telah selesai. Silakan cek nilai akhir dan unduh transkrip magang.',
                 'success',
                 route('student.evaluations.index')
             );
-        });
+        }
 
-        return back()->with('success', "Sidang dan status magang kelompok {$report->application?->group?->name} telah ditandai SELESAI.");
+        $studentName = $report->user?->name ?? 'Mahasiswa';
+        return back()->with('success', "Sidang laporan akhir {$studentName} ({$report->application?->group?->name}) telah ditandai SELESAI.");
     }
 
     /**
@@ -341,15 +396,7 @@ class InternshipReportController extends Controller
      */
     public function downloadReport(InternshipReport $report): mixed
     {
-        $user = Auth::user();
-        $app = $report->application;
-        $isMember = $app && $app->group && $app->group->activeMembers()->where('user_id', $user->id)->exists();
-        $isAssigned = $app && ($app->dpl_id === $user->id || $app->mentor_id === $user->id);
-        $isStaff = in_array($user->role, ['koordinator', 'tu', 'kaprodi']);
-
-        if (!$isMember && !$isAssigned && !$isStaff) {
-            abort(403);
-        }
+        $this->authorizeReportViewer($report);
 
         $path = $report->report_file;
         if (!$path) {
@@ -358,5 +405,67 @@ class InternshipReportController extends Controller
 
         return FileResponseService::streamFile($path, "Laporan_Akhir_{$report->id}")
             ?? back()->with('error', 'File laporan tidak ditemukan.');
+    }
+
+    /**
+     * Pratinjau interaktif Repositori Proyek Magang (terotorisasi).
+     */
+    public function repositoryPreview(InternshipReport $report): View
+    {
+        $this->authorizeReportViewer($report);
+        $report->load(['user', 'application.group.activeMembers.user', 'application.company', 'application.dpl', 'application.mentor']);
+
+        return view('reports.repository_preview', compact('report'));
+    }
+
+    /**
+     * Tambah atau perbarui tautan Repositori pada laporan akhir
+     * (diizinkan untuk pemilik laporan, DPL, Mentor Industri, dan Koordinator).
+     */
+    public function updateLinks(Request $request, InternshipReport $report): RedirectResponse
+    {
+        $user = Auth::user();
+        $app = $report->application;
+        $isOwner    = (int) $report->user_id === (int) $user->id;
+        $isAssigned = $app && ((int) $app->dpl_id === (int) $user->id || (int) $app->mentor_id === (int) $user->id);
+        $isCoord    = $user->role === 'koordinator';
+
+        if (!$isOwner && !$isAssigned && !$isCoord) {
+            abort(403, 'Anda tidak memiliki izin untuk memperbarui tautan repositori laporan ini.');
+        }
+
+        $validated = $request->validate([
+            'repo_url' => ['nullable', 'url:http,https', 'max:255'],
+        ], [
+            'repo_url.url' => 'URL repositori harus berupa tautan HTTP/HTTPS yang valid (diawali http:// atau https://).',
+        ]);
+
+        $report->update([
+            'repo_url' => $validated['repo_url'] ?: null,
+            'demo_url' => null,
+        ]);
+
+        return back()->with('success', 'Tautan repositori proyek berhasil disimpan.');
+    }
+
+    private function authorizeReportViewer(InternshipReport $report): void
+    {
+        $user = Auth::user();
+        $app = $report->application;
+        $isOwner    = (int) $report->user_id === (int) $user->id;
+        $isMember   = $app && $app->group && $app->group->activeMembers()->where('user_id', $user->id)->exists();
+        $isAssigned = $app && ((int) $app->dpl_id === (int) $user->id || (int) $app->mentor_id === (int) $user->id);
+        $isStaff    = in_array($user->role, ['koordinator', 'tu', 'kaprodi'], true);
+
+        if ($isStaff && $user->isKaprodi() && filled($user->prodi)) {
+            $ownerProdi = $report->user?->prodi;
+            if (!\App\Models\User::matchesProdi($ownerProdi, $user->prodi)) {
+                $isStaff = false;
+            }
+        }
+
+        if (!$isOwner && !$isMember && !$isAssigned && !$isStaff) {
+            abort(403);
+        }
     }
 }

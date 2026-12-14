@@ -62,6 +62,19 @@
         }
         $activePeriodBanner = \App\Models\InternshipPeriod::currentActive();
         $openForumBadgeCount = \App\Models\ForumPost::where('is_fulfilled', false)->count();
+        $dplPendingConsultBadge = 0;
+        $studentRevisionConsultBadge = 0;
+        if ($currentUser && \Illuminate\Support\Facades\Schema::hasTable('dpl_consultations')) {
+            if ($currentUser->isDpl()) {
+                $dplPendingConsultBadge = \App\Models\DplConsultation::whereHas('application', fn ($q) => $q->where('dpl_id', $currentUser->id)->whereIn('status', ['diterima', 'selesai']))
+                    ->where('status', \App\Models\DplConsultation::STATUS_PENDING)
+                    ->count();
+            } elseif ($currentUser->isMahasiswa()) {
+                $studentRevisionConsultBadge = \App\Models\DplConsultation::where('student_id', $currentUser->id)
+                    ->where('status', \App\Models\DplConsultation::STATUS_REVISION)
+                    ->count();
+            }
+        }
     @endphp
 
     <!-- Mobile Navigation Overlay -->
@@ -76,7 +89,7 @@
         <div class="space-y-6">
             <!-- Brand Identity -->
             <div class="flex items-center justify-between px-2 pt-1">
-                <a href="{{ route('dashboard') }}" class="flex items-center gap-3 group">
+                <a href="{{ $currentUser ? route('dashboard') : route('home') }}" class="flex items-center gap-3 group">
                     <div class="w-10 h-9 flex items-center justify-center shrink-0 transition-transform duration-150 group-hover:scale-105">
                         <x-brand-logo variant="dark" class="w-9 h-7" />
                     </div>
@@ -176,6 +189,20 @@
                                    class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ $isLog ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
                                     <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
                                     <span class="truncate min-w-0">E-Logbook</span>
+                                </a>
+
+                                @php $isConsult = request()->routeIs('consultations.*'); @endphp
+                                <a href="{{ route('consultations.index') }}"
+                                   class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ $isConsult ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                                        <span class="truncate min-w-0">Bimbingan DPL</span>
+                                    </div>
+                                    @if($studentRevisionConsultBadge > 0)
+                                        <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums shrink-0 {{ $isConsult ? 'bg-white/20 text-white' : 'bg-amber-500/20 text-amber-300' }}">
+                                            {{ $studentRevisionConsultBadge }}
+                                        </span>
+                                    @endif
                                 </a>
 
                                 @php $isRep = request()->routeIs('reports.*'); @endphp
@@ -314,9 +341,24 @@
                 @if($currentUser && $currentUser->isDpl())
                     <div class="pt-3 border-t border-slate-800/80 space-y-0.5">
                         <span class="block text-[10px] font-semibold uppercase tracking-wider text-slate-500 px-2.5 mb-1.5">Pembimbing (DPL)</span>
-                        <a href="{{ route('dpl.dashboard') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ request()->routeIs('dpl.*') ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
+                        @php
+                            $isDplConsultNav = request()->routeIs('dpl.consultations.*', 'dpl.student.consultations');
+                            $isDplPortalNav  = request()->routeIs('dpl.*') && !$isDplConsultNav;
+                        @endphp
+                        <a href="{{ route('dpl.dashboard') }}" class="flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ $isDplPortalNav ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
                             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                             <span class="truncate min-w-0">Portal DPL</span>
+                        </a>
+                        <a href="{{ route('dpl.consultations.index') }}" class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold min-w-0 transition-all duration-150 {{ $isDplConsultNav ? 'bg-indigo-600 text-white shadow-xs' : 'text-slate-400 hover:text-slate-100 hover:bg-white/[0.06]' }}">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+                                <span class="truncate min-w-0">Bimbingan Mahasiswa</span>
+                            </div>
+                            @if($dplPendingConsultBadge > 0)
+                                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums shrink-0 {{ $isDplConsultNav ? 'bg-white/20 text-white' : 'bg-amber-500/20 text-amber-300' }}">
+                                    {{ $dplPendingConsultBadge }}
+                                </span>
+                            @endif
                         </a>
                     </div>
                 @endif
@@ -382,7 +424,7 @@
     </aside>
 
     <!-- 2. MAIN CONTENT AREA -->
-    <div class="flex-1 flex flex-col min-w-0 overflow-x-hidden bg-slate-50">
+    <div class="flex-1 flex flex-col min-w-0 overflow-x-clip bg-slate-50">
 
         <!-- TOP BAR -->
         <header class="h-16 bg-white/95 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-3 sticky top-0 z-30">
@@ -433,6 +475,10 @@
                         Portal Mentor
                     @elseif(request()->routeIs('logbook.*'))
                         E-Logbook
+                    @elseif(request()->routeIs('consultations.*'))
+                        Bimbingan DPL
+                    @elseif(request()->routeIs('applications.loa.*'))
+                        Unggah LoA &amp; Mentor
                     @elseif(request()->routeIs('emergency.*'))
                         Pengaduan Darurat
                     @elseif(request()->routeIs('profile.*'))
@@ -589,6 +635,62 @@
         </main>
     </div>
 
+    <!-- GLOBAL IMAGE LIGHTBOX MODAL -->
+    <div id="global-image-lightbox"
+         role="dialog"
+         aria-modal="true"
+         aria-labelledby="global-lightbox-title"
+         class="hidden fixed inset-0 z-50 items-center justify-center p-4 sm:p-6">
+        <div id="global-lightbox-backdrop"
+             class="fixed inset-0 bg-slate-950/80 backdrop-blur-xs transition-opacity"
+             aria-hidden="true"></div>
+
+        <div class="relative z-10 w-full max-w-4xl bg-white rounded-2xl border border-slate-200/80 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="flex items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-200/80 bg-white">
+                <div class="flex items-center gap-2 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-indigo-600 shrink-0"></span>
+                    <h3 id="global-lightbox-title" class="text-sm font-semibold text-slate-900 truncate">Pratinjau Gambar</h3>
+                </div>
+                <button type="button"
+                        id="global-lightbox-close-x"
+                        aria-label="Tutup pratinjau"
+                        class="p-1.5 rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 transition-colors shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                    </svg>
+                </button>
+            </div>
+
+            <div class="flex-1 overflow-auto bg-slate-900/95 flex items-center justify-center p-4 sm:p-6 min-h-[240px]">
+                <img id="global-lightbox-img"
+                     src=""
+                     alt="Pratinjau Gambar"
+                     class="max-h-[70vh] max-w-full w-auto h-auto object-contain rounded-xl shadow-lg bg-white">
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-t border-slate-200/80 bg-slate-50/90">
+                <p class="text-xs text-slate-500">Tekan <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-mono text-slate-700">Esc</kbd> atau klik latar belakang untuk menutup.</p>
+                <div class="flex items-center gap-2 shrink-0">
+                    <a id="global-lightbox-open-tab"
+                       href="#"
+                       target="_blank"
+                       rel="noopener noreferrer"
+                       class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition-colors">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 6H5.25A2.25 2.25 0 003 8.25v10.5A2.25 2.25 0 005.25 21h10.5A2.25 2.25 0 0018 18.75V10.5m-10.5 6L21 3m0 0h-5.25M21 3v5.25"/>
+                        </svg>
+                        <span>Buka di Tab Baru</span>
+                    </a>
+                    <button type="button"
+                            id="global-lightbox-close-btn"
+                            class="inline-flex items-center px-4 py-2 rounded-xl text-xs font-semibold text-white bg-slate-900 hover:bg-slate-800 transition-colors">
+                        Tutup
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         function toggleMobileSidebar(show) {
             const sidebar = document.getElementById('app-sidebar');
@@ -602,6 +704,65 @@
                 backdrop.classList.add('hidden');
             }
         }
+
+        (function initGlobalImageLightbox() {
+            const modal = document.getElementById('global-image-lightbox');
+            const backdrop = document.getElementById('global-lightbox-backdrop');
+            const imgEl = document.getElementById('global-lightbox-img');
+            const titleEl = document.getElementById('global-lightbox-title');
+            const openTabEl = document.getElementById('global-lightbox-open-tab');
+            const closeXBtn = document.getElementById('global-lightbox-close-x');
+            const closeBtn = document.getElementById('global-lightbox-close-btn');
+
+            if (!modal || !imgEl) return;
+
+            function openLightbox(src, title) {
+                if (!src) return;
+                const safeTitle = (title && title.trim()) ? title.trim() : 'Pratinjau Gambar';
+                imgEl.src = src;
+                imgEl.alt = safeTitle;
+                if (titleEl) titleEl.textContent = safeTitle;
+                if (openTabEl) openTabEl.href = src;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+                document.body.classList.add('overflow-hidden');
+                if (closeXBtn) closeXBtn.focus();
+            }
+
+            function closeLightbox() {
+                if (modal.classList.contains('hidden')) return;
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+                document.body.classList.remove('overflow-hidden');
+                imgEl.removeAttribute('src');
+            }
+
+            document.addEventListener('click', function (event) {
+                if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+                    return;
+                }
+                const trigger = event.target.closest('[data-lightbox-src]');
+                if (!trigger) return;
+                const src = trigger.getAttribute('data-lightbox-src');
+                if (!src) return;
+                event.preventDefault();
+                const nestedImg = trigger.querySelector('img');
+                const title = trigger.getAttribute('data-lightbox-title')
+                    || (nestedImg ? nestedImg.getAttribute('alt') : '')
+                    || 'Pratinjau Gambar';
+                openLightbox(src, title);
+            });
+
+            if (backdrop) backdrop.addEventListener('click', closeLightbox);
+            if (closeXBtn) closeXBtn.addEventListener('click', closeLightbox);
+            if (closeBtn) closeBtn.addEventListener('click', closeLightbox);
+
+            document.addEventListener('keydown', function (event) {
+                if (event.key === 'Escape') {
+                    closeLightbox();
+                }
+            });
+        })();
 
         document.addEventListener('submit', function (event) {
             const form = event.target;

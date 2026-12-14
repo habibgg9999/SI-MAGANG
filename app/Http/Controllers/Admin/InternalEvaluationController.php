@@ -5,10 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\DocumentVerification;
 use App\Models\InternshipEvaluation;
+use App\Models\User;
 use App\Services\QrCodeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
@@ -112,17 +113,17 @@ class InternalEvaluationController extends Controller
             $company = $eval->application?->company;
 
             $sheet->setCellValue("A{$row}", $i + 1);
-            $sheet->setCellValue("B{$row}", \App\Helpers\ExportSanitizer::cell($student?->name ?? '-'));
-            $sheet->setCellValue("C{$row}", \App\Helpers\ExportSanitizer::cell($student?->nim ?? '-'));
-            $sheet->setCellValue("D{$row}", \App\Helpers\ExportSanitizer::cell($student?->prodi ?? '-'));
-            $sheet->setCellValue("E{$row}", \App\Helpers\ExportSanitizer::cell($student?->angkatan ?? '-'));
-            $sheet->setCellValue("F{$row}", \App\Helpers\ExportSanitizer::cell($company?->name ?? '-'));
+            $sheet->setCellValueExplicit("B{$row}", (string) \App\Helpers\ExportSanitizer::cell($student?->name ?? '-'), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("C{$row}", (string) \App\Helpers\ExportSanitizer::cell((string) ($student?->nim ?? '-')), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("D{$row}", (string) \App\Helpers\ExportSanitizer::cell($student?->prodi ?? '-'), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("E{$row}", (string) \App\Helpers\ExportSanitizer::cell((string) ($student?->angkatan ?? '-')), DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("F{$row}", (string) \App\Helpers\ExportSanitizer::cell($company?->name ?? '-'), DataType::TYPE_STRING);
             $sheet->setCellValue("G{$row}", $eval->mentor_final_score !== null ? number_format($eval->mentor_final_score, 2) : '-');
             $sheet->setCellValue("H{$row}", $eval->dpl_final_score !== null ? number_format($eval->dpl_final_score, 2) : '-');
             $sheet->setCellValue("I{$row}", $eval->final_combined_score !== null ? number_format($eval->final_combined_score, 2) : '-');
-            $sheet->setCellValue("J{$row}", $eval->grade_letter ?? '-');
+            $sheet->setCellValueExplicit("J{$row}", (string) ($eval->grade_letter ?? '-'), DataType::TYPE_STRING);
             $sheet->setCellValue("K{$row}", $eval->mbkm_credits_converted ?? 20);
-            $sheet->setCellValue("L{$row}", $eval->isFullyEvaluated() ? 'Selesai' : 'Belum Lengkap');
+            $sheet->setCellValueExplicit("L{$row}", $eval->isFullyEvaluated() ? 'Selesai' : 'Belum Lengkap', DataType::TYPE_STRING);
 
             // Zebra striping
             if ($row % 2 === 0) {
@@ -158,14 +159,23 @@ class InternalEvaluationController extends Controller
             defaultCompleteOnly: true
         )->get();
 
-        $verifyCode     = Str::upper(Str::random(12));
+        $scopeHash      = strtoupper(substr(hash('sha256', ($request->prodi ?? 'ALL') . '|' . ($request->angkatan ?? 'ALL') . '|' . ($request->status ?? 'complete') . '|' . now()->format('Y-m')), 0, 8));
+        $verifyCode     = "BAN-{$scopeHash}";
         $verifyUrl      = url('/verify-letter/' . $verifyCode);
-        $documentNumber = 'BA-NILAI/' . now()->format('Ymd') . '/' . Str::upper(Str::random(4));
+        $documentNumber = 'BA-NILAI/' . now()->format('Ymd') . '/' . substr($scopeHash, 0, 4);
 
         // QR Code sebagai SVG Base64 (bebas ext-gd)
         $qrCode = QrCodeService::svgBase64($verifyUrl, 90);
 
-        DocumentVerification::firstOrCreate(
+        $coordinator = Auth::user();
+        $kaprodiQuery = User::where('role', 'kaprodi')->where('is_active', true);
+        if ($request->filled('prodi')) {
+            $kaprodiQuery->matchesProdi($request->prodi);
+        }
+        $kaprodi = $kaprodiQuery->orderBy('id')->first()
+            ?? User::where('role', 'kaprodi')->where('is_active', true)->orderBy('id')->first();
+
+        DocumentVerification::updateOrCreate(
             ['verification_code' => $verifyCode],
             [
                 'document_type'   => 'berita_acara_nilai',
@@ -176,19 +186,23 @@ class InternalEvaluationController extends Controller
                 'student_nim'     => null,
                 'student_prodi'   => $request->prodi ?? 'Semua Program Studi',
                 'company_name'    => 'Seluruh Mitra Industri',
-                'signatory_name'  => Auth::user()?->name ?? 'Koordinator Magang',
-                'signatory_nip'   => Auth::user()?->nip ?? null,
-                'signatory_title' => Auth::user()?->jabatan ?? 'Koordinator Program Magang',
+                'signatory_name'  => $coordinator?->name ?? 'Koordinator Magang',
+                'signatory_nip'   => $coordinator?->nip ?? null,
+                'signatory_title' => $coordinator?->jabatan ?? 'Koordinator Program Magang',
                 'issued_at'       => now(),
             ]
         );
 
         $pdf = Pdf::loadView('pdf.berita_acara_nilai', [
-            'evaluations'    => $evaluations,
-            'qrCode'         => $qrCode,
-            'verifyCode'     => $verifyCode,
-            'documentNumber' => $documentNumber,
-            'filterProdi'    => $request->prodi ?? null,
+            'evaluations'     => $evaluations,
+            'qrCode'          => $qrCode,
+            'verifyCode'      => $verifyCode,
+            'documentNumber'  => $documentNumber,
+            'filterProdi'     => $request->prodi ?? null,
+            'coordinatorName' => $coordinator?->name ?? 'Koordinator Program Magang',
+            'coordinatorNip'  => $coordinator?->nip ?? null,
+            'kaprodiName'     => $kaprodi?->name ?? 'Ketua Program Studi',
+            'kaprodiNip'      => $kaprodi?->nip ?? null,
         ])->setPaper('a4', 'landscape');
 
         return $pdf->download('berita-acara-penilaian-' . now()->format('Ymd') . '.pdf');

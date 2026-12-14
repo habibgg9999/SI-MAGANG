@@ -3,6 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminAuditLog;
+use App\Models\AppNotification;
+use App\Models\DocumentVerification;
 use App\Models\InternshipApplication;
 use App\Models\User;
 use App\Services\FileResponseService;
@@ -11,8 +14,8 @@ use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class DplPlottingController extends Controller
@@ -57,43 +60,84 @@ class DplPlottingController extends Controller
             'dpl_id.exists'   => 'DPL yang dipilih tidak ditemukan.',
         ]);
 
-        if ($application->status !== 'diterima') {
-            return back()->with('error', 'Plotting DPL hanya dapat dilakukan untuk pengajuan yang sudah berstatus Diterima.');
-        }
-
         $dpl = User::findOrFail($request->dpl_id);
 
         if ($dpl->role !== 'dpl' || !($dpl->is_active ?? true)) {
             return back()->with('error', 'User yang dipilih bukan DPL aktif.');
         }
 
-        $application->dpl_id = $dpl->id;
-        $application->save();
+        $previousDplId = null;
+        $letterPath = null;
+        $errorMessage = null;
 
-        // Generate Surat Tugas DPL ber-QR Code & catat di DocumentVerification
-        $letterPath = $this->generateDplAssignmentLetter($application, $dpl);
-        if ($letterPath) {
-            // Hapus surat tugas lama jika ada agar tidak menumpuk di storage/notes
-            if (preg_match('/\[DPL_LETTER\]:(.+)/', $application->notes ?? '', $oldMatch)) {
-                $oldPath = trim($oldMatch[1]);
-                if ($oldPath !== $letterPath) {
-                    Storage::disk('local')->delete($oldPath);
-                    Storage::disk('public')->delete($oldPath);
+        DB::transaction(function () use ($application, $dpl, &$previousDplId, &$letterPath, &$errorMessage): void {
+            $lockedApp = InternshipApplication::where('id', $application->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedApp->status !== 'diterima') {
+                $errorMessage = 'Plotting DPL hanya dapat dilakukan untuk pengajuan yang sudah berstatus Diterima.';
+                return;
+            }
+
+            $previousDplId = $lockedApp->dpl_id ? (int) $lockedApp->dpl_id : null;
+            $lockedApp->dpl_id = $dpl->id;
+            $lockedApp->save();
+
+            // Cabut QR lama yang tidak memakai kode deterministik aplikasi ini agar QR DPL sebelumnya tidak tetap valid
+            DocumentVerification::where('document_type', 'surat_tugas_dpl')
+                ->where('verification_code', '!=', "ST-DPL-APP-{$lockedApp->id}")
+                ->where(function ($q) use ($lockedApp, $previousDplId) {
+                    $q->where('metadata->application_id', $lockedApp->id);
+                    if ($previousDplId) {
+                        $q->orWhere(function ($sub) use ($lockedApp, $previousDplId) {
+                            $sub->where('user_id', $previousDplId)
+                                ->where('company_name', $lockedApp->company?->name ?? 'Mitra Industri');
+                        });
+                    }
+                })
+                ->delete();
+
+            // Generate Surat Tugas DPL ber-QR Code deterministik & catat di DocumentVerification
+            $letterPath = $this->generateDplAssignmentLetter($lockedApp, $dpl);
+            if ($letterPath) {
+                // Hapus surat tugas lama HANYA jika path aman berada di folder dpl-letters/ dan bukan aset dummy bersama
+                if (preg_match('/\[DPL_LETTER\]:([^\r\n]+)/i', $lockedApp->notes ?? '', $oldMatch)) {
+                    $oldPath = ltrim(str_replace('\\', '/', trim($oldMatch[1])), '/');
+                    if (
+                        $oldPath !== $letterPath
+                        && str_starts_with($oldPath, 'dpl-letters/')
+                        && !str_contains($oldPath, '..')
+                    ) {
+                        FileResponseService::safeDelete($oldPath);
+                    }
                 }
-            }
 
-            $tag = "[DPL_LETTER]:{$letterPath}";
-            if ($application->notes && preg_match('/\[DPL_LETTER\]:.+/', $application->notes)) {
-                $application->notes = preg_replace('/\[DPL_LETTER\]:.+/', $tag, $application->notes, 1);
-            } else {
-                $application->notes = $application->notes
-                    ? $application->notes . "\n{$tag}"
-                    : $tag;
+                $tag = "[DPL_LETTER]:{$letterPath}";
+                $cleanedNotes = trim((string) preg_replace('/\[DPL_LETTER\]:[^\r\n]*/i', '', (string) ($lockedApp->notes ?? '')));
+                $lockedApp->notes = $cleanedNotes !== '' ? $cleanedNotes . "\n{$tag}" : $tag;
+                $lockedApp->save();
             }
-            $application->save();
+        });
+
+        if ($errorMessage !== null) {
+            return back()->with('error', $errorMessage);
         }
 
-        \App\Models\AppNotification::notifyUser(
+        $application->refresh();
+        $application->loadMissing(['group.activeMembers', 'company']);
+
+        AdminAuditLog::record(
+            $previousDplId && $previousDplId !== (int) $dpl->id ? 'dpl.reassigned' : 'dpl.assigned',
+            "Plotting DPL {$dpl->name} untuk kelompok {$application->group?->name} di {$application->company?->name}.",
+            $application,
+            [
+                'old_dpl_id'  => $previousDplId,
+                'dpl_id'      => $dpl->id,
+                'dpl_name'    => $dpl->name,
+                'letter_path' => $letterPath,
+            ]
+        );
+
+        AppNotification::notifyUser(
             $dpl->id,
             'Penugasan DPL Baru',
             "Anda ditugaskan membimbing kelompok {$application->group?->name} di {$application->company?->name}.",
@@ -101,12 +145,36 @@ class DplPlottingController extends Controller
             route('dpl.dashboard')
         );
 
+        if ($previousDplId && $previousDplId !== (int) $dpl->id) {
+            AppNotification::notifyUser(
+                $previousDplId,
+                'Pembaruan Penugasan DPL',
+                "Penugasan bimbingan kelompok {$application->group?->name} di {$application->company?->name} telah dialihkan ke {$dpl->name}.",
+                'warning',
+                route('dpl.dashboard')
+            );
+        }
+
+        $memberIds = $application->group
+            ? $application->group->activeMembers()->pluck('user_id')->push($application->group->leader_id)
+            : collect();
+        $memberIds->filter()->unique()->each(function ($studentId) use ($dpl, $application) {
+            AppNotification::notifyUser(
+                (int) $studentId,
+                'Dosen Pembimbing Lapangan Ditugaskan',
+                "{$dpl->name} telah ditugaskan sebagai Dosen Pembimbing Lapangan (DPL) Anda di {$application->company?->name}.",
+                'success',
+                route('consultations.index')
+            );
+        });
+
         if (!$letterPath) {
             return back()->with('warning', "DPL {$dpl->name} berhasil ditugaskan, namun Surat Tugas PDF gagal diterbitkan otomatis. Silakan ulangi penugasan atau cetak manual.");
         }
 
+        $verb = ($previousDplId && $previousDplId !== (int) $dpl->id) ? 'dialihkan ke' : 'berhasil ditugaskan:';
         return back()->with('success',
-            "DPL {$dpl->name} berhasil ditugaskan. Surat Tugas ber-QR otomatis diterbitkan."
+            "DPL {$verb} {$dpl->name}. Surat Tugas ber-QR otomatis diterbitkan."
         );
     }
 
@@ -116,16 +184,30 @@ class DplPlottingController extends Controller
     public function downloadDplLetter(InternshipApplication $application): mixed
     {
         $user = Auth::user();
-        if ($user->role === 'dpl' && $application->dpl_id !== $user->id) {
+        if ($user->role === 'dpl' && (int) $application->dpl_id !== (int) $user->id) {
             abort(403);
-        } elseif (!in_array($user->role, ['koordinator', 'dpl', 'tu', 'kaprodi'])) {
+        } elseif (!in_array($user->role, ['koordinator', 'dpl', 'tu', 'kaprodi'], true)) {
             abort(403);
         }
 
-        preg_match('/\[DPL_LETTER\]:(.+)/', $application->notes ?? '', $matches);
-        $path = isset($matches[1]) ? trim($matches[1]) : null;
+        if ($user->isKaprodi() && filled($user->prodi)) {
+            $application->loadMissing('group.activeUsers', 'group.leader');
+            $members = $application->group?->activeUsers ?? collect();
+            $matches = $members->contains(fn ($m) => User::matchesProdi($m->prodi, $user->prodi))
+                || User::matchesProdi($application->group?->leader?->prodi, $user->prodi);
+            if (!$matches) {
+                abort(403, 'Anda hanya dapat mengunduh surat tugas DPL untuk Program Studi Anda.');
+            }
+        }
 
-        if (!$path) {
+        if (!$application->dpl_id) {
+            return back()->with('error', 'DPL belum ditugaskan pada pengajuan ini.');
+        }
+
+        preg_match('/\[DPL_LETTER\]:([^\r\n]+)/i', $application->notes ?? '', $matches);
+        $path = isset($matches[1]) ? ltrim(str_replace('\\', '/', trim($matches[1])), '/') : null;
+
+        if (!$path || !str_starts_with($path, 'dpl-letters/') || str_contains($path, '..')) {
             return back()->with('error', 'Surat tugas belum tersedia.');
         }
 
@@ -138,7 +220,7 @@ class DplPlottingController extends Controller
     private function generateDplAssignmentLetter(InternshipApplication $application, User $dpl): ?string
     {
         try {
-            $verifyCode = Str::upper(Str::random(12));
+            $verifyCode = "ST-DPL-APP-{$application->id}";
             $verifyUrl  = url("/verify-letter/{$verifyCode}");
             $docNumber  = 'ST-DPL/' . now()->format('Ymd') . "/{$application->id}";
 
@@ -166,7 +248,7 @@ class DplPlottingController extends Controller
             Storage::disk('local')->put($path, $pdf->output());
 
             // Catat ke tabel document_verifications agar QR Code pada PDF terverifikasi sah
-            \App\Models\DocumentVerification::updateOrCreate(
+            DocumentVerification::updateOrCreate(
                 ['verification_code' => $verifyCode],
                 [
                     'document_type'   => 'surat_tugas_dpl',

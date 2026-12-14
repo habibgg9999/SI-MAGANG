@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Detail Mitra - ' . $company->name)
+@section('suppress_global_errors', true)
 
 @section('content')
 @php
@@ -174,9 +175,9 @@
                         @foreach($company->applications as $app)
                             <div class="py-3 flex items-center justify-between gap-4">
                                 <div class="min-w-0">
-                                    <h4 class="font-semibold text-sm text-slate-900 break-words">{{ $app->group->name }}</h4>
+                                    <h4 class="font-semibold text-sm text-slate-900 break-words">{{ $app->group?->name ?? 'Kelompok' }}</h4>
                                     <p class="text-xs text-slate-500 mt-0.5 tabular-nums break-words">
-                                        Ketua: {{ $app->group->leader->name ?? '-' }} &bull; {{ $app->group->activeMembers->count() }} Anggota
+                                        Ketua: {{ $app->group?->leader?->name ?? '-' }} &bull; {{ $app->group?->activeMembers?->count() ?? 0 }} Anggota
                                     </p>
                                 </div>
                                 <div class="shrink-0">
@@ -373,7 +374,7 @@
                                 </div>
                                 <div>
                                     <textarea name="notes" rows="2" placeholder="Catatan singkat pengajuan individu (opsional)..."
-                                              class="w-full text-[11px] bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all"></textarea>
+                                              class="w-full text-[11px] bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">{{ old('notes') }}</textarea>
                                 </div>
                                 <button type="submit"
                                         class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition-all text-center block">

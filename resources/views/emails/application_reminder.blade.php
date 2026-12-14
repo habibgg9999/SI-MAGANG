@@ -78,20 +78,24 @@
             padding: 20px;
             margin-bottom: 24px;
         }
-        .detail-row {
-            display: flex;
-            justify-content: space-between;
-            padding: 8px 0;
-            border-bottom: 1px solid #edf2f7;
+        .detail-table {
+            width: 100%;
+            border-collapse: collapse;
             font-size: 13px;
         }
-        .detail-row:last-child {
+        .detail-table td {
+            padding: 8px 0;
+            border-bottom: 1px solid #edf2f7;
+            vertical-align: top;
+        }
+        .detail-table tr:last-child td {
             border-bottom: none;
             padding-bottom: 0;
         }
         .detail-label {
             color: #64748b;
             font-weight: 500;
+            text-align: left;
         }
         .detail-value {
             color: #0f172a;
@@ -156,30 +160,32 @@
                     Sistem mendeteksi bahwa permohonan magang kelompok Anda saat ini masih berstatus <strong>"Menunggu"</strong> dan telah melewati <strong>{{ $daysWaiting }} hari</strong> kalender sejak pertama kali diajukan.
                 </p>
 
-                <!-- DETAIL CARD -->
+                <!-- DETAIL CARD (Outlook-safe table layout) -->
                 <div class="card-details">
-                    <div class="detail-row">
-                        <span class="detail-label">Nama Kelompok</span>
-                        <span class="detail-value">{{ $group ? $group->name : '-' }}</span>
-                    </div>
-                    <div class="detail-row">
-                        <span class="detail-label">Instansi Tujuan</span>
-                        <span class="detail-value">{{ $company ? $company->name : '-' }}</span>
-                    </div>
-                    <div class="detail-row">
-                        <span class="detail-label">Tanggal Diajukan</span>
-                        <span class="detail-value">{{ $application->applied_at ? $application->applied_at->format('d F Y') : '-' }}</span>
-                    </div>
-                    <div class="detail-row">
-                        <span class="detail-label">Status Terakhir</span>
-                        <span class="detail-value" style="color: #d97706;">MENUNGGU</span>
-                    </div>
-                    @if($company && $company->contact_person)
-                    <div class="detail-row">
-                        <span class="detail-label">PIC Instansi</span>
-                        <span class="detail-value">{{ $company->contact_person }} ({{ $company->contact_phone ?? 'Telp belum ada' }})</span>
-                    </div>
-                    @endif
+                    <table class="detail-table" role="presentation" cellpadding="0" cellspacing="0" width="100%">
+                        <tr>
+                            <td class="detail-label">Nama Kelompok</td>
+                            <td class="detail-value">{{ $group ? $group->name : '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="detail-label">Instansi Tujuan</td>
+                            <td class="detail-value">{{ $company ? $company->name : '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="detail-label">Tanggal Diajukan</td>
+                            <td class="detail-value">{{ $application->applied_at ? $application->applied_at->format('d F Y') : '-' }}</td>
+                        </tr>
+                        <tr>
+                            <td class="detail-label">Status Terakhir</td>
+                            <td class="detail-value" style="color: #d97706;">MENUNGGU</td>
+                        </tr>
+                        @if($company && $company->contact_person)
+                        <tr>
+                            <td class="detail-label">PIC Instansi</td>
+                            <td class="detail-value">{{ $company->contact_person }} ({{ $company->contact_phone ?? 'Telp belum ada' }})</td>
+                        </tr>
+                        @endif
+                    </table>
                 </div>
 
                 <!-- INSTRUKSI -->
@@ -194,11 +200,11 @@
                 <!-- CTA BUTTON -->
                 <div class="cta-container">
                     @if($group)
-                        <a href="{{ route('groups.show', $group) }}" class="btn-primary" target="_blank">
+                        <a href="{{ route('groups.show', $group) }}" class="btn-primary" target="_blank" rel="noopener noreferrer">
                             Buka Dashboard Kelompok & Perbarui Status
                         </a>
                     @else
-                        <a href="{{ url('/') }}" class="btn-primary" target="_blank">
+                        <a href="{{ url('/') }}" class="btn-primary" target="_blank" rel="noopener noreferrer">
                             Buka Aplikasi SIMAGANG
                         </a>
                     @endif

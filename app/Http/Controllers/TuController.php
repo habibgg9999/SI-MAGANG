@@ -11,18 +11,37 @@ use App\Services\FileResponseService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TuController extends Controller
 {
+    /**
+     * Cakupan Program Studi jika pengguna aktif adalah Kaprodi (TU/Koordinator melihat semua prodi).
+     */
+    private function kaprodiProdiScope(): ?string
+    {
+        $user = Auth::user();
+        if ($user && $user->isKaprodi() && filled($user->prodi)) {
+            return $user->prodi;
+        }
+
+        return null;
+    }
+
     // ── Dashboard ───────────────────────────────────────────────────────────
 
     public function dashboard(): View
     {
-        $totalMahasiswa = User::where('role', 'mahasiswa')->count();
+        $prodiScope = $this->kaprodiProdiScope();
+
+        $totalMahasiswa = User::where('role', 'mahasiswa')
+            ->when($prodiScope, fn ($q) => $q->matchesProdi($prodiScope))
+            ->count();
 
         $totalDokumenMasuk = InitialStudentDocument::forPrimaryApplicants()
+            ->when($prodiScope, fn ($q) => $q->whereHas('user', fn ($u) => $u->matchesProdi($prodiScope)))
             ->whereIn('status', [
                 InitialStudentDocument::STATUS_SUBMITTED,
                 InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR,
@@ -30,6 +49,7 @@ class TuController extends Controller
             ])->count();
 
         $dokumenPending = InitialStudentDocument::forPrimaryApplicants()
+            ->when($prodiScope, fn ($q) => $q->whereHas('user', fn ($u) => $u->matchesProdi($prodiScope)))
             ->where('status', InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR)
             ->whereNull('tu_letter_issued_at')
             ->count();
@@ -38,11 +58,13 @@ class TuController extends Controller
 
         // Hitung surat pengantar TU yang benar-benar telah diterbitkan TU (bukan hanya status approved_cdc)
         $mahasiswaSuratPengantar = InitialStudentDocument::forPrimaryApplicants()
+            ->when($prodiScope, fn ($q) => $q->whereHas('user', fn ($u) => $u->matchesProdi($prodiScope)))
             ->whereNotNull('tu_letter_issued_at')
             ->count();
 
         $nilaiLengkap = InternshipEvaluation::whereNotNull('mentor_final_score')
             ->whereNotNull('dpl_final_score')
+            ->when($prodiScope, fn ($q) => $q->whereHas('student', fn ($u) => $u->matchesProdi($prodiScope)))
             ->count();
 
         $stats = compact(
@@ -55,6 +77,7 @@ class TuController extends Controller
         );
 
         $pendingTuDocuments = InitialStudentDocument::forPrimaryApplicants()
+            ->when($prodiScope, fn ($q) => $q->whereHas('user', fn ($u) => $u->matchesProdi($prodiScope)))
             ->with(['user', 'application.company'])
             ->where('status', InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR)
             ->whereNull('tu_letter_issued_at')
@@ -63,6 +86,7 @@ class TuController extends Controller
             ->get();
 
         $recentDocuments = InitialStudentDocument::forPrimaryApplicants()
+            ->when($prodiScope, fn ($q) => $q->whereHas('user', fn ($u) => $u->matchesProdi($prodiScope)))
             ->with(['user', 'application.company'])
             ->where('status', '!=', InitialStudentDocument::STATUS_DRAFT)
             ->orderByRaw('CASE WHEN tu_letter_path IS NOT NULL OR introduction_letter_path IS NOT NULL THEN 0 ELSE 1 END')
@@ -72,6 +96,7 @@ class TuController extends Controller
             ->get();
 
         $recentApplications = InternshipApplication::with(['group.leader', 'company'])
+            ->when($prodiScope, fn ($q) => $q->whereHas('group.activeUsers', fn ($u) => $u->matchesProdi($prodiScope)))
             ->latest()
             ->take(10)
             ->get();
@@ -83,7 +108,10 @@ class TuController extends Controller
 
     public function students(Request $request): View
     {
+        $prodiScope = $this->kaprodiProdiScope();
+
         $query = User::where('role', 'mahasiswa')
+            ->when($prodiScope, fn ($q) => $q->matchesProdi($prodiScope))
             ->with(['initialDocument', 'activeGroups.latestApplication.company']);
 
         // Search by name or NIM
@@ -118,6 +146,11 @@ class TuController extends Controller
     {
         abort_if($user->role !== 'mahasiswa', 404);
 
+        $prodiScope = $this->kaprodiProdiScope();
+        if ($prodiScope && !User::matchesProdi($user->prodi, $prodiScope)) {
+            abort(403, 'Anda hanya dapat mengakses data mahasiswa dari Program Studi Anda.');
+        }
+
         $user->load([
             'initialDocument',
             'activeGroups.latestApplication.company',
@@ -142,7 +175,11 @@ class TuController extends Controller
 
     public function documents(Request $request): View
     {
-        $query = InitialStudentDocument::forPrimaryApplicants()->with(['user', 'application.company']);
+        $prodiScope = $this->kaprodiProdiScope();
+
+        $query = InitialStudentDocument::forPrimaryApplicants()
+            ->when($prodiScope, fn ($q) => $q->whereHas('user', fn ($u) => $u->matchesProdi($prodiScope)))
+            ->with(['user', 'application.company']);
 
         if ($status = $request->input('status')) {
             $query->where('status', $status);
@@ -175,60 +212,81 @@ class TuController extends Controller
      */
     public function issueCdcLetter(InitialStudentDocument $document): \Illuminate\Http\RedirectResponse
     {
-        if (!in_array(Auth::user()->role, ['tu', 'koordinator'])) {
+        if (!in_array(Auth::user()->role, ['tu', 'koordinator'], true)) {
             abort(403);
         }
 
-        if ($document->status !== InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR) {
-            return back()->with('error', 'Surat Pengantar ke CDC hanya bisa dibuat untuk berkas yang telah diverifikasi Koordinator.');
+        $errorMessage = null;
+        $student = null;
+        $activeGroup = null;
+        $companyName = null;
+
+        DB::transaction(function () use ($document, &$errorMessage, &$student, &$activeGroup, &$companyName): void {
+            $lockedDoc = InitialStudentDocument::where('id', $document->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedDoc->status !== InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR) {
+                $errorMessage = 'Surat Pengantar ke CDC hanya bisa dibuat untuk berkas yang telah diverifikasi Koordinator.';
+                return;
+            }
+
+            if ($lockedDoc->tu_letter_issued_at !== null) {
+                $errorMessage = 'Surat Pengantar TU ke CDC untuk berkas ini sudah pernah diterbitkan sebelumnya.';
+                return;
+            }
+
+            $student = $lockedDoc->user;
+            if (!$student) {
+                $errorMessage = 'Data mahasiswa pemilik berkas tidak ditemukan.';
+                return;
+            }
+
+            $activeGroup = $student->currentActiveGroup();
+            if ($activeGroup && (int) $activeGroup->leader_id !== (int) $student->id) {
+                $errorMessage = 'Surat Pengantar TU hanya dapat diterbitkan untuk berkas pengaju utama / Ketua Kelompok.';
+                return;
+            }
+
+            $activeApp = $lockedDoc->application ?: $activeGroup?->pendingApplication();
+            if (!$activeApp || $activeApp->status !== 'menunggu' || !$activeApp->company) {
+                $errorMessage = 'Surat Pengantar TU ke CDC tidak dapat diterbitkan karena mahasiswa belum memiliki pengajuan instansi magang aktif (status Menunggu).';
+                return;
+            }
+
+            $groupMembers = $activeGroup
+                ? $activeGroup->activeMembers()->with('user')->get()->pluck('user')->filter()
+                    ->sortByDesc(fn ($member) => (int) $member->id === (int) $student->id)
+                    ->values()
+                : collect([$student])->filter()->values();
+            $companyName = $activeApp->company->name;
+
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.surat_pengantar_cdc', [
+                'student'      => $student,
+                'document'     => $lockedDoc,
+                'groupMembers' => $groupMembers,
+                'companyName'  => $companyName,
+                'issuedAt'     => now()->translatedFormat('d F Y'),
+                'issuedBy'     => Auth::user()->name,
+            ])->setPaper('a4', 'portrait');
+
+            $safeNim     = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($student->nim ?? $student->id)) ?: (string) $student->id;
+            $filename    = "surat-pengantar-cdc-{$safeNim}-app-{$activeApp->id}-" . now()->format('YmdHis') . '.pdf';
+            $storagePath = "tu-letters/{$student->id}/{$filename}";
+
+            if ($lockedDoc->tu_letter_path && $lockedDoc->tu_letter_path !== $storagePath) {
+                FileResponseService::safeDelete($lockedDoc->tu_letter_path);
+            }
+
+            \Illuminate\Support\Facades\Storage::disk('local')->put($storagePath, $pdf->output());
+
+            $lockedDoc->application_id = $activeApp->id;
+            $lockedDoc->tu_letter_path = $storagePath;
+            $lockedDoc->tu_letter_issued_at = now();
+            $lockedDoc->save();
+        });
+
+        if ($errorMessage !== null) {
+            return back()->with('error', $errorMessage);
         }
-
-        if ($document->tu_letter_issued_at !== null) {
-            return back()->with('error', 'Surat Pengantar TU ke CDC untuk berkas ini sudah pernah diterbitkan sebelumnya.');
-        }
-
-        $student = $document->user;
-        if (!$student) {
-            return back()->with('error', 'Data mahasiswa pemilik berkas tidak ditemukan.');
-        }
-
-        $activeGroup = $student->currentActiveGroup();
-        $activeApp = $document->application ?: $activeGroup?->pendingApplication();
-        if (!$activeApp || $activeApp->status !== 'menunggu' || !$activeApp->company) {
-            return back()->with('error', 'Surat Pengantar TU ke CDC tidak dapat diterbitkan karena mahasiswa belum memiliki pengajuan instansi magang aktif (status Menunggu).');
-        }
-
-        $groupMembers = $activeGroup
-            ? $activeGroup->activeMembers()->with('user')->get()->pluck('user')->filter()
-                ->sortByDesc(fn ($member) => (int) $member->id === (int) $student->id)
-                ->values()
-            : collect([$student])->filter()->values();
-        $companyName = $activeApp->company->name;
-
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('pdf.surat_pengantar_cdc', [
-            'student'      => $student,
-            'document'     => $document,
-            'groupMembers' => $groupMembers,
-            'companyName'  => $companyName,
-            'issuedAt'     => now()->translatedFormat('d F Y'),
-            'issuedBy'     => Auth::user()->name,
-        ])->setPaper('a4', 'portrait');
-
-        $safeNim     = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($student->nim ?? $student->id)) ?: (string) $student->id;
-        $filename    = "surat-pengantar-cdc-{$safeNim}-" . now()->format('YmdHis') . '.pdf';
-        $storagePath = "tu-letters/{$student->id}/{$filename}";
-
-        if ($document->tu_letter_path && $document->tu_letter_path !== $storagePath) {
-            \Illuminate\Support\Facades\Storage::disk('local')->delete($document->tu_letter_path);
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($document->tu_letter_path);
-        }
-
-        \Illuminate\Support\Facades\Storage::disk('local')->put($storagePath, $pdf->output());
-
-        $document->application_id = $activeApp->id;
-        $document->tu_letter_path = $storagePath;
-        $document->tu_letter_issued_at = now();
-        $document->save();
 
         // Kirim notifikasi ke pemilik berkas serta seluruh anggota aktif kelompoknya
         $recipientIds = collect([$student->id]);
@@ -265,12 +323,8 @@ class TuController extends Controller
      */
     public function rejectDocument(Request $request, InitialStudentDocument $document): \Illuminate\Http\RedirectResponse
     {
-        if (!in_array(Auth::user()->role, ['tu', 'koordinator'])) {
+        if (!in_array(Auth::user()->role, ['tu', 'koordinator'], true)) {
             abort(403);
-        }
-
-        if ($document->status !== InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR || $document->tu_letter_issued_at !== null) {
-            return back()->with('error', 'Admin TU hanya dapat mengembalikan berkas yang berstatus Terverifikasi Koordinator dan belum diterbitkan Surat Pengantar TU.');
         }
 
         $validated = $request->validate([
@@ -280,12 +334,29 @@ class TuController extends Controller
             'rejection_note.min'      => 'Alasan pengembalian minimal 3 karakter.',
         ]);
 
-        $document->clearIssuedLetters();
-        $document->status = InitialStudentDocument::STATUS_REJECTED;
-        $document->rejection_note = '[TU] ' . $validated['rejection_note'];
-        $document->save();
+        $errorMessage = null;
+        $student = null;
 
-        $student = $document->user;
+        DB::transaction(function () use ($document, $validated, &$errorMessage, &$student): void {
+            $lockedDoc = InitialStudentDocument::where('id', $document->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedDoc->status !== InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR || $lockedDoc->tu_letter_issued_at !== null) {
+                $errorMessage = 'Admin TU hanya dapat mengembalikan berkas yang berstatus Terverifikasi Koordinator dan belum diterbitkan Surat Pengantar TU.';
+                return;
+            }
+
+            $lockedDoc->clearIssuedLetters();
+            $lockedDoc->status = InitialStudentDocument::STATUS_REJECTED;
+            $lockedDoc->rejection_note = '[TU] ' . $validated['rejection_note'];
+            $lockedDoc->save();
+
+            $student = $lockedDoc->user;
+        });
+
+        if ($errorMessage !== null) {
+            return back()->with('error', $errorMessage);
+        }
+
         $activeGroup = $student?->currentActiveGroup();
         $recipientIds = collect([$document->user_id]);
         if ($activeGroup) {
@@ -336,13 +407,15 @@ class TuController extends Controller
 
     public function applications(Request $request): View
     {
+        $prodiScope = $this->kaprodiProdiScope();
+
         $query = InternshipApplication::with([
             'group.leader',
             'group.activeMembers.user',
             'company',
             'dpl',
             'mentor',
-        ]);
+        ])->when($prodiScope, fn ($q) => $q->whereHas('group.activeUsers', fn ($u) => $u->matchesProdi($prodiScope)));
 
         if ($status = $request->input('status')) {
             $query->where('status', $status);
@@ -373,7 +446,10 @@ class TuController extends Controller
 
     public function exportStudentsCsv(Request $request): StreamedResponse
     {
+        $prodiScope = $this->kaprodiProdiScope();
+
         $query = User::where('role', 'mahasiswa')
+            ->when($prodiScope, fn ($q) => $q->matchesProdi($prodiScope))
             ->with([
                 'initialDocument',
                 'activeGroups.latestApplication.company',

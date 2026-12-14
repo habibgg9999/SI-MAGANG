@@ -213,14 +213,25 @@
                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums transition-all {{ !request('status') ? 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20' : 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100' }}">
                     <span>Semua kelompok {{ $totalGroupsCount }}</span>
                 </a>
-                <a href="{{ isset($myGroup) && $myGroup ? route('groups.show', $myGroup) : '#' }}"
-                   class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100 transition-all">
-                    <span>Kelompok saya {{ $myGroupsCount }}</span>
-                </a>
+                @if(isset($myGroup) && $myGroup)
+                    <a href="{{ route('groups.show', $myGroup) }}"
+                       class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100 transition-all">
+                        <span>Kelompok saya {{ $myGroupsCount }}</span>
+                    </a>
+                @elseif(auth()->user()?->isMahasiswa())
+                    <a href="{{ route('groups.create') }}"
+                       class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100 transition-all">
+                        <span>Kelompok saya 0 &bull; Buat</span>
+                    </a>
+                @endif
                 <a href="{{ request()->fullUrlWithQuery(['status' => 'open', 'page' => null]) }}"
                    class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums transition-all {{ request('status') === 'open' ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20' : 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100' }}">
                     <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                     <span>Mencari anggota {{ $openGroupsCount }}</span>
+                </a>
+                <a href="{{ request()->fullUrlWithQuery(['status' => 'full', 'page' => null]) }}"
+                   class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold tabular-nums transition-all {{ request('status') === 'full' ? 'bg-slate-200 text-slate-800 ring-1 ring-inset ring-slate-400/30' : 'bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100' }}">
+                    <span>Penuh / Tertutup</span>
                 </a>
             </div>
         </form>

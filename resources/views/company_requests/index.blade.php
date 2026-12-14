@@ -68,7 +68,7 @@
                             </td>
                             <td class="px-5 py-4 text-xs text-slate-500 space-y-1">
                                 @if($req->offer_letter_file)
-                                    <a href="{{ route('company-requests.offer-letter', $req) }}" class="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-700 whitespace-nowrap">
+                                    <a href="{{ route('company-requests.offer-letter', $req) }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 font-semibold text-indigo-600 hover:text-indigo-700 whitespace-nowrap">
                                         <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                         <span>Unduh Surat Penawaran</span>
                                     </a>

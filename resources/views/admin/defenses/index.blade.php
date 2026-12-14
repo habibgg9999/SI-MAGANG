@@ -14,7 +14,7 @@
                 <span>Koordinator Magang Program Studi</span>
             </div>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Jadwal &amp; Pendaftaran Sidang Magang</h1>
-            <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Kelola pendaftaran seminar hasil magang, verifikasi draf laporan akhir, dan tetapkan ruang sidang kelompok.</p>
+            <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Kelola pendaftaran seminar hasil magang per mahasiswa, verifikasi naskah laporan akhir individu, dan tetapkan ruang sidang.</p>
         </div>
         <a href="{{ route('admin.dashboard') }}"
            class="inline-flex items-center gap-2 px-4 h-10 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs self-start sm:self-auto whitespace-nowrap shrink-0">
@@ -59,7 +59,7 @@
                     </svg>
                 </div>
                 <p class="text-sm font-semibold text-slate-900">Tidak ada data pendaftaran sidang</p>
-                <p class="text-xs text-slate-500">Belum ada kelompok yang mendaftar sidang pada kategori status ini.</p>
+                <p class="text-xs text-slate-500">Belum ada mahasiswa yang mendaftar sidang pada kategori status ini.</p>
             </div>
         @else
             <div class="divide-y divide-slate-100">
@@ -67,6 +67,7 @@
                     @php
                         $group = $def->application?->group;
                         $leader = $group?->leader;
+                        $student = $def->user ?? $leader;
                         $company = $def->application?->company;
                         $dpl = $def->application?->dpl;
                         $statusBadge = match ($def->defense_status) {
@@ -87,29 +88,53 @@
                     @endphp
                     <div class="p-5 sm:p-6 hover:bg-slate-50/50 transition">
                         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                            <div class="min-w-0 flex-1 space-y-2">
-                                <div class="flex flex-wrap items-center gap-2.5">
-                                    <h3 class="text-base font-semibold tracking-normal text-slate-900 break-words">{{ $group?->name ?? 'Kelompok #' . $def->id }}</h3>
-                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 {{ $statusBadge }}">
-                                        <span class="w-1.5 h-1.5 rounded-full {{ $statusDot }}"></span>
-                                        {{ $statusLabel }}
-                                    </span>
-                                </div>
+                            <div class="flex items-start gap-3.5 min-w-0 flex-1">
+                                @if($student?->avatar && \Illuminate\Support\Facades\Storage::disk('public')->exists($student->avatar))
+                                    <a href="{{ asset('storage/' . $student->avatar) }}" target="_blank" rel="noopener noreferrer"
+                                       data-lightbox-src="{{ asset('storage/' . $student->avatar) }}"
+                                       data-lightbox-title="Foto Profil — {{ $student->name }}"
+                                       class="shrink-0 block rounded-xl">
+                                        <img src="{{ asset('storage/' . $student->avatar) }}" alt="{{ $student->name }}"
+                                             class="w-11 h-11 rounded-xl object-cover ring-1 ring-slate-200 hover:ring-indigo-400 transition">
+                                    </a>
+                                @else
+                                    <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0 border border-indigo-100">
+                                        {{ strtoupper(substr($student?->name ?? 'MH', 0, 2)) }}
+                                    </div>
+                                @endif
 
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-1.5 text-xs text-slate-600">
-                                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                                        <span class="text-slate-400">Ketua:</span>
-                                        <span class="font-medium text-slate-800 break-words">{{ $leader?->name ?? '-' }}</span>
+                                <div class="min-w-0 flex-1 space-y-2">
+                                    <div class="flex flex-wrap items-center gap-2">
+                                        <h3 class="text-base font-semibold tracking-normal text-slate-900 break-words">{{ $student?->name ?? 'Mahasiswa #' . $def->id }}</h3>
+                                        @if($student?->nim)
+                                            <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono tabular-nums text-[11px] font-medium shrink-0">
+                                                NIM: {{ $student->nim }}
+                                            </span>
+                                        @endif
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 {{ $statusBadge }}">
+                                            <span class="w-1.5 h-1.5 rounded-full {{ $statusDot }}"></span>
+                                            {{ $statusLabel }}
+                                        </span>
                                     </div>
-                                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                                        <span class="text-slate-400">Mitra:</span>
-                                        <span class="font-medium text-slate-800 break-words">{{ $company?->name ?? '-' }}</span>
+
+                                    @if($def->title)
+                                        <p class="text-xs font-medium text-slate-700 break-words">{{ $def->title }}</p>
+                                    @endif
+
+                                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-1.5 text-xs text-slate-600">
+                                        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                            <span class="text-slate-400">Kelompok:</span>
+                                            <span class="font-medium text-slate-800 break-words">{{ $group?->name ?? '-' }}</span>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                            <span class="text-slate-400">Mitra:</span>
+                                            <span class="font-medium text-slate-800 break-words">{{ $company?->name ?? '-' }}</span>
+                                        </div>
+                                        <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+                                            <span class="text-slate-400">DPL:</span>
+                                            <span class="font-medium text-slate-800 break-words">{{ $dpl?->name ?? 'Belum ditetapkan' }}</span>
+                                        </div>
                                     </div>
-                                    <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-                                        <span class="text-slate-400">DPL:</span>
-                                        <span class="font-medium text-slate-800 break-words">{{ $dpl?->name ?? 'Belum ditetapkan' }}</span>
-                                    </div>
-                                </div>
 
                                 @if ($def->defense_date || $def->defense_room)
                                     <div class="inline-flex flex-wrap items-center gap-3 pt-1 text-xs text-indigo-700 bg-indigo-50/70 border border-indigo-100 rounded-xl px-3 py-1.5 tabular-nums">
@@ -129,6 +154,7 @@
                                         </span>
                                     </div>
                                 @endif
+                                </div>
                             </div>
 
                             <div class="flex flex-wrap items-center gap-2.5 shrink-0">
@@ -143,7 +169,7 @@
                                 @endif
                                 @if (in_array($def->defense_status, ['terdaftar', 'terjadwal']))
                                     <form action="{{ route('admin.defenses.complete', $def) }}" method="POST"
-                                          data-confirm="Tandai sidang dan magang kelompok ini selesai?">
+                                          data-confirm="Tandai sidang laporan akhir {{ $student?->name ?? 'mahasiswa ini' }} selesai?">
                                         @csrf
                                         <button type="submit"
                                                 class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl hover:bg-emerald-100 transition whitespace-nowrap shrink-0">

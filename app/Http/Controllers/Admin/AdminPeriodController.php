@@ -4,9 +4,11 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdminAuditLog;
+use App\Models\Company;
 use App\Models\InternshipPeriod;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AdminPeriodController extends Controller
@@ -38,8 +40,10 @@ class AdminPeriodController extends Controller
             'is_active'          => ['nullable', 'boolean'],
         ]);
 
-        $period = \Illuminate\Support\Facades\DB::transaction(function () use ($request, $validated) {
-            if ($request->boolean('is_active')) {
+        $activate = $request->boolean('is_active');
+        $period = DB::transaction(function () use ($activate, $validated) {
+            if ($activate) {
+                InternshipPeriod::query()->lockForUpdate()->get();
                 InternshipPeriod::query()->update(['is_active' => false]);
             }
 
@@ -52,9 +56,13 @@ class AdminPeriodController extends Controller
                 'internship_end'     => $validated['internship_end'] ?? null,
                 'min_sks'            => 0,
                 'min_semester'       => $validated['min_semester'],
-                'is_active'          => $request->boolean('is_active'),
+                'is_active'          => $activate,
             ]);
         }, 5);
+
+        if ($activate) {
+            $this->syncCompanyOccupiedSlots();
+        }
 
         AdminAuditLog::record('period.created', "Menambahkan periode magang '{$period->name}'.", $period);
 
@@ -64,26 +72,51 @@ class AdminPeriodController extends Controller
 
     public function activate(InternshipPeriod $period): RedirectResponse
     {
-        \Illuminate\Support\Facades\DB::transaction(function () use ($period) {
+        DB::transaction(function () use ($period) {
+            InternshipPeriod::query()->lockForUpdate()->get();
             InternshipPeriod::query()->update(['is_active' => false]);
-            $period->update(['is_active' => true]);
+            InternshipPeriod::where('id', $period->id)->update(['is_active' => true]);
         }, 5);
+
+        $this->syncCompanyOccupiedSlots();
 
         AdminAuditLog::record('period.activated', "Mengaktifkan periode magang '{$period->name}'.", $period);
 
-        return back()->with('success', "Periode '{$period->name}' kini menjadi periode aktif.");
+        return back()->with('success', "Periode '{$period->name}' kini menjadi periode aktif dan proyeksi kuota instansi telah disinkronkan.");
     }
 
     public function destroy(InternshipPeriod $period): RedirectResponse
     {
-        if ($period->is_active) {
-            return back()->with('error', 'Periode aktif tidak dapat dihapus.');
-        }
-
+        $errorMessage = null;
         $name = $period->name;
         $periodId = $period->id;
-        $period->delete();
+
+        DB::transaction(function () use ($period, &$errorMessage, &$name): void {
+            $lockedPeriod = InternshipPeriod::where('id', $period->id)->lockForUpdate()->firstOrFail();
+            if ($lockedPeriod->is_active) {
+                $errorMessage = 'Periode aktif tidak dapat dihapus.';
+                return;
+            }
+            $name = $lockedPeriod->name;
+            $lockedPeriod->delete();
+        }, 5);
+
+        if ($errorMessage !== null) {
+            return back()->with('error', $errorMessage);
+        }
+
         AdminAuditLog::record('period.deleted', "Menghapus periode magang '{$name}'.", null, ['period_id' => $periodId]);
         return back()->with('success', 'Periode magang berhasil dihapus.');
+    }
+
+    private function syncCompanyOccupiedSlots(): void
+    {
+        Company::query()->select('id')->chunkById(100, function ($companies): void {
+            foreach ($companies as $company) {
+                Company::where('id', $company->id)->update([
+                    'occupied_slots' => Company::countActiveQuotaMembers($company->id),
+                ]);
+            }
+        });
     }
 }

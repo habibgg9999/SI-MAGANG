@@ -5,46 +5,47 @@
 <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>
 <title>Surat Tugas Dosen Pembimbing Lapangan</title>
 <style>
+  @page { margin: 16mm 20mm; }
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: "Times New Roman", Times, serif; font-size: 12pt; color: #111; line-height: 1.6; }
+  body { font-family: "Times New Roman", DejaVu Serif, Times, serif; font-size: 10.5pt; color: #111; line-height: 1.45; }
 
   /* ── KOP ── */
-  table.kop { width: 100%; border-bottom: 3px solid #000; padding-bottom: 8px; margin-bottom: 6px; }
-  table.kop td.logo { width: 80px; text-align: center; vertical-align: middle; }
+  table.kop { width: 100%; border-bottom: 3px solid #000; padding-bottom: 6px; margin-bottom: 4px; }
+  table.kop td.logo { width: 76px; text-align: center; vertical-align: middle; }
   table.kop td.instansi { text-align: center; vertical-align: middle; }
-  table.kop td.instansi .nama-kampus { font-size: 15pt; font-weight: bold; text-transform: uppercase; }
-  table.kop td.instansi .alamat { font-size: 9pt; color: #333; margin-top: 3px; }
+  table.kop td.instansi .nama-kampus { font-size: 14pt; font-weight: bold; text-transform: uppercase; }
+  table.kop td.instansi .alamat { font-size: 8.5pt; color: #333; margin-top: 2px; }
   .garis-tipis { border-top: 1px solid #000; margin-top: 2px; }
 
   /* ── JUDUL ── */
-  .judul-surat { text-align: center; margin: 18px 0 6px; }
-  .judul-surat p { font-size: 13pt; font-weight: bold; text-decoration: underline; text-transform: uppercase; letter-spacing: 0.5px; }
-  .nomor-surat { text-align: center; font-size: 11pt; margin-bottom: 16px; }
+  .judul-surat { text-align: center; margin: 12px 0 4px; }
+  .judul-surat p { font-size: 12pt; font-weight: bold; text-decoration: underline; text-transform: uppercase; letter-spacing: 0.5px; }
+  .nomor-surat { text-align: center; font-size: 10pt; margin-bottom: 12px; }
 
   /* ── ISI ── */
-  .pembuka  { margin-bottom: 12px; font-size: 12pt; }
-  table.identitas { width: 100%; margin: 10px 0 14px 32px; border-collapse: collapse; }
-  table.identitas td { padding: 3px 0; font-size: 11.5pt; vertical-align: top; }
-  table.identitas td.label { width: 200px; }
+  .pembuka  { margin-bottom: 8px; font-size: 10.5pt; }
+  table.identitas { width: auto; margin: 6px 0 10px 26px; border-collapse: collapse; }
+  table.identitas td { padding: 2px 0; font-size: 10.5pt; vertical-align: top; }
+  table.identitas td.label { width: 175px; }
   table.identitas td.titik  { width: 14px; }
 
   /* ── MAHASISWA BIMBINGAN ── */
-  table.mhs { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 11pt; }
-  table.mhs th { background: #333; color: #fff; padding: 6px 8px; text-align: left; }
-  table.mhs td { padding: 5px 8px; border-bottom: 1px solid #ccc; }
-  table.mhs tr:nth-child(even) td { background: #f4f4f4; }
+  table.mhs { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 9.8pt; }
+  table.mhs th { background: #1e293b; color: #fff; padding: 5px 8px; text-align: left; }
+  table.mhs td { padding: 4px 8px; border-bottom: 1px solid #cbd5e1; }
+  table.mhs tr:nth-child(even) td { background: #f8fafc; }
 
   /* ── TTD ── */
-  table.ttd { width: 100%; margin-top: 30px; }
-  table.ttd td { text-align: center; vertical-align: top; width: 50%; padding: 0 10px; font-size: 11pt; }
-  .nama-ttd { font-weight: bold; margin-top: 60px; border-top: 1px solid #000; padding-top: 4px; display: inline-block; min-width: 200px; }
-  .nip-label { font-size: 10pt; color: #333; }
+  table.ttd { width: 100%; margin-top: 18px; }
+  table.ttd td { text-align: center; vertical-align: top; width: 50%; padding: 0 10px; font-size: 10pt; }
+  .nama-ttd { font-weight: bold; margin-top: 46px; border-top: 1px solid #000; padding-top: 4px; display: inline-block; min-width: 195px; }
+  .nip-label { font-size: 9.5pt; color: #333; }
 
   /* ── QR ── */
   .qr-section { text-align: center; }
-  .qr-section img { width: 90px; height: 90px; }
-  .qr-section p { font-size: 8pt; color: #666; margin-top: 3px; }
-  .verify-code { font-family: monospace; font-size: 9pt; color: #444; letter-spacing: 1px; }
+  .qr-section img { width: 82px; height: 82px; }
+  .qr-section p { font-size: 7.8pt; color: #666; margin-top: 2px; }
+  .verify-code { font-family: monospace; font-size: 8.5pt; color: #444; letter-spacing: 0.8px; }
 </style>
 </head>
 <body>
@@ -90,7 +91,7 @@
 
 <div class="pembuka">
   sebagai <strong>Dosen Pembimbing Lapangan (DPL)</strong> untuk mahasiswa yang melaksanakan
-  Praktik Kerja Lapangan / Magang MBKM di <strong>{{ $company->name ?? '-' }}</strong>,
+  Praktik Kerja Lapangan / Magang MBKM di <strong>{{ $company?->name ?? '-' }}</strong>,
   terhitung mulai tanggal {{ $issuedAt }}.
 </div>
 

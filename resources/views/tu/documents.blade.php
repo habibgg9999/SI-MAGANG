@@ -81,14 +81,14 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200/80 text-sm">
+            <table class="w-full divide-y divide-slate-200/80 text-sm">
                 <thead class="bg-slate-50/80 border-b border-slate-200/80">
                     <tr>
-                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mahasiswa</th>
-                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Berkas Mahasiswa</th>
-                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Status</th>
-                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Surat Pengantar TU ke CDC</th>
-                        <th class="px-5 py-3.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">Aksi</th>
+                        <th class="pl-4 pr-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mahasiswa</th>
+                        <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Berkas Mahasiswa</th>
+                        <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Status</th>
+                        <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Surat TU / CDC</th>
+                        <th class="pl-3 pr-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -107,13 +107,13 @@
                             };
                         @endphp
                         <tr class="hover:bg-slate-50/70 transition align-top">
-                            <td class="px-5 py-3.5 min-w-0 max-w-xs">
-                                <p class="font-semibold text-slate-900 break-words">{{ $user?->name ?? 'Mahasiswa Dihapus' }}</p>
-                                <p class="text-xs text-slate-500">NIM: <span class="font-mono tabular-nums">{{ $user?->nim ?? '-' }}</span> &bull; {{ $user?->prodi ?? 'Prodi TI' }}</p>
+                            <td class="pl-4 pr-3 py-3 min-w-0 max-w-[200px]">
+                                <p class="font-semibold text-xs sm:text-sm text-slate-900 break-words">{{ $user?->name ?? 'Mahasiswa Dihapus' }}</p>
+                                <p class="text-[11px] text-slate-500">NIM: <span class="font-mono tabular-nums">{{ $user?->nim ?? '-' }}</span> &bull; {{ $user?->prodi ?? 'Prodi TI' }}</p>
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                <div class="flex flex-wrap gap-1.5 max-w-[190px]">
+                            <td class="px-3 py-3">
+                                <div class="flex flex-wrap gap-1 max-w-[170px]">
                                     @foreach(['krs_file' => 'KRS', 'cv_file' => 'CV', 'proposal_file' => 'Proposal', 'ukt_proof_file' => 'UKT'] as $fileField => $fileLabel)
                                         @if($doc->$fileField)
                                             <a href="{{ route('documents.file.download', [$doc, $fileField]) }}" target="_blank"
@@ -127,14 +127,14 @@
                                 </div>
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 {{ $statusBadge['pill'] }}">
+                            <td class="px-3 py-3">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 {{ $statusBadge['pill'] }}">
                                     <span class="w-1.5 h-1.5 rounded-full {{ $statusBadge['dot'] }}"></span>
                                     {{ $statusBadge['label'] }}
                                 </span>
                             </td>
 
-                            <td class="px-5 py-3.5 min-w-0">
+                            <td class="px-3 py-3 min-w-0">
                                 <div class="flex flex-wrap items-center gap-1.5">
                                     @if($doc->tu_letter_issued_at && $doc->tu_letter_path)
                                         <a href="{{ route('tu.documents.download-cdc-letter', $doc) }}"
@@ -174,7 +174,7 @@
                                 </div>
                             </td>
 
-                            <td class="px-5 py-3.5 text-right">
+                            <td class="pl-3 pr-4 py-3 text-right">
                                 <div class="flex flex-wrap items-center justify-end gap-1.5">
                                     @if($doc->status === 'verified_koordinator' && !$doc->tu_letter_issued_at)
                                         <form action="{{ route('tu.documents.issue-cdc-letter', $doc) }}" method="POST" class="inline-block">

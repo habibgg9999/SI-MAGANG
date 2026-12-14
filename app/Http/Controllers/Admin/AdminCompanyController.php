@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AdminAuditLog;
 use App\Models\Company;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AdminCompanyController extends Controller
@@ -79,6 +81,8 @@ class AdminCompanyController extends Controller
             'requested_by' => null,
         ]);
 
+        AdminAuditLog::record('company.created', "Menambahkan instansi mitra '{$company->name}' (kuota {$company->quota}).", $company);
+
         return redirect()->route('admin.companies.index')
             ->with('success', "Instansi '{$company->name}' dengan kuota resmi {$company->quota} mahasiswa berhasil ditambahkan.");
     }
@@ -114,35 +118,68 @@ class AdminCompanyController extends Controller
             'quota.min' => "Kuota tidak dapat diturunkan di bawah jumlah mahasiswa yang sudah diterima ({$minQuota} orang).",
         ]);
 
-        $company->update([
-            'name' => $validated['name'],
-            'type' => $validated['type'],
-            'quota' => $validated['quota'],
-            'field' => $validated['field'] ?? null,
-            'city' => $validated['city'] ?? null,
-            'address' => $validated['address'] ?? null,
-            'contact_person' => $validated['contact_person'] ?? null,
-            'contact_phone' => $validated['contact_phone'] ?? null,
-            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $company->is_active,
-            'is_approved' => $request->has('is_approved') ? $request->boolean('is_approved') : $company->is_approved,
-        ]);
+        $quotaError = null;
+        DB::transaction(function () use ($request, $company, $validated, &$quotaError): void {
+            $lockedCompany = Company::where('id', $company->id)->lockForUpdate()->firstOrFail();
+            $liveMinQuota = Company::countActiveQuotaMembers($lockedCompany->id);
+            if ((int) $validated['quota'] < $liveMinQuota) {
+                $quotaError = "Kuota tidak dapat diturunkan di bawah jumlah mahasiswa yang sudah diterima ({$liveMinQuota} orang).";
+                return;
+            }
+
+            $lockedCompany->update([
+                'name' => $validated['name'],
+                'type' => $validated['type'],
+                'quota' => $validated['quota'],
+                'occupied_slots' => $liveMinQuota,
+                'field' => $validated['field'] ?? null,
+                'city' => $validated['city'] ?? null,
+                'address' => $validated['address'] ?? null,
+                'contact_person' => $validated['contact_person'] ?? null,
+                'contact_phone' => $validated['contact_phone'] ?? null,
+                'is_active' => $request->has('is_active') ? $request->boolean('is_active') : $lockedCompany->is_active,
+                'is_approved' => $request->has('is_approved') ? $request->boolean('is_approved') : $lockedCompany->is_approved,
+            ]);
+        }, 5);
+
+        if ($quotaError !== null) {
+            return back()->withInput()->with('error', $quotaError);
+        }
+
+        $company->refresh();
+        AdminAuditLog::record('company.updated', "Memperbarui data instansi '{$company->name}' (kuota {$company->quota}).", $company);
 
         return redirect()->route('admin.companies.index')
             ->with('success', "Data dan kuota instansi '{$company->name}' berhasil diperbarui.");
     }
 
     /**
-     * Hapus instansi (hanya jika tidak memiliki riwayat pengajuan aktif/selesai maupun pengaduan darurat).
+     * Hapus instansi (hanya jika tidak memiliki riwayat pengajuan aktif/selesai, mentor tertaut, maupun pengaduan darurat).
      */
     public function destroy(Company $company): RedirectResponse
     {
-        if ($company->applications()->whereIn('status', ['menunggu', 'diterima', 'selesai'])->exists()
-            || $company->emergencyComplaints()->exists()) {
-            return back()->with('error', "Instansi '{$company->name}' tidak dapat dihapus karena memiliki riwayat magang (aktif/selesai) atau laporan darurat. Gunakan tombol nonaktifkan agar arsip akademik tetap terjaga.");
+        $errorMessage = null;
+        $name = $company->name;
+        $companyId = $company->id;
+
+        DB::transaction(function () use ($company, &$errorMessage, &$name): void {
+            $lockedCompany = Company::where('id', $company->id)->lockForUpdate()->firstOrFail();
+            if ($lockedCompany->applications()->whereIn('status', ['menunggu', 'diterima', 'selesai'])->exists()
+                || $lockedCompany->emergencyComplaints()->exists()
+                || $lockedCompany->mentors()->exists()) {
+                $errorMessage = "Instansi '{$lockedCompany->name}' tidak dapat dihapus karena masih memiliki riwayat magang (aktif/selesai), akun mentor tertaut, atau laporan darurat. Gunakan tombol nonaktifkan agar arsip akademik tetap terjaga.";
+                return;
+            }
+
+            $name = $lockedCompany->name;
+            $lockedCompany->delete();
+        }, 5);
+
+        if ($errorMessage !== null) {
+            return back()->with('error', $errorMessage);
         }
 
-        $name = $company->name;
-        $company->delete();
+        AdminAuditLog::record('company.deleted', "Menghapus instansi '{$name}'.", null, ['company_id' => $companyId]);
 
         return redirect()->route('admin.companies.index')
             ->with('success', "Instansi '{$name}' berhasil dihapus dari sistem.");
@@ -155,6 +192,7 @@ class AdminCompanyController extends Controller
     {
         $company->update(['is_active' => !$company->is_active]);
         $str = $company->is_active ? 'diaktifkan' : 'dinonaktifkan';
+        AdminAuditLog::record('company.toggled', "Instansi '{$company->name}' {$str}.", $company);
 
         return back()->with('success', "Instansi '{$company->name}' berhasil {$str}.");
     }

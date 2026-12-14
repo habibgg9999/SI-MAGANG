@@ -86,16 +86,16 @@
             </div>
         @else
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-slate-200/80 text-sm">
+                <table class="w-full divide-y divide-slate-200/80 text-sm">
                     <thead class="bg-slate-50/80 border-b border-slate-200/80">
                         <tr>
-                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">No</th>
-                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mahasiswa</th>
-                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">NIM</th>
-                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Prodi / Angkatan</th>
-                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Status Dokumen</th>
-                            <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Instansi Magang</th>
-                            <th class="px-5 py-3.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">Aksi</th>
+                            <th class="pl-4 pr-2 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 w-10">No</th>
+                            <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mahasiswa</th>
+                            <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">NIM</th>
+                            <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Prodi / Angkatan</th>
+                            <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Status Dokumen</th>
+                            <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Instansi Magang</th>
+                            <th class="pl-2 pr-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -104,34 +104,57 @@
                                 $doc = $student->initialDocument;
                                 $group = $student->activeGroups->first();
                                 $app = $group?->latestApplication;
+                                $shortDocLabel = match($doc?->status) {
+                                    'draft'                => 'Draft',
+                                    'submitted'            => 'Menunggu Koordinator',
+                                    'verified_koordinator' => $doc->tu_letter_issued_at ? 'Surat TU Terbit' : 'Siap Surat TU',
+                                    'approved_cdc'         => 'Surat CDC Terbit',
+                                    'rejected'             => 'Perlu Revisi',
+                                    default                => 'Belum Unggah',
+                                };
                             @endphp
-                            <tr class="hover:bg-slate-50/70 transition">
-                                <td class="px-5 py-3.5 text-xs text-slate-400 font-sans tabular-nums">{{ $students->firstItem() + $i }}</td>
-                                <td class="px-5 py-3.5 min-w-0 max-w-xs">
-                                    <p class="font-semibold text-slate-900 break-words">{{ $student->name }}</p>
-                                    <p class="text-xs text-slate-500 truncate">{{ $student->email }}</p>
+                            <tr class="hover:bg-slate-50/70 transition align-middle">
+                                <td class="pl-4 pr-2 py-3 text-xs text-slate-400 font-sans tabular-nums">{{ $students->firstItem() + $i }}</td>
+                                <td class="px-3 py-3 min-w-0 max-w-[210px]">
+                                    <div class="flex items-center gap-2.5 min-w-0">
+                                        @if($student->avatar && \Illuminate\Support\Facades\Storage::disk('public')->exists($student->avatar))
+                                            <a href="{{ asset('storage/' . $student->avatar) }}" target="_blank" rel="noopener noreferrer"
+                                               data-lightbox-src="{{ asset('storage/' . $student->avatar) }}"
+                                               data-lightbox-title="Foto Profil — {{ $student->name }}"
+                                               title="Klik untuk memperbesar foto profil"
+                                               class="shrink-0 block rounded-full">
+                                                <img src="{{ asset('storage/' . $student->avatar) }}" alt="{{ $student->name }}"
+                                                     class="w-7 h-7 rounded-full object-cover ring-1 ring-slate-200 hover:ring-indigo-400 transition">
+                                            </a>
+                                        @endif
+                                        <div class="min-w-0 flex-1">
+                                            <p class="font-semibold text-xs sm:text-sm text-slate-900 truncate" title="{{ $student->name }}">{{ $student->name }}</p>
+                                            <p class="text-[11px] text-slate-500 truncate" title="{{ $student->email }}">{{ $student->email }}</p>
+                                        </div>
+                                    </div>
                                 </td>
-                                <td class="px-5 py-3.5 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">{{ $student->nim ?? '-' }}</td>
-                                <td class="px-5 py-3.5 min-w-0">
-                                    <p class="text-xs font-medium text-slate-800">{{ $student->prodi ?? '-' }}</p>
-                                    <p class="text-xs font-sans tabular-nums text-slate-500">{{ $student->angkatan ?? '-' }} / Sem {{ $student->semester ?? '-' }}</p>
+                                <td class="px-3 py-3 font-mono text-xs tabular-nums text-slate-700 whitespace-nowrap">{{ $student->nim ?? '-' }}</td>
+                                <td class="px-3 py-3 min-w-0 max-w-[140px]">
+                                    <p class="text-xs font-medium text-slate-800 leading-snug break-words">{{ $student->prodi ?? '-' }}</p>
+                                    <p class="text-[11px] font-sans tabular-nums text-slate-500 whitespace-nowrap">{{ $student->angkatan ?? '-' }} / Sem {{ $student->semester ?? '-' }}</p>
                                 </td>
-                                <td class="px-5 py-3.5">
+                                <td class="px-3 py-3">
                                     @if($doc)
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 {{ $doc->status_badge_class }}">
+                                        <span title="{{ $doc->status_label }}"
+                                              class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 {{ $doc->status_badge_class }}">
                                             <span class="w-1.5 h-1.5 rounded-full shrink-0 {{ $doc->status_dot_class }}"></span>
-                                            <span>{{ $doc->status_label }}</span>
+                                            <span>{{ $shortDocLabel }}</span>
                                         </span>
                                     @else
-                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-300/60 whitespace-nowrap shrink-0">
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-300/60 whitespace-nowrap shrink-0">
                                             <span class="w-1.5 h-1.5 rounded-full bg-slate-400 shrink-0"></span>
                                             <span>Belum Unggah</span>
                                         </span>
                                     @endif
                                 </td>
-                                <td class="px-5 py-3.5 text-xs min-w-0 max-w-xs">
+                                <td class="px-3 py-3 text-xs min-w-0 max-w-[175px]">
                                     @if($app?->company)
-                                        <p class="font-semibold text-slate-800 break-words">{{ $app->company->name }}</p>
+                                        <p class="font-semibold text-slate-800 leading-snug break-words line-clamp-2" title="{{ $app->company->name }}">{{ $app->company->name }}</p>
                                         @php
                                             $appBadge = match($app->status ?? '') {
                                                 'menunggu'   => 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20',
@@ -148,9 +171,9 @@
                                         <span class="text-slate-400">Belum Mendaftar</span>
                                     @endif
                                 </td>
-                                <td class="px-5 py-3.5 text-right whitespace-nowrap">
+                                <td class="pl-2 pr-4 py-3 text-right whitespace-nowrap">
                                     <a href="{{ route('tu.students.show', $student) }}"
-                                       class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition whitespace-nowrap shrink-0">
+                                       class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition whitespace-nowrap shrink-0">
                                         <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />

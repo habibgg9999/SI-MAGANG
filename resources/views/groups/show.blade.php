@@ -241,8 +241,14 @@
                         <div class="py-3.5 flex items-center justify-between gap-4">
                             <div class="flex items-center gap-3 min-w-0">
                                 @if($u?->avatar && \Illuminate\Support\Facades\Storage::disk('public')->exists($u->avatar))
-                                    <img src="{{ asset('storage/' . $u->avatar) }}" alt="{{ $u->name }}"
-                                         class="w-9 h-9 rounded-full object-cover ring-1 ring-slate-200 shrink-0">
+                                    <a href="{{ asset('storage/' . $u->avatar) }}" target="_blank" rel="noopener noreferrer"
+                                       data-lightbox-src="{{ asset('storage/' . $u->avatar) }}"
+                                       data-lightbox-title="Foto Profil — {{ $u->name }}"
+                                       title="Klik untuk memperbesar foto profil"
+                                       class="shrink-0 group block rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                                        <img src="{{ asset('storage/' . $u->avatar) }}" alt="{{ $u->name }}"
+                                             class="w-9 h-9 rounded-full object-cover ring-1 ring-slate-200 group-hover:ring-indigo-400 transition-all">
+                                    </a>
                                 @else
                                     <div class="w-9 h-9 rounded-full {{ $isLeaderRow ? 'bg-indigo-50 text-indigo-700 ring-indigo-600/20' : 'bg-slate-100 text-slate-700 ring-slate-200' }} ring-1 ring-inset font-bold text-xs flex items-center justify-center shrink-0">
                                         {{ $in }}
@@ -409,27 +415,124 @@
 
                 @if($canViewPrivate)
                 @php
-                    $doc = \App\Models\InitialStudentDocument::where('user_id', $group->leader_id)->latest()->first();
+                    $doc = $group->leader?->initialDocument
+                        ?? \App\Models\InitialStudentDocument::where('user_id', $group->leader_id)->latest()->first();
                     $hasProposal = !empty($doc?->proposal_file);
+                    $hasKrs = !empty($doc?->krs_file);
+                    $hasUkt = !empty($doc?->ukt_proof_file);
+                    $hasCv = !empty($doc?->cv_file);
                     $hasTuLetter = !empty($doc?->tu_letter_path) && !empty($doc?->tu_letter_issued_at);
                     $hasIntro = $doc?->status === \App\Models\InitialStudentDocument::STATUS_APPROVED_CDC && !empty($doc?->introduction_letter_path);
-                    $hasCv = !empty($doc?->cv_file);
+                    $hasLoa = !empty($latestApp?->loa_file);
+                    $appReports = ($latestApp?->reports ?? collect())
+                        ->filter(fn($r) => !empty($r->report_file))
+                        ->values();
+                    $appReportsByUser = $appReports->keyBy('user_id');
+                    $hasReport = $appReports->isNotEmpty();
+
+                    $canAccessInitialDocs = $isMember || ($currentUser && in_array($currentUser->role, ['koordinator', 'tu', 'cdc', 'kaprodi'], true));
+                    $canAccessLoa = $canAccessInitialDocs || ($latestApp && $currentUser && ((int) $latestApp->dpl_id === (int) $currentUser->id || (int) $latestApp->mentor_id === (int) $currentUser->id));
+                    $canAccessReport = $isMember || ($currentUser && in_array($currentUser->role, ['koordinator', 'tu', 'kaprodi'], true)) || ($latestApp && $currentUser && ((int) $latestApp->dpl_id === (int) $currentUser->id || (int) $latestApp->mentor_id === (int) $currentUser->id));
+
+                    $fileExtBadge = static function (?string $path, string $fallback = 'PDF'): string {
+                        if (!$path) {
+                            return $fallback;
+                        }
+                        $ext = strtoupper((string) pathinfo($path, PATHINFO_EXTENSION));
+                        return $ext !== '' ? $ext : $fallback;
+                    };
                 @endphp
 
                 <div class="space-y-2.5">
+                    {{-- 1. Proposal Magang --}}
                     <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
                         <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 font-sans font-semibold text-[11px] shrink-0">PDF</span>
+                            <span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20 font-sans font-semibold text-[11px] shrink-0">{{ $fileExtBadge($doc?->proposal_file, 'PDF') }}</span>
                             <div class="min-w-0">
                                 <h5 class="font-semibold text-slate-900 truncate">Proposal Magang</h5>
                                 <p class="text-[11px] text-slate-500 truncate">{{ $hasProposal ? 'Berkas sudah diunggah' : 'Wajib diunggah' }}</p>
                             </div>
                         </div>
-                        <span class="text-[11px] font-semibold whitespace-nowrap shrink-0 {{ $hasProposal ? 'text-emerald-700' : 'text-amber-700' }}">
-                            {{ $hasProposal ? 'Siap' : 'Belum ada' }}
-                        </span>
+                        @if($hasProposal && $doc && $canAccessInitialDocs)
+                            <a href="{{ route('documents.file.download', [$doc, 'proposal_file']) }}" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 ring-1 ring-inset ring-indigo-600/20 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0">
+                                <span>Lihat</span>
+                                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M7 7h10v10"/></svg>
+                            </a>
+                        @else
+                            <span class="text-[11px] font-semibold whitespace-nowrap shrink-0 {{ $hasProposal ? 'text-emerald-700' : 'text-amber-700' }}">
+                                {{ $hasProposal ? 'Siap' : 'Belum ada' }}
+                            </span>
+                        @endif
                     </div>
 
+                    {{-- 2. Curriculum Vitae (CV) --}}
+                    <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 font-sans font-semibold text-[11px] shrink-0">{{ $fileExtBadge($doc?->cv_file, 'PDF') }}</span>
+                            <div class="min-w-0">
+                                <h5 class="font-semibold text-slate-900 truncate">Curriculum Vitae (CV)</h5>
+                                <p class="text-[11px] text-slate-500 truncate">{{ $hasCv ? 'Berkas sudah diunggah' : 'Belum diunggah' }}</p>
+                            </div>
+                        </div>
+                        @if($hasCv && $doc && $canAccessInitialDocs)
+                            <a href="{{ route('documents.file.download', [$doc, 'cv_file']) }}" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 ring-1 ring-inset ring-indigo-600/20 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0">
+                                <span>Lihat</span>
+                                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M7 7h10v10"/></svg>
+                            </a>
+                        @else
+                            <span class="text-[11px] font-semibold whitespace-nowrap shrink-0 {{ $hasCv ? 'text-emerald-700' : 'text-amber-700' }}">
+                                {{ $hasCv ? 'Siap' : 'Belum ada' }}
+                            </span>
+                        @endif
+                    </div>
+
+                    {{-- 3. KRS Semester Berjalan --}}
+                    <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-600/20 font-sans font-semibold text-[11px] shrink-0">{{ $fileExtBadge($doc?->krs_file, 'PDF') }}</span>
+                            <div class="min-w-0">
+                                <h5 class="font-semibold text-slate-900 truncate">KRS Semester Berjalan</h5>
+                                <p class="text-[11px] text-slate-500 truncate">{{ $hasKrs ? 'Berkas sudah diunggah' : 'Belum diunggah' }}</p>
+                            </div>
+                        </div>
+                        @if($hasKrs && $doc && $canAccessInitialDocs)
+                            <a href="{{ route('documents.file.download', [$doc, 'krs_file']) }}" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 ring-1 ring-inset ring-indigo-600/20 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0">
+                                <span>Lihat</span>
+                                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M7 7h10v10"/></svg>
+                            </a>
+                        @else
+                            <span class="text-[11px] font-semibold whitespace-nowrap shrink-0 {{ $hasKrs ? 'text-emerald-700' : 'text-amber-700' }}">
+                                {{ $hasKrs ? 'Siap' : 'Belum ada' }}
+                            </span>
+                        @endif
+                    </div>
+
+                    {{-- 4. Bukti Pembayaran UKT --}}
+                    <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20 font-sans font-semibold text-[11px] shrink-0">{{ $fileExtBadge($doc?->ukt_proof_file, 'PDF') }}</span>
+                            <div class="min-w-0">
+                                <h5 class="font-semibold text-slate-900 truncate">Bukti Pembayaran UKT</h5>
+                                <p class="text-[11px] text-slate-500 truncate">{{ $hasUkt ? 'Berkas sudah diunggah' : 'Belum diunggah' }}</p>
+                            </div>
+                        </div>
+                        @if($hasUkt && $doc && $canAccessInitialDocs)
+                            <a href="{{ route('documents.file.download', [$doc, 'ukt_proof_file']) }}" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 ring-1 ring-inset ring-indigo-600/20 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0">
+                                <span>Lihat</span>
+                                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M7 7h10v10"/></svg>
+                            </a>
+                        @else
+                            <span class="text-[11px] font-semibold whitespace-nowrap shrink-0 {{ $hasUkt ? 'text-emerald-700' : 'text-amber-700' }}">
+                                {{ $hasUkt ? 'Siap' : 'Belum ada' }}
+                            </span>
+                        @endif
+                    </div>
+
+                    {{-- 5. Surat Pengantar TU ke CDC --}}
                     <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <span class="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20 font-sans font-semibold text-[11px] shrink-0">PDF</span>
@@ -438,13 +541,18 @@
                                 <p class="text-[11px] text-slate-500 truncate">{{ $hasTuLetter ? 'Sudah dibuat Admin Tata Usaha (TU)' : 'Menunggu Admin Tata Usaha (TU)' }}</p>
                             </div>
                         </div>
-                        @if($hasTuLetter)
-                            <a href="{{ route('tu.documents.download-cdc-letter', $doc) }}" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-700 whitespace-nowrap shrink-0">Unduh</a>
+                        @if($hasTuLetter && $doc && $canAccessInitialDocs)
+                            <a href="{{ route('tu.documents.download-cdc-letter', $doc) }}" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 ring-1 ring-inset ring-indigo-600/20 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0">
+                                <span>Lihat</span>
+                                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M7 7h10v10"/></svg>
+                            </a>
                         @else
                             <span class="text-[11px] font-medium text-slate-400 whitespace-nowrap shrink-0">Belum tersedia</span>
                         @endif
                     </div>
 
+                    {{-- 6. Surat Permohonan Magang (CDC) --}}
                     <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 font-sans font-semibold text-[11px] shrink-0">PDF</span>
@@ -453,26 +561,116 @@
                                 <p class="text-[11px] text-slate-500 truncate">{{ $hasIntro ? 'Sudah diterbitkan CDC' : 'Menunggu persetujuan CDC' }}</p>
                             </div>
                         </div>
-                        @if($hasIntro)
-                            <a href="{{ route('documents.letter.download', $doc) }}" class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 whitespace-nowrap shrink-0">Unduh</a>
+                        @if($hasIntro && $doc && $canAccessInitialDocs)
+                            <a href="{{ route('documents.letter.download', $doc) }}" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 ring-1 ring-inset ring-emerald-600/20 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0">
+                                <span>Lihat</span>
+                                <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M7 7h10v10"/></svg>
+                            </a>
                         @else
                             <span class="text-[11px] font-medium text-slate-400 whitespace-nowrap shrink-0">Belum tersedia</span>
                         @endif
                     </div>
 
-                    <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                            <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200 font-sans font-semibold text-[11px] shrink-0">DOC</span>
-                            <div class="min-w-0">
-                                <h5 class="font-semibold text-slate-900 truncate">Curriculum Vitae (CV)</h5>
-                                <p class="text-[11px] text-slate-500 truncate">{{ $hasCv ? 'Berkas sudah diunggah' : 'Belum diunggah' }}</p>
+                    {{-- 7. LoA (Surat Diterima Instansi) --}}
+                    @if($latestApp && ($hasLoa || in_array($latestApp->status, ['diterima', 'selesai'], true)))
+                        <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 flex items-center justify-between gap-3 text-xs">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20 font-sans font-semibold text-[11px] shrink-0">{{ $fileExtBadge($latestApp->loa_file, 'PDF') }}</span>
+                                <div class="min-w-0">
+                                    <h5 class="font-semibold text-slate-900 truncate">LoA (Surat Diterima Mitra)</h5>
+                                    <p class="text-[11px] text-slate-500 truncate">{{ $hasLoa ? 'Berkas LoA sudah diunggah' : 'Belum diunggah mahasiswa' }}</p>
+                                </div>
+                            </div>
+                            @if($hasLoa && $canAccessLoa)
+                                <a href="{{ route('applications.loa.download', $latestApp) }}" target="_blank" rel="noopener noreferrer"
+                                   class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 ring-1 ring-inset ring-emerald-600/20 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0">
+                                    <span>Lihat</span>
+                                    <svg class="w-3 h-3 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M7 7h10v10"/></svg>
+                                </a>
+                            @else
+                                <span class="text-[11px] font-medium text-slate-400 whitespace-nowrap shrink-0">Belum tersedia</span>
+                            @endif
+                        </div>
+                    @endif
+
+                    {{-- 8. Laporan Akhir Magang (Individu Per Mahasiswa) --}}
+                    @if($hasReport)
+                        <div class="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 space-y-2 text-xs">
+                            <div class="flex items-center justify-between gap-3">
+                                <div class="flex items-center gap-2.5 min-w-0">
+                                    <span class="px-1.5 py-0.5 rounded bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/20 font-sans font-semibold text-[11px] shrink-0">PDF</span>
+                                    <div class="min-w-0">
+                                        <h5 class="font-semibold text-slate-900 truncate">Laporan Akhir Individu</h5>
+                                        <p class="text-[11px] text-slate-500 truncate">{{ $appReports->count() }} dari {{ $group->activeMembers->count() }} anggota telah mengunggah</p>
+                                    </div>
+                                </div>
+                                <span class="px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 ring-1 ring-inset ring-violet-600/20 text-[11px] font-semibold font-sans tabular-nums shrink-0">
+                                    {{ $appReports->count() }}/{{ $group->activeMembers->count() }}
+                                </span>
+                            </div>
+                            <div class="space-y-1 pt-1 border-t border-slate-200/60">
+                                @foreach($appReports as $memberReport)
+                                    <div class="flex items-center justify-between gap-2 text-[11px]">
+                                        <span class="text-slate-700 font-medium truncate min-w-0">
+                                            {{ $memberReport->user?->name ?? 'Mahasiswa' }}
+                                        </span>
+                                        @if($canAccessReport)
+                                            <a href="{{ route('reports.download', $memberReport) }}" target="_blank" rel="noopener noreferrer"
+                                               class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 hover:bg-violet-100 ring-1 ring-inset ring-violet-600/20 font-semibold transition-colors whitespace-nowrap shrink-0">
+                                                <span>Lihat</span>
+                                                <svg class="w-2.5 h-2.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 17L17 7M7 7h10v10"/></svg>
+                                            </a>
+                                        @else
+                                            <span class="font-semibold text-emerald-700 whitespace-nowrap shrink-0">Tersimpan</span>
+                                        @endif
+                                    </div>
+                                @endforeach
                             </div>
                         </div>
-                        <span class="text-[11px] font-semibold whitespace-nowrap shrink-0 {{ $hasCv ? 'text-emerald-700' : 'text-amber-700' }}">
-                            {{ $hasCv ? 'Siap' : 'Belum ada' }}
-                        </span>
-                    </div>
+                    @endif
                 </div>
+
+                {{-- Berkas Individu Seluruh Anggota Kelompok (untuk Koordinator/TU/CDC/Kaprodi & Anggota Tim) --}}
+                @if($canAccessInitialDocs && $group->activeMembers->isNotEmpty())
+                    <div class="pt-3 border-t border-slate-100 space-y-2">
+                        <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Berkas Per Anggota Kelompok</span>
+                        <div class="space-y-1.5">
+                            @foreach($group->activeMembers as $gm)
+                                @php
+                                    $mUser = $gm->user;
+                                    $mDoc = $mUser?->initialDocument;
+                                    $mReport = $mUser ? ($appReportsByUser->get($mUser->id)) : null;
+                                @endphp
+                                @if($mUser)
+                                    <div class="px-3 py-2 rounded-xl bg-slate-50/70 border border-slate-200/70 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                                        <span class="font-semibold text-slate-800 truncate min-w-0">{{ $mUser->name }}</span>
+                                        <div class="flex flex-wrap items-center gap-1 shrink-0">
+                                            @foreach(['cv_file' => 'CV', 'krs_file' => 'KRS', 'ukt_proof_file' => 'UKT'] as $mField => $mLabel)
+                                                @if($mDoc && $mDoc->$mField)
+                                                    <a href="{{ route('documents.file.download', [$mDoc, $mField]) }}" target="_blank" rel="noopener noreferrer"
+                                                       class="px-2 py-0.5 rounded-md font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 ring-1 ring-inset ring-indigo-600/20 transition-colors">
+                                                        {{ $mLabel }}
+                                                    </a>
+                                                @else
+                                                    <span class="px-2 py-0.5 rounded-md text-slate-400 bg-slate-100">{{ $mLabel }}</span>
+                                                @endif
+                                            @endforeach
+                                            @if($mReport && $canAccessReport)
+                                                <a href="{{ route('reports.download', $mReport) }}" target="_blank" rel="noopener noreferrer"
+                                                   class="px-2 py-0.5 rounded-md font-semibold text-violet-700 bg-violet-50 hover:bg-violet-100 ring-1 ring-inset ring-violet-600/20 transition-colors">
+                                                    Laporan
+                                                </a>
+                                            @else
+                                                <span class="px-2 py-0.5 rounded-md text-slate-400 bg-slate-100" title="Belum mengunggah laporan akhir">Laporan</span>
+                                            @endif
+                                        </div>
+                                    </div>
+                                @endif
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
 
                 @if($isLeader && $latestApp && in_array($latestApp->status, ['menunggu', 'diterima']))
                     <div class="pt-3 border-t border-slate-100">
@@ -579,9 +777,10 @@
 
 @push('scripts')
 <script>
+    const appStatusBaseUrl = @json(url('/applications'));
     function openUpdateStatusModal(appId, companyName) {
         const form = document.getElementById('updateStatusForm');
-        form.action = `/applications/${appId}/status`;
+        form.action = `${appStatusBaseUrl}/${encodeURIComponent(appId)}/status`;
         document.getElementById('modalCompanyName').textContent = 'Instansi: ' + companyName;
         document.getElementById('updateStatusModal').classList.remove('hidden');
     }

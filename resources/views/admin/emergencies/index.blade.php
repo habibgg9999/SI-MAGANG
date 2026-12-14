@@ -100,13 +100,34 @@
                     </div>
 
                     @if ($complaint->attachment_file)
-                        <a href="{{ route('admin.emergencies.attachment', $complaint) }}" target="_blank"
-                           class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 transition shrink-0">
-                            <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
-                            </svg>
-                            Lihat Lampiran
-                        </a>
+                        @php
+                            $attExt = strtolower((string) pathinfo($complaint->attachment_file, PATHINFO_EXTENSION));
+                            $isImageAttachment = in_array($attExt, ['jpg', 'jpeg', 'png', 'webp'], true);
+                            $attUrl = route('admin.emergencies.attachment', $complaint);
+                        @endphp
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            @if ($isImageAttachment)
+                                <a href="{{ $attUrl }}" target="_blank" rel="noopener noreferrer"
+                                   data-lightbox-src="{{ $attUrl }}"
+                                   data-lightbox-title="Lampiran Pengaduan — {{ $complaint->title }}"
+                                   title="Klik untuk memperbesar lampiran"
+                                   class="shrink-0 group block">
+                                    <img src="{{ $attUrl }}" alt="Lampiran {{ $complaint->title }}"
+                                         class="h-12 w-16 object-cover rounded-xl ring-1 ring-slate-200 group-hover:ring-indigo-400 transition shadow-2xs">
+                                </a>
+                            @endif
+                            <a href="{{ $attUrl }}" target="_blank" rel="noopener noreferrer"
+                               @if($isImageAttachment)
+                                   data-lightbox-src="{{ $attUrl }}"
+                                   data-lightbox-title="Lampiran Pengaduan — {{ $complaint->title }}"
+                               @endif
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-xl hover:bg-slate-100 transition shrink-0">
+                                <svg class="w-3.5 h-3.5 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M18.375 12.739l-7.693 7.693a4.5 4.5 0 01-6.364-6.364l10.94-10.94A3 3 0 1119.5 7.372L8.552 18.32m.009-.01l-.01.01m5.699-9.941l-7.81 7.81a1.5 1.5 0 002.112 2.13" />
+                                </svg>
+                                Lihat Lampiran
+                            </a>
+                        </div>
                     @endif
                 </div>
 

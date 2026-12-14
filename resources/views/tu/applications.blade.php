@@ -75,16 +75,16 @@
         </div>
 
         <div class="overflow-x-auto">
-            <table class="min-w-full divide-y divide-slate-200/80 text-sm">
+            <table class="w-full divide-y divide-slate-200/80 text-sm">
                 <thead class="bg-slate-50/80 border-b border-slate-200/80">
                     <tr>
-                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Kelompok / Mahasiswa</th>
-                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Instansi Mitra</th>
-                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Tipe</th>
-                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">DPL</th>
-                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mentor Industri</th>
-                        <th class="px-5 py-3.5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Status</th>
-                        <th class="px-5 py-3.5 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Tgl Pengajuan</th>
+                        <th class="pl-4 pr-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Kelompok / Mahasiswa</th>
+                        <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Instansi Mitra</th>
+                        <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Tipe</th>
+                        <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">DPL</th>
+                        <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Mentor Industri</th>
+                        <th class="px-3 py-3 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500">Status</th>
+                        <th class="pl-3 pr-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500 whitespace-nowrap">Tgl Pengajuan</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -101,10 +101,10 @@
                                 default      => ['pill' => 'bg-slate-100 text-slate-600', 'dot' => 'bg-slate-400', 'label' => ucfirst($app->status)],
                             };
                         @endphp
-                        <tr class="hover:bg-slate-50/70 transition">
-                            <td class="px-5 py-3.5 min-w-0 max-w-xs">
-                                <p class="font-semibold text-slate-900 break-words">{{ $app->group?->name ?? 'Kelompok Mandiri' }}</p>
-                                <p class="text-xs text-slate-500 break-words">
+                        <tr class="hover:bg-slate-50/70 transition align-middle">
+                            <td class="pl-4 pr-3 py-3 min-w-0 max-w-[190px]">
+                                <p class="font-semibold text-xs sm:text-sm text-slate-900 break-words">{{ $app->group?->name ?? 'Kelompok Mandiri' }}</p>
+                                <p class="text-[11px] text-slate-500 break-words">
                                     Ketua: {{ $leader?->name ?? 'Tidak Ada' }}
                                     @if($membersCount > 1)
                                         <span class="mx-1 text-slate-300">|</span>
@@ -113,47 +113,47 @@
                                 </p>
                             </td>
 
-                            <td class="px-5 py-3.5 min-w-0 max-w-xs">
-                                <p class="font-semibold text-slate-900 break-words">{{ $app->company?->name ?? 'Instansi Mandiri' }}</p>
-                                <p class="text-xs text-slate-500 break-words">{{ $app->company?->city ?? 'Indonesia' }}</p>
+                            <td class="px-3 py-3 min-w-0 max-w-[175px]">
+                                <p class="font-semibold text-xs sm:text-sm text-slate-900 break-words leading-snug">{{ $app->company?->name ?? 'Instansi Mandiri' }}</p>
+                                <p class="text-[11px] text-slate-500 break-words">{{ $app->company?->city ?? 'Indonesia' }}</p>
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium uppercase tracking-wider whitespace-nowrap shrink-0 {{ ($app->apply_type ?? 'individu') === 'kelompok' ? 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20' : 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300/60' }}">
+                            <td class="px-3 py-3">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap shrink-0 {{ ($app->apply_type ?? 'individu') === 'kelompok' ? 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20' : 'bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-300/60' }}">
                                     {{ $app->apply_type ?? 'individu' }}
                                 </span>
                             </td>
 
-                            <td class="px-5 py-3.5">
+                            <td class="px-3 py-3 min-w-0 max-w-[140px]">
                                 @if($app->dpl)
-                                    <p class="font-medium text-slate-900 text-xs">{{ $app->dpl->name }}</p>
-                                    <p class="text-xs font-mono tabular-nums text-slate-500">NIP: {{ $app->dpl->nip ?? '-' }}</p>
+                                    <p class="font-medium text-slate-900 text-xs break-words leading-snug">{{ $app->dpl->name }}</p>
+                                    <p class="text-[11px] font-mono tabular-nums text-slate-500 truncate">NIP: {{ $app->dpl->nip ?? '-' }}</p>
                                 @else
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20 whitespace-nowrap shrink-0">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20 whitespace-nowrap shrink-0">
                                         Belum Ditugaskan
                                     </span>
                                 @endif
                             </td>
 
-                            <td class="px-5 py-3.5">
+                            <td class="px-3 py-3 min-w-0 max-w-[140px]">
                                 @if($app->mentor)
-                                    <p class="font-medium text-slate-900 text-xs">{{ $app->mentor->name }}</p>
-                                    <p class="text-xs text-slate-500">{{ $app->mentor->jabatan ?? 'Mentor Industri' }}</p>
+                                    <p class="font-medium text-slate-900 text-xs break-words leading-snug">{{ $app->mentor->name }}</p>
+                                    <p class="text-[11px] text-slate-500 truncate">{{ $app->mentor->jabatan ?? 'Mentor Industri' }}</p>
                                 @else
-                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 whitespace-nowrap shrink-0">
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-slate-100 text-slate-600 whitespace-nowrap shrink-0">
                                         Menunggu LoA
                                     </span>
                                 @endif
                             </td>
 
-                            <td class="px-5 py-3.5">
-                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap shrink-0 {{ $appBadge['pill'] }}">
+                            <td class="px-3 py-3">
+                                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold whitespace-nowrap shrink-0 {{ $appBadge['pill'] }}">
                                     <span class="w-1.5 h-1.5 rounded-full {{ $appBadge['dot'] }}"></span>
                                     {{ $appBadge['label'] }}
                                 </span>
                             </td>
 
-                            <td class="px-5 py-3.5 text-right text-xs font-sans tabular-nums text-slate-500 whitespace-nowrap">
+                            <td class="pl-3 pr-4 py-3 text-right text-xs font-sans tabular-nums text-slate-500 whitespace-nowrap">
                                 {{ $app->applied_at ? $app->applied_at->format('d M Y') : $app->created_at->format('d M Y') }}
                             </td>
                         </tr>

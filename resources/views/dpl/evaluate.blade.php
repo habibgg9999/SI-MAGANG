@@ -77,9 +77,13 @@
                                 <p class="text-xs text-slate-600 leading-relaxed break-words">{{ $log->activity_description }}</p>
                             </div>
                             @if($log->photo_proof && \Illuminate\Support\Facades\Storage::disk('public')->exists($log->photo_proof))
-                                <a href="{{ asset('storage/' . $log->photo_proof) }}" target="_blank" rel="noopener noreferrer" class="shrink-0">
-                                    <img src="{{ asset('storage/' . $log->photo_proof) }}" alt="Bukti Logbook"
-                                         class="h-14 w-20 object-cover rounded-xl border border-slate-200 hover:opacity-90 transition">
+                                <a href="{{ asset('storage/' . $log->photo_proof) }}" target="_blank" rel="noopener noreferrer"
+                                   data-lightbox-src="{{ asset('storage/' . $log->photo_proof) }}"
+                                   data-lightbox-title="Bukti Logbook — {{ $student->name }} ({{ \Carbon\Carbon::parse($log->date)->translatedFormat('d M Y') }})"
+                                   title="Klik untuk memperbesar foto bukti"
+                                   class="shrink-0 group block">
+                                    <img src="{{ asset('storage/' . $log->photo_proof) }}" alt="Bukti Logbook {{ $student->name }}"
+                                         class="h-14 w-20 object-cover rounded-xl border border-slate-200 group-hover:border-indigo-400 hover:opacity-95 transition">
                                 </a>
                             @elseif($log->photo_proof)
                                 <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-500 text-[11px] font-medium border border-slate-200/80 shrink-0 whitespace-nowrap">

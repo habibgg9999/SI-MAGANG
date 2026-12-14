@@ -16,8 +16,8 @@
             <span class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 block">Konfirmasi Hasil Instansi</span>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Unggah LoA (Surat Diterima) &amp; Data Mentor</h1>
             <p class="text-sm text-slate-600 leading-relaxed max-w-2xl mx-auto">
-                Instansi: <strong class="font-semibold text-slate-800">{{ $application->company->name }}</strong> &bull;
-                Kelompok: <strong class="font-semibold text-slate-800">{{ $application->group->name }}</strong>
+                Instansi: <strong class="font-semibold text-slate-800">{{ $application->company?->name ?? '-' }}</strong> &bull;
+                Kelompok: <strong class="font-semibold text-slate-800">{{ $application->group?->name ?? '-' }}</strong>
             </p>
         </div>
 
@@ -29,7 +29,7 @@
             <div class="space-y-1">
                 <p class="font-bold text-indigo-900">Unggah Jawaban Resmi dari Instansi</p>
                 <p class="text-indigo-900/80 leading-relaxed">
-                    Pilih keputusan dari <strong>{{ $application->company->name }}</strong>. Jika <strong>Diterima</strong>, unggah LoA (Surat Diterima) beserta data Pembimbing Lapangan (Mentor Industri). Jika <strong>Ditolak</strong>, unggah bukti penolakan agar kelompok dapat memilih instansi baru.
+                    Pilih keputusan dari <strong>{{ $application->company?->name ?? 'instansi tujuan' }}</strong>. Jika <strong>Diterima</strong>, unggah LoA (Surat Diterima) beserta data Pembimbing Lapangan (Mentor Industri). Jika <strong>Ditolak</strong>, unggah bukti penolakan agar kelompok dapat memilih instansi baru.
                 </p>
             </div>
         </div>

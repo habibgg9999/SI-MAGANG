@@ -57,7 +57,7 @@ return new class extends Migration
     {
         $driver = DB::getDriverName();
 
-        if ($driver !== 'sqlite') {
+        if ($driver === 'mysql' || $driver === 'mariadb') {
             DB::statement("ALTER TABLE users MODIFY COLUMN role ENUM(
                 'mahasiswa','koordinator'
             ) NOT NULL DEFAULT 'mahasiswa'");

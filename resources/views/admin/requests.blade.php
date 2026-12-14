@@ -106,11 +106,11 @@
                     <!-- Pengusul Info -->
                     <div class="bg-slate-50/70 rounded-xl px-3.5 py-2.5 border border-slate-200/70 flex items-center gap-3 min-w-0 shrink-0">
                         <div class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20 font-bold text-xs flex items-center justify-center shrink-0">
-                            {{ strtoupper(substr($req->requestedBy->name ?? 'M', 0, 2)) }}
+                            {{ strtoupper(substr($req->requestedBy?->name ?? 'M', 0, 2)) }}
                         </div>
                         <div class="text-xs min-w-0">
-                            <p class="font-semibold text-slate-800 break-words">{{ $req->requestedBy->name ?? 'Mahasiswa' }}</p>
-                            <p class="text-[11px] text-slate-500 tabular-nums font-mono">{{ $req->requestedBy->nim ?? '-' }} <span class="font-sans">&bull; {{ $req->requestedBy->prodi ?? 'Informatika' }}</span></p>
+                            <p class="font-semibold text-slate-800 break-words">{{ $req->requestedBy?->name ?? 'Mahasiswa' }}</p>
+                            <p class="text-[11px] text-slate-500 tabular-nums font-mono">{{ $req->requestedBy?->nim ?? '-' }} <span class="font-sans">&bull; {{ $req->requestedBy?->prodi ?? 'Informatika' }}</span></p>
                         </div>
                     </div>
                 </div>
@@ -127,7 +127,7 @@
                         @if($req->pic_phone)
                             <p class="text-slate-600 tabular-nums">Telepon PIC: <span class="text-slate-800 font-medium font-sans tabular-nums">{{ $req->pic_phone }}</span></p>
                         @endif
-                        @if($req->website_url)
+                        @if($req->website_url && preg_match('#^https?://#i', (string) $req->website_url))
                             <p class="text-slate-600 break-all">Website: <a href="{{ $req->website_url }}" target="_blank" rel="noopener noreferrer" class="text-indigo-600 font-semibold hover:underline">{{ $req->website_url }}</a></p>
                         @endif
                     </div>
@@ -139,7 +139,7 @@
                         </div>
                         @if($req->offer_letter_file)
                             <div class="pt-2 border-t border-slate-200/70">
-                                <a href="{{ route('company-requests.offer-letter', $req) }}"
+                                <a href="{{ route('company-requests.offer-letter', $req) }}" target="_blank" rel="noopener noreferrer"
                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-semibold text-[11px] hover:bg-indigo-50 transition-colors">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                                     <span>Unduh Surat Penawaran / MoU</span>
@@ -249,10 +249,11 @@
 
 @push('scripts')
 <script>
+    const rejectUrlBase = @json(url('/admin/requests'));
     function openRejectModal(requestId, companyName) {
         const modal = document.getElementById('rejectModal');
         const form = document.getElementById('rejectForm');
-        form.action = `/admin/requests/${requestId}/reject`;
+        form.action = `${rejectUrlBase}/${encodeURIComponent(requestId)}/reject`;
         document.getElementById('modalCompanyName').innerText = companyName;
         document.getElementById('reject_reason').value = '';
         modal.classList.remove('hidden');

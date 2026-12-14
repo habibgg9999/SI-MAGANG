@@ -20,6 +20,12 @@ class ProcessSystemOutbox extends Command
         $limit = (int) $this->option('limit');
         $this->info("Memproses antrean Transactional Outbox (Limit: {$limit})...");
 
+        // Pulihkan job 'processing' yang macet > 15 menit (worker crash recovery)
+        SystemOutbox::where('status', 'processing')
+            ->where('updated_at', '<=', now()->subMinutes(15))
+            ->where('retry_count', '<', 3)
+            ->update(['status' => 'pending']);
+
         $pendingEvents = SystemOutbox::where('status', 'pending')
             ->where('retry_count', '<', 3)
             ->oldest()
@@ -84,8 +90,9 @@ class ProcessSystemOutbox extends Command
 
                 if ($applicationId && $email) {
                     $application = InternshipApplication::with(['group.leader', 'company'])->find($applicationId);
-                    if ($application) {
+                    if ($application && $application->status === 'menunggu') {
                         Mail::to($email)->send(new ApplicationReminderMail($application));
+                        $application->update(['deadline_reminder' => now()]);
                     }
                 }
                 break;

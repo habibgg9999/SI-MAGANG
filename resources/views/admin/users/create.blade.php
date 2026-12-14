@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', 'Tambah Pengguna')
+@section('suppress_global_errors', true)
 
 @section('content')
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -61,14 +62,49 @@
 
                 <div>
                     <label for="password" class="block text-sm font-medium text-slate-700 mb-1.5">Password Awal <span class="text-rose-500">*</span></label>
-                    <input type="password" id="password" name="password" required minlength="6" placeholder="Minimal 6 karakter"
+                    <input type="password" id="password" name="password" required minlength="8" placeholder="Minimal 8 karakter"
                            class="w-full bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
                 </div>
 
-                <div class="sm:col-span-2">
+                <div>
                     <label for="prodi" class="block text-sm font-medium text-slate-700 mb-1.5">Program Studi</label>
                     <input type="text" id="prodi" name="prodi" value="{{ old('prodi', 'Teknik Informatika') }}"
                            class="w-full bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                </div>
+
+                <div>
+                    <label for="phone" class="block text-sm font-medium text-slate-700 mb-1.5">No. Telepon / WhatsApp</label>
+                    <input type="text" id="phone" name="phone" value="{{ old('phone') }}" placeholder="08xxxxxxxxxx"
+                           class="w-full tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                </div>
+
+                <div>
+                    <label for="nim" class="block text-sm font-medium text-slate-700 mb-1.5">NIM <span class="text-slate-400 font-normal">(Khusus Mahasiswa)</span></label>
+                    <input type="text" id="nim" name="nim" value="{{ old('nim') }}" placeholder="Nomor Induk Mahasiswa"
+                           class="w-full font-mono tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                </div>
+
+                <div>
+                    <label for="nip" class="block text-sm font-medium text-slate-700 mb-1.5">NIP / NIDN <span class="text-slate-400 font-normal">(Dosen / Staf)</span></label>
+                    <input type="text" id="nip" name="nip" value="{{ old('nip') }}" placeholder="Nomor Induk Pegawai"
+                           class="w-full font-mono tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                </div>
+
+                <div>
+                    <label for="jabatan" class="block text-sm font-medium text-slate-700 mb-1.5">Jabatan / Unit Kerja</label>
+                    <input type="text" id="jabatan" name="jabatan" value="{{ old('jabatan') }}" placeholder="Contoh: Dosen Pembimbing / Mentor Lapangan"
+                           class="w-full bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                </div>
+
+                <div>
+                    <label for="company_id" class="block text-sm font-medium text-slate-700 mb-1.5">Instansi Mitra <span class="text-slate-400 font-normal">(Khusus Mentor)</span></label>
+                    <select id="company_id" name="company_id"
+                            class="w-full bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                        <option value="">-- Tidak terikat mitra --</option>
+                        @foreach ($companies ?? [] as $comp)
+                            <option value="{{ $comp->id }}" @selected((string) old('company_id') === (string) $comp->id)>{{ $comp->name }} ({{ $comp->city }})</option>
+                        @endforeach
+                    </select>
                 </div>
             </div>
 

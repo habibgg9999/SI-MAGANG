@@ -146,12 +146,10 @@ class InitialStudentDocument extends Model
     public function clearIssuedLetters(): void
     {
         if ($this->tu_letter_path) {
-            \Illuminate\Support\Facades\Storage::disk('local')->delete($this->tu_letter_path);
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($this->tu_letter_path);
+            \App\Services\FileResponseService::safeDelete($this->tu_letter_path);
         }
         if ($this->introduction_letter_path) {
-            \Illuminate\Support\Facades\Storage::disk('local')->delete($this->introduction_letter_path);
-            \Illuminate\Support\Facades\Storage::disk('public')->delete($this->introduction_letter_path);
+            \App\Services\FileResponseService::safeDelete($this->introduction_letter_path);
         }
 
         // Cabut catatan verifikasi QR untuk surat pengantar lama milik dokumen/pengguna ini agar tidak tetap valid
@@ -175,7 +173,19 @@ class InitialStudentDocument extends Model
      */
     public function isAccessibleBy(User $user, array $staffRoles = ['cdc', 'koordinator', 'tu', 'kaprodi']): bool
     {
-        if (in_array($user->role, $staffRoles, true) || (int) $this->user_id === (int) $user->id) {
+        if ((int) $this->user_id === (int) $user->id) {
+            return true;
+        }
+
+        if (in_array($user->role, $staffRoles, true)) {
+            if ($user->isKaprodi() && filled($user->prodi)) {
+                $ownerProdi = $this->relationLoaded('student')
+                    ? $this->student?->prodi
+                    : ($this->relationLoaded('user') ? $this->user?->prodi : $this->student()->value('prodi'));
+
+                return User::matchesProdi($ownerProdi, $user->prodi);
+            }
+
             return true;
         }
 

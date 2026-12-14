@@ -38,46 +38,55 @@
                 <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] space-y-5">
 
                     <!-- Pilihan Tipe Postingan -->
+                    @php
+                        $remainingSlots = ($isLeader && $myActiveGroup)
+                            ? max(0, (int) $myActiveGroup->max_members - (int) $myActiveGroup->activeMembers->count())
+                            : 0;
+                        $canPostCariAnggota = $isLeader && $myActiveGroup && $remainingSlots > 0;
+                        $canPostCariKelompok = !$myActiveGroup;
+                        $selectedType = old('type', $canPostCariAnggota ? 'cari_anggota' : ($canPostCariKelompok ? 'cari_kelompok' : $defaultType));
+                    @endphp
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-2">
                             Jenis postingan <span class="text-rose-500">*</span>
                         </label>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <!-- Cari Anggota -->
-                            <label class="p-4 rounded-xl border transition-all {{ $isLeader ? 'cursor-pointer has-checked:border-indigo-600 has-checked:bg-indigo-50/40 border-slate-200' : 'opacity-60 bg-slate-50 border-slate-200 cursor-not-allowed' }}">
+                            <label class="p-4 rounded-xl border transition-all {{ $canPostCariAnggota ? 'cursor-pointer has-checked:border-indigo-600 has-checked:bg-indigo-50/40 border-slate-200' : 'opacity-60 bg-slate-50 border-slate-200 cursor-not-allowed' }}">
                                 <div class="flex items-center justify-between">
                                     <span class="font-bold text-xs text-slate-900">Butuh Anggota</span>
                                     <input type="radio"
                                            name="type"
                                            value="cari_anggota"
-                                           {{ $defaultType === 'cari_anggota' && $isLeader ? 'checked' : '' }}
-                                           {{ !$isLeader ? 'disabled' : '' }}
+                                           {{ $selectedType === 'cari_anggota' && $canPostCariAnggota ? 'checked' : '' }}
+                                           {{ !$canPostCariAnggota ? 'disabled' : '' }}
                                            onchange="toggleTypeFields('cari_anggota')"
                                            class="text-indigo-600 focus:ring-indigo-500">
                                 </div>
                                 <p class="text-[11px] text-slate-500 mt-1">
-                                    Khusus ketua kelompok untuk menambah anggota tim magang.
+                                    Khusus ketua kelompok yang masih memiliki slot kosong untuk menambah anggota tim magang.
                                 </p>
                                 @if($isLeader && $myActiveGroup)
-                                    <span class="inline-block mt-2 max-w-full break-words text-[11px] font-semibold text-indigo-700 bg-indigo-50 ring-1 ring-inset ring-indigo-600/20 px-2 py-0.5 rounded font-sans tabular-nums">
-                                        {{ $myActiveGroup->name }} (Sisa {{ max(1, $myActiveGroup->max_members - $myActiveGroup->activeMembers->count()) }} slot)
+                                    <span class="inline-block mt-2 max-w-full break-words text-[11px] font-semibold {{ $remainingSlots > 0 ? 'text-indigo-700 bg-indigo-50 ring-indigo-600/20' : 'text-rose-700 bg-rose-50 ring-rose-600/20' }} ring-1 ring-inset px-2 py-0.5 rounded font-sans tabular-nums">
+                                        {{ $myActiveGroup->name }} (Sisa {{ $remainingSlots }} slot)
                                     </span>
                                 @endif
                             </label>
 
                             <!-- Cari Kelompok -->
-                            <label class="p-4 rounded-xl border border-slate-200 cursor-pointer transition-all has-checked:border-indigo-600 has-checked:bg-indigo-50/40">
+                            <label class="p-4 rounded-xl border transition-all {{ $canPostCariKelompok ? 'border-slate-200 cursor-pointer has-checked:border-indigo-600 has-checked:bg-indigo-50/40' : 'opacity-60 bg-slate-50 border-slate-200 cursor-not-allowed' }}">
                                 <div class="flex items-center justify-between">
                                     <span class="font-bold text-xs text-slate-900">Cari Kelompok</span>
                                     <input type="radio"
                                            name="type"
                                            value="cari_kelompok"
-                                           {{ $defaultType === 'cari_kelompok' || !$isLeader ? 'checked' : '' }}
+                                           {{ $selectedType === 'cari_kelompok' && $canPostCariKelompok ? 'checked' : '' }}
+                                           {{ !$canPostCariKelompok ? 'disabled' : '' }}
                                            onchange="toggleTypeFields('cari_kelompok')"
                                            class="text-indigo-600 focus:ring-indigo-500">
                                 </div>
                                 <p class="text-[11px] text-slate-500 mt-1">
-                                    Untuk mahasiswa mandiri yang sedang mencari kelompok magang.
+                                    {{ $canPostCariKelompok ? 'Untuk mahasiswa mandiri yang sedang mencari kelompok magang.' : 'Tidak tersedia karena Anda sudah tergabung dalam kelompok aktif.' }}
                                 </p>
                                 <span class="inline-block mt-2 max-w-full break-words text-[11px] font-semibold text-emerald-700 bg-emerald-50 ring-1 ring-inset ring-emerald-600/20 px-2 py-0.5 rounded">
                                     {{ $currentUser->name }} &bull; {{ $currentUser->prodi ?? 'Informatika' }}
@@ -141,15 +150,15 @@
                     </div>
 
                     <!-- Jumlah Anggota -->
-                    <div id="slotFieldWrapper" class="space-y-1.5 {{ $defaultType === 'cari_anggota' && $isLeader ? '' : 'hidden' }}">
+                    <div id="slotFieldWrapper" class="space-y-1.5 {{ $selectedType === 'cari_anggota' && $canPostCariAnggota ? '' : 'hidden' }}">
                         <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                             Jumlah slot anggota yang dicari
                         </label>
                         <input type="number"
                                name="slots_needed"
                                min="1"
-                               max="5"
-                               value="{{ old('slots_needed', $isLeader && $myActiveGroup ? max(1, $myActiveGroup->max_members - $myActiveGroup->activeMembers->count()) : 1) }}"
+                               max="{{ max(1, $remainingSlots ?: 5) }}"
+                               value="{{ old('slots_needed', max(1, $remainingSlots ?: 1)) }}"
                                class="w-32 text-xs sm:text-sm tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
                     </div>
 

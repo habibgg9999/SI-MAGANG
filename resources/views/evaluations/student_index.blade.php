@@ -22,7 +22,7 @@
                     </p>
                 </div>
                 @if($eval->isFullyEvaluated())
-                    <a href="{{ route('student.evaluations.transcript', $eval) }}"
+                    <a href="{{ route('student.evaluations.transcript', $eval) }}" target="_blank" rel="noopener noreferrer"
                        class="inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition-all whitespace-nowrap shrink-0">
                         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
                         <span>Unduh Transkrip PDF (QR Code)</span>

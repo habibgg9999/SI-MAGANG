@@ -17,16 +17,18 @@
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Edit Mitra Industri</h1>
             <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Perbarui profil, kuota penerimaan mahasiswa, dan status verifikasi <span class="font-medium text-slate-800">{{ $company->name }}</span>.</p>
         </div>
-        <div class="flex items-center gap-2.5 shrink-0">
-            <a href="{{ route('companies.show', $company) }}"
-               class="inline-flex items-center gap-2 px-4 h-10 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs whitespace-nowrap shrink-0">
-                <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                </svg>
-                Lihat Halaman Publik
-            </a>
-        </div>
+        @if($company->is_active && $company->is_approved)
+            <div class="flex items-center gap-2.5 shrink-0">
+                <a href="{{ route('companies.show', $company) }}"
+                   class="inline-flex items-center gap-2 px-4 h-10 text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs whitespace-nowrap shrink-0">
+                    <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                    Lihat Halaman Publik
+                </a>
+            </div>
+        @endif
     </div>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
@@ -81,7 +83,7 @@
                         </label>
                         <input type="number" id="quota" name="quota"
                                value="{{ old('quota', $company->quota) }}"
-                               min="{{ max(1, $company->accepted_members_count) }}"
+                               min="{{ max(0, (int) $company->accepted_members_count) }}"
                                max="100" required
                                class="w-full tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
                         <p class="mt-1.5 text-xs text-slate-500 tabular-nums">

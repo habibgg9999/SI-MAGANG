@@ -42,8 +42,8 @@
 
         <form action="{{ route('admin.periods.store') }}" method="POST" class="space-y-4">
             @csrf
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div class="sm:col-span-2 lg:col-span-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="sm:col-span-2">
                     <label class="block text-xs font-medium text-slate-700 mb-1">Nama Periode <span class="text-rose-500">*</span></label>
                     <input type="text" name="name" value="{{ old('name') }}" required
                            placeholder="Contoh: Semester Genap 2026/2027"
@@ -60,9 +60,25 @@
                            class="w-full tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
                 </div>
                 <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Tahun Akademik</label>
+                    <input type="text" name="academic_year" value="{{ old('academic_year', now()->year . '/' . (now()->year + 1)) }}"
+                           placeholder="Contoh: 2026/2027"
+                           class="w-full tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                </div>
+                <div>
                     <input type="hidden" name="min_sks" value="0">
                     <label class="block text-xs font-medium text-slate-700 mb-1">Min Semester <span class="text-rose-500">*</span></label>
-                    <input type="number" name="min_semester" value="{{ old('min_semester', 5) }}" min="1" required
+                    <input type="number" name="min_semester" value="{{ old('min_semester', 5) }}" min="1" max="14" required
+                           class="w-full tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Mulai Pelaksanaan Magang</label>
+                    <input type="date" name="internship_start" value="{{ old('internship_start') }}"
+                           class="w-full tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-slate-700 mb-1">Selesai Pelaksanaan Magang</label>
+                    <input type="date" name="internship_end" value="{{ old('internship_end') }}"
                            class="w-full tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
                 </div>
             </div>

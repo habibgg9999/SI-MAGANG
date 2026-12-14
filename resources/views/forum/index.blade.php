@@ -19,15 +19,17 @@
             </p>
         </div>
 
-        <div class="shrink-0">
-            <a href="{{ route('forum.create') }}"
-               class="inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition-all whitespace-nowrap shrink-0">
-                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                </svg>
-                <span>Buat Postingan</span>
-            </a>
-        </div>
+        @if(auth()->user()?->isMahasiswa())
+            <div class="shrink-0">
+                <a href="{{ route('forum.create') }}"
+                   class="inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition-all whitespace-nowrap shrink-0">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                    </svg>
+                    <span>Buat Postingan</span>
+                </a>
+            </div>
+        @endif
     </div>
 
     <!-- 2. SEARCH & FILTER CONTAINER -->
@@ -129,8 +131,14 @@
                         <div class="flex items-start justify-between gap-3">
                             <div class="flex items-center gap-3 min-w-0">
                                 @if($postUser?->avatar && \Illuminate\Support\Facades\Storage::disk('public')->exists($postUser->avatar))
-                                    <img src="{{ asset('storage/' . $postUser->avatar) }}" alt="{{ $uName }}"
-                                         class="w-9 h-9 rounded-full object-cover ring-1 ring-slate-200 shrink-0">
+                                    <a href="{{ asset('storage/' . $postUser->avatar) }}" target="_blank" rel="noopener noreferrer"
+                                       data-lightbox-src="{{ asset('storage/' . $postUser->avatar) }}"
+                                       data-lightbox-title="Foto Profil — {{ $uName }}"
+                                       title="Klik untuk memperbesar foto profil"
+                                       class="shrink-0 block rounded-full focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                                        <img src="{{ asset('storage/' . $postUser->avatar) }}" alt="{{ $uName }}"
+                                             class="w-9 h-9 rounded-full object-cover ring-1 ring-slate-200 hover:ring-indigo-400 transition-all">
+                                    </a>
                                 @else
                                     <div class="w-9 h-9 rounded-full {{ $isCariAnggota ? 'bg-indigo-50 text-indigo-700 ring-indigo-600/20' : 'bg-slate-100 text-slate-700 ring-slate-200' }} ring-1 ring-inset font-bold text-xs flex items-center justify-center shrink-0">
                                         {{ $in }}
@@ -268,14 +276,16 @@
             <p class="text-xs text-slate-500 leading-relaxed">
                 Tidak ada postingan yang sesuai dengan filter saat ini. Jadilah yang pertama membuat postingan di forum.
             </p>
-            <div class="pt-1">
-                <a href="{{ route('forum.create') }}" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition-all">
-                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
-                    </svg>
-                    <span>Buat Postingan</span>
-                </a>
-            </div>
+            @if(auth()->user()?->isMahasiswa())
+                <div class="pt-1">
+                    <a href="{{ route('forum.create') }}" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-xs transition-all">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        <span>Buat Postingan</span>
+                    </a>
+                </div>
+            @endif
         </div>
     @endif
 

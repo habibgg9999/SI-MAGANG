@@ -93,6 +93,17 @@
                     <input type="text" id="phone" name="phone" value="{{ old('phone', $user->phone) }}"
                            class="w-full h-10 font-sans tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
                 </div>
+
+                <div class="sm:col-span-2">
+                    <label for="company_id" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Instansi Mitra (Khusus Mentor Mitra)</label>
+                    <select id="company_id" name="company_id"
+                            class="w-full h-10 bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition">
+                        <option value="">-- Tidak terikat instansi mitra --</option>
+                        @foreach ($companies ?? [] as $comp)
+                            <option value="{{ $comp->id }}" @selected((string) old('company_id', $user->company_id) === (string) $comp->id)>{{ $comp->name }} ({{ $comp->city }})</option>
+                        @endforeach
+                    </select>
+                </div>
             </div>
 
             <div class="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">

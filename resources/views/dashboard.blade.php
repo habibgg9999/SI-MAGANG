@@ -168,10 +168,10 @@
                         </div>
                         <div class="flex-1 min-w-0">
                             <h4 class="font-bold text-sm sm:text-base text-slate-900 leading-snug break-words">
-                                {{ $latestApp->company->name ?? 'Instansi Mitra' }}
+                                {{ $latestApp->company?->name ?? 'Instansi Mitra' }}
                             </h4>
                             <p class="text-xs text-slate-500 mt-0.5 break-words">
-                                {{ $latestApp->company->field ?? 'Bidang Magang' }} &bull; {{ $latestApp->company->city ?? 'Indonesia' }}
+                                {{ $latestApp->company?->field ?? 'Bidang Magang' }} &bull; {{ $latestApp->company?->city ?? 'Indonesia' }}
                             </p>
                         </div>
                     </div>
@@ -209,7 +209,7 @@
                     <!-- Status Pengajuan & Berkas Real-Time -->
                     <div class="bg-slate-50/70 border border-slate-200/70 rounded-xl p-4 space-y-3 text-xs">
                         @if($latestApp->status === 'selesai')
-                            <p class="font-bold text-emerald-700">Magang Selesai di {{ $latestApp->company->name ?? 'Instansi' }}</p>
+                            <p class="font-bold text-emerald-700">Magang Selesai di {{ $latestApp->company?->name ?? 'Instansi' }}</p>
                             <p class="text-slate-600 leading-relaxed">Selamat! Seluruh rangkaian pelaksanaan magang dan sidang akhir kelompok Anda telah dinyatakan selesai.</p>
                             <div class="flex flex-wrap gap-2">
                                 <a href="{{ route('student.evaluations.index') }}"
@@ -222,7 +222,7 @@
                                 </a>
                             </div>
                         @elseif($latestApp->status === 'diterima')
-                            <p class="font-bold text-emerald-700">Diterima oleh {{ $latestApp->company->name ?? 'Instansi' }}</p>
+                            <p class="font-bold text-emerald-700">Diterima oleh {{ $latestApp->company?->name ?? 'Instansi' }}</p>
                             <p class="text-slate-600 leading-relaxed">{{ $latestApp->loa_file ? 'LoA (Surat Diterima) resmi sudah diunggah dan terverifikasi.' : 'Silakan unggah LoA (Surat Diterima) resmi dari instansi beserta data Pembimbing Lapangan (Mentor Industri).' }}</p>
                             <div class="flex flex-wrap gap-2">
                                 @if($leaderDoc && $leaderDoc->status === 'approved_cdc')
@@ -272,7 +272,7 @@
                             </div>
                         @elseif($latestApp->loa_file)
                             <p class="font-bold text-indigo-700">LoA (Surat Diterima) Sudah Diunggah</p>
-                            <p class="text-slate-600 leading-relaxed">Berkas LoA (Surat Diterima) dari {{ $latestApp->company->name ?? 'Instansi' }} telah tersimpan dan sedang menunggu verifikasi Koordinator Magang Program Studi untuk mengaktifkan status Diterima.</p>
+                            <p class="text-slate-600 leading-relaxed">Berkas LoA (Surat Diterima) dari {{ $latestApp->company?->name ?? 'Instansi' }} telah tersimpan dan sedang menunggu verifikasi Koordinator Magang Program Studi untuk mengaktifkan status Diterima.</p>
                             <div class="flex flex-wrap gap-2">
                                 <a href="{{ route('applications.loa.download', $latestApp) }}" target="_blank"
                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0">
@@ -388,7 +388,7 @@
                             <div class="flex -space-x-1.5 overflow-hidden shrink-0">
                                 @foreach($myGroup->activeMembers->take(4) as $m)
                                     <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-indigo-50 ring-2 ring-white text-[11px] font-bold text-indigo-700">
-                                        {{ strtoupper(substr($m->user->name ?? 'U', 0, 2)) }}
+                                        {{ strtoupper(substr($m->user?->name ?? 'U', 0, 2)) }}
                                     </span>
                                 @endforeach
                             </div>

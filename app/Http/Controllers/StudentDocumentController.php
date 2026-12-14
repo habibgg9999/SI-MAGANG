@@ -2,12 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AppNotification;
 use App\Models\InitialStudentDocument;
+use App\Models\User;
 use App\Services\FileResponseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class StudentDocumentController extends Controller
@@ -92,7 +94,7 @@ class StudentDocumentController extends Controller
             return back()->with('error', 'Dokumen sedang dalam proses review dan tidak dapat diubah.');
         }
 
-        if ($canReapplyAfterReject) {
+        if ($canReapplyAfterReject || ($isNonLeaderMember && $document->status !== InitialStudentDocument::STATUS_DRAFT)) {
             $document->clearIssuedLetters();
             $document->application_id = null;
         }
@@ -101,10 +103,9 @@ class StudentDocumentController extends Controller
         $fields = ['krs_file', 'cv_file', 'proposal_file', 'ukt_proof_file'];
         foreach ($fields as $field) {
             if ($request->hasFile($field)) {
-                // Hapus file lama jika ada
+                // Hapus file lama secara aman tanpa menghapus aset dummy/demo bersama
                 if ($document->$field) {
-                    Storage::disk('local')->delete($document->$field);
-                    Storage::disk('public')->delete($document->$field);
+                    FileResponseService::safeDelete($document->$field);
                 }
                 $document->$field = FileResponseService::storePrivateFile(
                     $request->file($field),
@@ -115,14 +116,18 @@ class StudentDocumentController extends Controller
         }
 
         // Pertahankan status rejected bila masih terkait pengajuan menunggu agar tombol "Ganti Instansi" tetap bekerja
-        if ($document->status !== InitialStudentDocument::STATUS_REJECTED || !$hasPendingApp) {
+        if ($document->status !== InitialStudentDocument::STATUS_REJECTED || !$hasPendingApp || $isNonLeaderMember) {
             $document->status = InitialStudentDocument::STATUS_DRAFT;
             $document->rejection_note = null;
         }
         $document->save();
 
+        $successMessage = $isNonLeaderMember
+            ? 'Berkas pribadi Anda berhasil disimpan. Pengajuan verifikasi resmi kelompok ke Koordinator dilakukan oleh Ketua Kelompok.'
+            : 'Berkas berhasil diunggah. Periksa kembali semua berkas, lalu klik "Ajukan ke Koordinator".';
+
         return redirect()->route('documents.upload')
-            ->with('success', 'Berkas berhasil diunggah. Periksa kembali semua berkas, lalu klik "Ajukan ke Koordinator".');
+            ->with('success', $successMessage);
     }
 
     /**
@@ -178,32 +183,53 @@ class StudentDocumentController extends Controller
     {
         $this->authorizeRole(['koordinator']);
 
-        if ($document->status !== InitialStudentDocument::STATUS_SUBMITTED) {
-            return back()->with('error', 'Dokumen hanya bisa diverifikasi saat berstatus "Menunggu Verifikasi Koordinator" (Diajukan).');
+        $errorMessage = null;
+        $docOwner = null;
+        $activeGroup = null;
+
+        DB::transaction(function () use ($document, &$errorMessage, &$docOwner, &$activeGroup): void {
+            $lockedDoc = InitialStudentDocument::where('id', $document->id)->lockForUpdate()->firstOrFail();
+
+            if ($lockedDoc->status !== InitialStudentDocument::STATUS_SUBMITTED) {
+                $errorMessage = 'Dokumen hanya bisa diverifikasi saat berstatus "Menunggu Verifikasi Koordinator" (Diajukan).';
+                return;
+            }
+
+            if (!$lockedDoc->isComplete()) {
+                $errorMessage = 'Berkas belum lengkap. Pastikan KRS, CV, Bukti UKT, dan Proposal Magang sudah diunggah sebelum menyetujui.';
+                return;
+            }
+
+            $docOwner = $lockedDoc->student;
+            $activeGroup = $docOwner?->currentActiveGroup();
+            if ($activeGroup && (int) $activeGroup->leader_id !== (int) $docOwner->id) {
+                $errorMessage = 'Verifikasi berkas hanya berlaku untuk pengaju utama / Ketua Kelompok.';
+                return;
+            }
+
+            $pendingApp = $lockedDoc->application ?: $activeGroup?->pendingApplication();
+            if (!$pendingApp || $pendingApp->status !== 'menunggu' || !$pendingApp->company_id) {
+                $errorMessage = 'Berkas belum terkait dengan pengajuan instansi magang yang aktif (status Menunggu).';
+                return;
+            }
+
+            $lockedDoc->clearIssuedLetters();
+            $lockedDoc->application_id = $pendingApp->id;
+            $lockedDoc->status = InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR;
+            $lockedDoc->rejection_note = null;
+            $lockedDoc->save();
+        });
+
+        if ($errorMessage !== null) {
+            return back()->with('error', $errorMessage);
         }
 
-        if (!$document->isComplete()) {
-            return back()->with('error', 'Berkas belum lengkap. Pastikan KRS, CV, Bukti UKT, dan Proposal Magang sudah diunggah sebelum menyetujui.');
-        }
-
-        $docOwner = $document->student;
-        $activeGroup = $docOwner?->currentActiveGroup();
-        $pendingApp = $document->application ?: $activeGroup?->pendingApplication();
-        if (!$pendingApp || $pendingApp->status !== 'menunggu' || !$pendingApp->company_id) {
-            return back()->with('error', 'Berkas belum terkait dengan pengajuan instansi magang yang aktif (status Menunggu).');
-        }
-
-        $document->clearIssuedLetters();
-        $document->application_id = $pendingApp->id;
-        $document->status = InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR;
-        $document->rejection_note = null;
-        $document->save();
         $recipientIds = collect([$document->user_id]);
         if ($activeGroup) {
             $recipientIds = $recipientIds->merge($activeGroup->activeMembers()->pluck('user_id'));
         }
         $recipientIds->filter()->unique()->each(function ($recipientId) {
-            \App\Models\AppNotification::notifyUser(
+            AppNotification::notifyUser(
                 (int) $recipientId,
                 'Berkas Diverifikasi Koordinator',
                 'Berkas Anda lolos verifikasi Koordinator dan diteruskan ke Admin Tata Usaha (TU) untuk pembuatan Surat Pengantar ke CDC.',
@@ -212,17 +238,18 @@ class StudentDocumentController extends Controller
             );
         });
 
-        \App\Models\User::where('role', 'tu')->pluck('id')->each(function ($tuId) use ($document) {
-            \App\Models\AppNotification::notifyUser(
+        $studentName = $docOwner?->name ?? 'Mahasiswa';
+        User::where('role', 'tu')->pluck('id')->each(function ($tuId) use ($studentName) {
+            AppNotification::notifyUser(
                 $tuId,
                 'Buat Surat Pengantar ke CDC',
-                "Berkas {$document->student->name} lolos verifikasi Koordinator. Silakan terbitkan Surat Pengantar ke CDC.",
+                "Berkas {$studentName} lolos verifikasi Koordinator. Silakan terbitkan Surat Pengantar ke CDC.",
                 'info',
                 route('tu.documents')
             );
         });
 
-        return back()->with('success', "Berkas {$document->student->name} diverifikasi Koordinator dan diteruskan ke Admin TU untuk dibuatkan Surat Pengantar ke CDC.");
+        return back()->with('success', "Berkas {$studentName} diverifikasi Koordinator dan diteruskan ke Admin TU untuk dibuatkan Surat Pengantar ke CDC.");
     }
 
     /**
@@ -237,25 +264,39 @@ class StudentDocumentController extends Controller
             'reason'         => ['required_without:rejection_note', 'nullable', 'string', 'max:500'],
         ]);
 
-        if (!in_array($document->status, [InitialStudentDocument::STATUS_SUBMITTED, InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR])) {
-            return back()->with('error', 'Hanya berkas yang sedang diajukan atau terverifikasi Koordinator yang dapat dikembalikan untuk revisi.');
+        $note = $request->input('rejection_note') ?: $request->input('reason');
+        $errorMessage = null;
+        $wasTuIssued = false;
+        $docOwner = null;
+
+        DB::transaction(function () use ($document, $note, &$errorMessage, &$wasTuIssued, &$docOwner): void {
+            $lockedDoc = InitialStudentDocument::where('id', $document->id)->lockForUpdate()->firstOrFail();
+
+            if (!in_array($lockedDoc->status, [InitialStudentDocument::STATUS_SUBMITTED, InitialStudentDocument::STATUS_VERIFIED_KOORDINATOR], true)) {
+                $errorMessage = 'Hanya berkas yang sedang diajukan atau terverifikasi Koordinator yang dapat dikembalikan untuk revisi.';
+                return;
+            }
+
+            $wasTuIssued = $lockedDoc->tu_letter_issued_at !== null;
+            $lockedDoc->clearIssuedLetters();
+            $lockedDoc->status = InitialStudentDocument::STATUS_REJECTED;
+            $lockedDoc->rejection_note = $note;
+            $lockedDoc->save();
+
+            $docOwner = $lockedDoc->student;
+        });
+
+        if ($errorMessage !== null) {
+            return back()->with('error', $errorMessage);
         }
 
-        $note = $request->input('rejection_note') ?: $request->input('reason');
-
-        $document->clearIssuedLetters();
-        $document->status = InitialStudentDocument::STATUS_REJECTED;
-        $document->rejection_note = $note;
-        $document->save();
-
-        $docOwner = $document->student;
         $activeGroup = $docOwner?->currentActiveGroup();
         $recipientIds = collect([$document->user_id]);
         if ($activeGroup) {
             $recipientIds = $recipientIds->merge($activeGroup->activeMembers()->pluck('user_id'));
         }
         $recipientIds->filter()->unique()->each(function ($recipientId) use ($note) {
-            \App\Models\AppNotification::notifyUser(
+            AppNotification::notifyUser(
                 (int) $recipientId,
                 'Revisi Berkas Magang dari Koordinator',
                 "Koordinator meminta revisi: {$note}. Silakan unggah ulang proposal atau ganti instansi tujuan.",
@@ -264,7 +305,20 @@ class StudentDocumentController extends Controller
             );
         });
 
-        return back()->with('success', "Berkas {$document->student->name} dikembalikan untuk revisi.");
+        $studentName = $docOwner?->name ?? 'Mahasiswa';
+        if ($wasTuIssued) {
+            User::whereIn('role', ['tu', 'cdc'])->get(['id', 'role'])->each(function ($staff) use ($studentName, $note) {
+                AppNotification::notifyUser(
+                    $staff->id,
+                    'Berkas Ditarik Koordinator untuk Revisi',
+                    "Koordinator mengembalikan berkas {$studentName} ke tahap revisi (Surat Pengantar TU dibatalkan). Alasan: {$note}",
+                    'warning',
+                    $staff->role === 'cdc' ? route('cdc.dashboard') : route('tu.documents')
+                );
+            });
+        }
+
+        return back()->with('success', "Berkas {$studentName} dikembalikan untuk revisi.");
     }
 
     /**
@@ -276,7 +330,7 @@ class StudentDocumentController extends Controller
         $document = InitialStudentDocument::where('user_id', $user->id)->latest()->first();
         $group = $user->currentActiveGroup();
 
-        if (!$group || $group->leader_id !== $user->id) {
+        if (!$group || (int) $group->leader_id !== (int) $user->id) {
             return back()->with('error', 'Hanya ketua kelompok yang dapat mengganti instansi tujuan.');
         }
 
@@ -284,23 +338,45 @@ class StudentDocumentController extends Controller
             return back()->with('error', 'Penggantian instansi langsung hanya berlaku saat berkas berstatus Perlu Revisi (Ditolak) atau Draft.');
         }
 
-        $pendingApp = \App\Models\InternshipApplication::where('group_id', $group->id)
+        $pendingApp = \App\Models\InternshipApplication::with('company')
+            ->where('group_id', $group->id)
             ->where('status', 'menunggu')
             ->latest('id')
             ->first();
 
-        if ($pendingApp) {
-            $submissionService->updateApplicationStatus(
-                application: $pendingApp,
-                targetStatus: 'dibatalkan',
-                reason: 'Ketua kelompok mengganti instansi tujuan sesuai catatan revisi berkas.',
-                actor: $user
-            );
+        if (!$pendingApp) {
+            return redirect()->route('companies.index')
+                ->with('info', 'Tidak ada pengajuan aktif berstatus Menunggu untuk dibatalkan. Silakan pilih instansi baru di Radar Kuota.');
         }
 
+        $oldCompanyName = $pendingApp->company?->name ?? 'instansi sebelumnya';
+        $submissionService->updateApplicationStatus(
+            application: $pendingApp,
+            targetStatus: 'dibatalkan',
+            reason: 'Ketua kelompok mengganti instansi tujuan sesuai catatan revisi berkas.',
+            actor: $user
+        );
+
         $document->clearIssuedLetters();
+        if ($document->proposal_file) {
+            FileResponseService::safeDelete($document->proposal_file);
+            $document->proposal_file = null;
+        }
         $document->application_id = null;
+        $document->status = InitialStudentDocument::STATUS_DRAFT;
+        $document->rejection_note = null;
         $document->save();
+
+        // Beri tahu seluruh anggota aktif kelompok tentang pembatalan untuk ganti instansi
+        $group->activeMembers()->where('user_id', '!=', $user->id)->pluck('user_id')->each(function ($memberId) use ($oldCompanyName) {
+            AppNotification::notifyUser(
+                (int) $memberId,
+                'Pengajuan Instansi Dibatalkan untuk Revisi',
+                "Ketua kelompok membatalkan pengajuan ke {$oldCompanyName} guna mengganti instansi tujuan sesuai catatan revisi.",
+                'warning',
+                route('companies.index')
+            );
+        });
 
         return redirect()->route('companies.index')
             ->with('success', 'Pengajuan instansi sebelumnya dibatalkan. Silakan pilih instansi baru di Radar Kuota dan unggah proposal revisi.');

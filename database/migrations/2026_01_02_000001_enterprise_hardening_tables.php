@@ -74,12 +74,29 @@ return new class extends Migration
 
         Schema::dropIfExists('system_outbox');
 
-        Schema::table('application_status_logs', function (Blueprint $table) {
-            $table->dropColumn(['actor_id', 'ip_address', 'user_agent', 'hash_signature', 'microtime']);
-        });
+        if (Schema::hasTable('application_status_logs')) {
+            Schema::table('application_status_logs', function (Blueprint $table) {
+                if (Schema::hasColumn('application_status_logs', 'actor_id')) {
+                    try {
+                        $table->dropForeign(['actor_id']);
+                    } catch (\Throwable $e) {
+                        //
+                    }
+                }
+                $cols = array_values(array_filter(
+                    ['actor_id', 'ip_address', 'user_agent', 'hash_signature', 'microtime'],
+                    fn (string $col) => Schema::hasColumn('application_status_logs', $col)
+                ));
+                if (!empty($cols)) {
+                    $table->dropColumn($cols);
+                }
+            });
+        }
 
-        Schema::table('companies', function (Blueprint $table) {
-            $table->dropColumn('occupied_slots');
-        });
+        if (Schema::hasTable('companies') && Schema::hasColumn('companies', 'occupied_slots')) {
+            Schema::table('companies', function (Blueprint $table) {
+                $table->dropColumn('occupied_slots');
+            });
+        }
     }
 };

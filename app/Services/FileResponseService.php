@@ -132,6 +132,49 @@ class FileResponseService
     }
 
     /**
+     * Cek apakah path merupakan aset dummy/demo/sample bersama yang tidak boleh dihapus
+     * oleh operasi upload/hapus milik satu pengguna (mencegah broken image/PDF lintas akun).
+     */
+    public static function isProtectedSharedAsset(?string $path): bool
+    {
+        if ($path === null || trim($path) === '') {
+            return false;
+        }
+
+        $normalized = '/' . ltrim(str_replace('\\', '/', trim($path)), '/');
+
+        return str_contains($normalized, '/dummy/')
+            || str_contains($normalized, '/demo/')
+            || str_contains($normalized, '/samples/');
+    }
+
+    /**
+     * Hapus file storage secara aman sambil melindungi path traversal dan aset dummy/demo bersama.
+     *
+     * @param  array<int, string>  $disks
+     */
+    public static function safeDelete(?string $path, array $disks = ['local', 'public']): void
+    {
+        if ($path === null) {
+            return;
+        }
+
+        $cleanPath = ltrim(str_replace('\\', '/', trim($path)), '/');
+        if (
+            $cleanPath === ''
+            || str_contains($cleanPath, '..')
+            || str_contains($cleanPath, "\0")
+            || self::isProtectedSharedAsset($cleanPath)
+        ) {
+            return;
+        }
+
+        foreach ($disks as $disk) {
+            Storage::disk($disk)->delete($cleanPath);
+        }
+    }
+
+    /**
      * Resolusi berurutan lokasi file: disk local -> disk public -> fallback storage_path('app/...').
      *
      * @return array{0: string|null, 1: string|null}

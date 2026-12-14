@@ -24,7 +24,7 @@
 
   /* ── ISI SURAT ──────────────────────────────────────────── */
   .pembuka { margin-bottom: 12px; font-size: 12pt; }
-  table.identitas { width: 100%; margin: 10px 0 14px 32px; border-collapse: collapse; }
+  table.identitas { width: auto; margin: 10px 0 14px 32px; border-collapse: collapse; }
   table.identitas td { padding: 3px 0; font-size: 11.5pt; vertical-align: top; }
   table.identitas td.label { width: 180px; }
   table.identitas td.titik  { width: 14px; }

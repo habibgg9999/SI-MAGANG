@@ -131,15 +131,37 @@
                                     </div>
                                 </td>
                                 <td class="px-5 py-4 whitespace-nowrap">
-                                    @if(str_contains($app->notes ?? '', '[DPL_LETTER]'))
-                                        <a href="{{ route('admin.plotting-dpl.download-letter', $app) }}"
-                                           class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20 text-xs font-semibold hover:bg-indigo-100 transition-colors whitespace-nowrap shrink-0">
-                                            <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
-                                            <span>Unduh Surat Tugas</span>
-                                        </a>
-                                    @else
-                                        <span class="text-xs text-slate-400">&mdash;</span>
-                                    @endif
+                                    <div class="flex flex-col items-start gap-2">
+                                        @if(str_contains($app->notes ?? '', '[DPL_LETTER]'))
+                                            <a href="{{ route('admin.plotting-dpl.download-letter', $app) }}" target="_blank" rel="noopener noreferrer"
+                                               class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20 text-xs font-semibold hover:bg-indigo-100 transition-colors whitespace-nowrap shrink-0">
+                                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                                                <span>Unduh Surat Tugas</span>
+                                            </a>
+                                        @else
+                                            <span class="text-xs text-slate-400">&mdash;</span>
+                                        @endif
+                                        <details class="w-full">
+                                            <summary class="text-[11px] font-semibold text-slate-600 hover:text-indigo-600 cursor-pointer select-none list-none">
+                                                Ganti DPL &darr;
+                                            </summary>
+                                            <form action="{{ route('admin.plotting-dpl.assign', $app) }}" method="POST"
+                                                  data-confirm="Alihkan penugasan DPL untuk {{ $app->group?->name ?? 'kelompok ini' }}? Surat Tugas & QR lama akan dicabut otomatis."
+                                                  class="mt-2 flex items-center gap-1.5">
+                                                @csrf
+                                                <select name="dpl_id" required
+                                                        class="h-8 text-[11px] rounded-lg px-2 bg-white border border-slate-200 text-slate-800 max-w-[180px] focus:border-indigo-500 focus:outline-none">
+                                                    @foreach($dplUsers as $dpl)
+                                                        <option value="{{ $dpl->id }}" @selected((int) $app->dpl_id === (int) $dpl->id)>{{ $dpl->name }}</option>
+                                                    @endforeach
+                                                </select>
+                                                <button type="submit"
+                                                        class="h-8 px-2.5 rounded-lg text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition whitespace-nowrap">
+                                                    Simpan
+                                                </button>
+                                            </form>
+                                        </details>
+                                    </div>
                                 </td>
                             </tr>
                         @endforeach

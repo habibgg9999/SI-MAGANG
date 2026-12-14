@@ -3,17 +3,21 @@
 namespace App\Http\Controllers;
 
 use App\Mail\MentorAccountCreatedMail;
+use App\Models\AdminAuditLog;
+use App\Models\AppNotification;
 use App\Models\Company;
+use App\Models\InitialStudentDocument;
 use App\Models\InternshipApplication;
 use App\Models\User;
 use App\Services\FileResponseService;
-use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -27,7 +31,7 @@ class LoaSubmissionController extends Controller
         $user = Auth::user();
 
         // Hanya ketua kelompok yang bisa akses
-        if ($application->group->leader_id !== $user->id) {
+        if ((int) $application->group?->leader_id !== (int) $user->id) {
             abort(403, 'Hanya ketua kelompok yang dapat mengunggah LOA.');
         }
 
@@ -59,11 +63,11 @@ class LoaSubmissionController extends Controller
     ): RedirectResponse {
         $user = Auth::user();
 
-        if ($application->group->leader_id !== $user->id) {
+        if ((int) $application->group?->leader_id !== (int) $user->id) {
             abort(403);
         }
 
-        if (!in_array($application->status, ['menunggu', 'diterima'])) {
+        if (!in_array($application->status, ['menunggu', 'diterima'], true)) {
             return back()->with('error', 'Status pengajuan saat ini tidak memungkinkan pengunggahan hasil instansi.');
         }
 
@@ -72,7 +76,8 @@ class LoaSubmissionController extends Controller
                 ->with('error', 'Hasil instansi (LoA / bukti penolakan) hanya dapat diunggah setelah Surat Permohonan Magang (CDC) diterbitkan.');
         }
 
-        $decision = $request->input('decision', 'diterima');
+        // Gunakan ?: agar parameter kosong (decision= -> null oleh ConvertEmptyStringsToNull) tetap dipaksa 'diterima'
+        $decision = $request->input('decision') ?: 'diterima';
 
         if ($application->status === 'diterima' && $decision === 'ditolak') {
             return back()->with('error', 'Pengajuan yang sudah berstatus Diterima tidak dapat diubah menjadi Ditolak. Gunakan fitur Permintaan Pembatalan di Dashboard dengan persetujuan Koordinator.');
@@ -111,47 +116,60 @@ class LoaSubmissionController extends Controller
             'mentor_email.required_with' => 'Email kantor mentor wajib diisi jika nama mentor diisi.',
         ]);
 
+        $newLoaPath = null;
+        $oldLoaPath = $application->loa_file;
         if ($request->hasFile('loa_file')) {
-            // Hapus file LOA/bukti lama jika diunggah ulang
-            if ($application->loa_file) {
-                Storage::disk('local')->delete($application->loa_file);
-                Storage::disk('public')->delete($application->loa_file);
-            }
-
-            $loaPath = FileResponseService::storePrivateFile(
+            $newLoaPath = FileResponseService::storePrivateFile(
                 $request->file('loa_file'),
                 "loa/{$application->id}",
                 ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx']
             );
-
-            $application->loa_file        = $loaPath;
-            $application->loa_uploaded_at = now();
         }
 
         if ($decision === 'ditolak') {
             $reason = $request->input('rejection_reason') ?: 'Ditolak oleh instansi tujuan (bukti penolakan telah diunggah mahasiswa).';
-            $application->save();
 
-            if ($application->status === 'menunggu') {
-                $submissionService->updateApplicationStatus(
-                    application: $application,
-                    targetStatus: 'ditolak',
-                    reason: $reason,
-                    actor: $user
-                );
+            try {
+                if ($application->status === 'menunggu') {
+                    $submissionService->updateApplicationStatus(
+                        application: $application,
+                        targetStatus: 'ditolak',
+                        reason: $reason,
+                        actor: $user
+                    );
+                    $application->refresh();
+                }
+            } catch (\Throwable $e) {
+                if ($newLoaPath) {
+                    FileResponseService::safeDelete($newLoaPath, ['local']);
+                }
+                return back()->with('error', $e->getMessage());
             }
 
-            // Reset surat TU/CDC lama milik ketua kelompok agar tidak terbawa ke instansi baru
-            $leaderDoc = \App\Models\InitialStudentDocument::where('user_id', $application->group->leader_id)->latest()->first();
+            if ($newLoaPath) {
+                if ($oldLoaPath) {
+                    FileResponseService::safeDelete($oldLoaPath);
+                }
+                $application->loa_file        = $newLoaPath;
+                $application->loa_uploaded_at = now();
+                $application->save();
+            }
+
+            // Reset surat TU/CDC dan proposal lama milik ketua kelompok agar instansi baru wajib proposal baru
+            $leaderDoc = InitialStudentDocument::where('user_id', $application->group->leader_id)->latest()->first();
             if ($leaderDoc) {
                 $leaderDoc->clearIssuedLetters();
+                if ($leaderDoc->proposal_file) {
+                    FileResponseService::safeDelete($leaderDoc->proposal_file);
+                    $leaderDoc->proposal_file = null;
+                }
                 $leaderDoc->application_id = null;
-                $leaderDoc->status = \App\Models\InitialStudentDocument::STATUS_DRAFT;
+                $leaderDoc->status = InitialStudentDocument::STATUS_DRAFT;
                 $leaderDoc->save();
             }
 
             User::where('role', 'koordinator')->pluck('id')->each(function ($coordId) use ($application) {
-                \App\Models\AppNotification::notifyUser(
+                AppNotification::notifyUser(
                     $coordId,
                     'Penolakan Instansi Diunggah',
                     "Kelompok {$application->group?->name} mengunggah bukti penolakan dari {$application->company?->name}.",
@@ -164,11 +182,19 @@ class LoaSubmissionController extends Controller
                 ->with('success', 'Bukti penolakan instansi berhasil diunggah. Anda sekarang dapat memilih instansi magang lain dan mengunggah proposal baru.');
         }
 
+        if ($newLoaPath) {
+            if ($oldLoaPath) {
+                FileResponseService::safeDelete($oldLoaPath);
+            }
+            $application->loa_file        = $newLoaPath;
+            $application->loa_uploaded_at = now();
+        }
+
         // Simpan data mentor sementara di notes dengan aman (tanpa bug backreference / non-greedy regex)
         if ($request->filled('mentor_name') && $request->filled('mentor_email')) {
             $mentorData = json_encode([
                 'name'    => trim((string) $request->mentor_name),
-                'email'   => trim((string) $request->mentor_email),
+                'email'   => mb_strtolower(trim((string) $request->mentor_email)),
                 'phone'   => $request->mentor_phone ? trim((string) $request->mentor_phone) : null,
                 'jabatan' => trim((string) ($request->mentor_jabatan ?: 'Mentor Lapangan')),
             ], JSON_UNESCAPED_UNICODE);
@@ -181,7 +207,7 @@ class LoaSubmissionController extends Controller
         $application->save();
 
         User::where('role', 'koordinator')->pluck('id')->each(function ($coordId) use ($application) {
-            \App\Models\AppNotification::notifyUser(
+            AppNotification::notifyUser(
                 $coordId,
                 'LOA Diterima Menunggu Persetujuan',
                 "Kelompok {$application->group?->name} mengunggah LOA penerimaan dari {$application->company?->name}.",
@@ -202,52 +228,53 @@ class LoaSubmissionController extends Controller
         InternshipApplication $application,
         \App\Services\ApplicationSubmissionService $submissionService
     ): RedirectResponse {
-        if (!in_array(Auth::user()->role, ['koordinator'])) {
+        if (Auth::user()->role !== 'koordinator') {
             abort(403);
         }
 
-        if (!in_array($application->status, ['menunggu', 'diterima'], true)) {
-            return back()->with('error', 'LOA hanya dapat disetujui untuk pengajuan berstatus Menunggu atau Diterima yang belum memiliki mentor.');
-        }
+        $lock = Cache::lock("loa_approve_lock_{$application->id}", 10);
 
-        if ($application->status === 'diterima' && $application->mentor_id !== null) {
-            return back()->with('error', 'LOA untuk pengajuan ini sudah disetujui dan Mentor Mitra sudah tertaut.');
-        }
+        return $lock->block(5, function () use ($application, $submissionService): RedirectResponse {
+            $application = InternshipApplication::with(['group.activeMembers', 'company'])->findOrFail($application->id);
 
-        if (!$application->loa_file) {
-            return back()->with('error', 'LOA belum diunggah mahasiswa.');
-        }
+            if (!in_array($application->status, ['menunggu', 'diterima'], true)) {
+                return back()->with('error', 'LOA hanya dapat disetujui untuk pengajuan berstatus Menunggu atau Diterima yang belum memiliki mentor.');
+            }
 
-        if ($application->status === 'menunggu' && !$this->hasApprovedCdcDocument($application)) {
-            return back()->with('error', 'LOA belum dapat disetujui sebelum Surat Permohonan Magang (CDC) untuk pengajuan ini diterbitkan.');
-        }
+            if (!$application->loa_file) {
+                return back()->with('error', 'LOA belum diunggah mahasiswa.');
+            }
 
-        // Parsing data mentor dari notes (opsional jika mahasiswa belum mendapat data mentor saat LOA)
-        $mentorData = $this->parseMentorData($application->notes);
+            $mentorData = $this->parseMentorData($application->notes);
 
-        // Cek konflik akun mentor terlebih dahulu sebelum mengubah status aplikasi menjadi 'diterima'
-        $mentor = null;
-        if ($mentorData) {
-            $mentor = User::where('email', $mentorData['email'])->first();
-            if ($mentor) {
-                if ($mentor->role !== 'mentor_mitra') {
-                    return back()->with('error', "Email {$mentor->email} sudah terdaftar dengan role '{$mentor->role}' dan tidak dapat dijadikan akun Mentor Mitra.");
-                }
-                if ($mentor->company_id !== null && (int) $mentor->company_id !== (int) $application->company_id) {
-                    return back()->with('error', "Akun Mentor Mitra dengan email {$mentor->email} sudah terikat pada instansi mitra lain dan tidak dapat ditimpa.");
+            if ($application->status === 'diterima' && ($application->mentor_id !== null || !$mentorData)) {
+                return back()->with('error', 'LOA untuk pengajuan ini sudah disetujui sebelumnya.');
+            }
+
+            if ($application->status === 'menunggu' && !$this->hasApprovedCdcDocument($application)) {
+                return back()->with('error', 'LOA belum dapat disetujui sebelum Surat Permohonan Magang (CDC) untuk pengajuan ini diterbitkan.');
+            }
+
+            $mentorEmail = $mentorData ? mb_strtolower(trim((string) $mentorData['email'])) : null;
+
+            // Pra-validasi konflik akun mentor sebelum mengubah status aplikasi menjadi 'diterima'
+            if ($mentorEmail) {
+                $existingMentor = User::whereRaw('LOWER(email) = ?', [$mentorEmail])->first();
+                if ($existingMentor) {
+                    if ($existingMentor->role !== 'mentor_mitra') {
+                        return back()->with('error', "Email {$existingMentor->email} sudah terdaftar dengan role '{$existingMentor->role}' dan tidak dapat dijadikan akun Mentor Mitra.");
+                    }
+                    if (!($existingMentor->is_active ?? true)) {
+                        return back()->with('error', "Akun Mentor Mitra dengan email {$existingMentor->email} sedang nonaktif.");
+                    }
+                    if ($existingMentor->company_id !== null && (int) $existingMentor->company_id !== (int) $application->company_id) {
+                        return back()->with('error', "Akun Mentor Mitra dengan email {$existingMentor->email} sudah terikat pada instansi mitra lain dan tidak dapat ditimpa.");
+                    }
                 }
             }
-        }
 
-        $createdRandomPassword = null;
-        try {
-            \Illuminate\Support\Facades\DB::transaction(function () use (
-                $application,
-                $submissionService,
-                $mentorData,
-                &$mentor,
-                &$createdRandomPassword
-            ) {
+            // 1. Jalankan transisi status (di luar DB::transaction agar tidak terjadi nested Cache::lock + DB::transaction)
+            try {
                 if ($application->status === 'menunggu') {
                     $submissionService->updateApplicationStatus(
                         application: $application,
@@ -257,76 +284,145 @@ class LoaSubmissionController extends Controller
                     );
                     $application->refresh();
                 }
+            } catch (\Throwable $e) {
+                return back()->with('error', $e->getMessage());
+            }
 
-                if ($mentorData) {
-                    $mentor = User::where('email', $mentorData['email'])->lockForUpdate()->first();
-                    if (!$mentor) {
-                        $createdRandomPassword = Str::password(16, true, true, false);
-                        $baseSlug = Str::slug($mentorData['name']) ?: 'mentor';
-                        do {
-                            $candidateUsername = $baseSlug . '_' . Str::lower(Str::random(5));
-                        } while (User::where('username', $candidateUsername)->exists());
+            // 2. Transaksi pembuatan/penautan mentor + pembersihan status permintaan batal dengan row-level lock
+            $mentor = null;
+            $createdRandomPassword = null;
+            $mentorConflictError = null;
 
-                        $mentor = new User([
-                            'name'       => $mentorData['name'],
-                            'email'      => $mentorData['email'],
-                            'phone'      => $mentorData['phone'] ?? null,
-                            'username'   => $candidateUsername,
-                            'jabatan'    => $mentorData['jabatan'] ?? 'Mentor Lapangan',
-                            'company_id' => $application->company_id,
-                            'password'   => Hash::make($createdRandomPassword),
-                        ]);
-                        $mentor->setRawRole('mentor_mitra');
-                        $mentor->save();
-                    } elseif ($mentor->company_id === null) {
-                        $mentor->company_id = $application->company_id;
-                        $mentor->save();
+            try {
+                DB::transaction(function () use (
+                    $application,
+                    $mentorData,
+                    $mentorEmail,
+                    &$mentor,
+                    &$createdRandomPassword,
+                    &$mentorConflictError
+                ): void {
+                    $lockedApp = InternshipApplication::where('id', $application->id)->lockForUpdate()->firstOrFail();
+
+                    // Bersihkan sisa permintaan batal yang menggantung saat LOA disetujui
+                    $lockedApp->cancel_requested_at = null;
+                    $lockedApp->cancel_reason = null;
+
+                    if ($mentorData && $mentorEmail) {
+                        $mentor = User::whereRaw('LOWER(email) = ?', [$mentorEmail])->lockForUpdate()->first();
+                        if ($mentor) {
+                            if ($mentor->role !== 'mentor_mitra') {
+                                $mentorConflictError = "Email {$mentor->email} sudah terdaftar dengan role '{$mentor->role}'.";
+                                return;
+                            }
+                            if (!($mentor->is_active ?? true)) {
+                                $mentorConflictError = "Akun Mentor Mitra {$mentor->email} sedang nonaktif.";
+                                return;
+                            }
+                            if ($mentor->company_id !== null && (int) $mentor->company_id !== (int) $lockedApp->company_id) {
+                                $mentorConflictError = "Akun Mentor Mitra {$mentor->email} sudah terikat pada instansi mitra lain.";
+                                return;
+                            }
+                            if ($mentor->company_id === null) {
+                                $mentor->company_id = $lockedApp->company_id;
+                                $mentor->save();
+                            }
+                        } else {
+                            $createdRandomPassword = Str::password(16, true, true, false);
+                            $baseSlug = Str::slug($mentorData['name']) ?: 'mentor';
+                            do {
+                                $candidateUsername = $baseSlug . '_' . Str::lower(Str::random(5));
+                            } while (User::where('username', $candidateUsername)->exists());
+
+                            $mentor = new User([
+                                'name'       => $mentorData['name'],
+                                'email'      => $mentorEmail,
+                                'phone'      => $mentorData['phone'] ?? null,
+                                'username'   => $candidateUsername,
+                                'jabatan'    => $mentorData['jabatan'] ?? 'Mentor Lapangan',
+                                'company_id' => $lockedApp->company_id,
+                                'password'   => Hash::make($createdRandomPassword),
+                            ]);
+                            $mentor->setRawRole('mentor_mitra');
+                            $mentor->save();
+                        }
+
+                        $lockedApp->mentor_id = $mentor->id;
                     }
 
-                    $application->mentor_id = $mentor->id;
-                    $application->save();
-                }
-            }, 5);
-        } catch (\Throwable $e) {
-            return back()->with('error', $e->getMessage());
-        }
+                    $lockedApp->save();
+                }, 5);
+            } catch (\Throwable $e) {
+                return back()->with('error', $e->getMessage());
+            }
 
-        if (!$mentorData) {
-            if ($application->group?->leader_id) {
-                \App\Models\AppNotification::notifyUser(
-                    $application->group->leader_id,
+            if ($mentorConflictError !== null) {
+                return back()->with('error', $mentorConflictError);
+            }
+
+            AdminAuditLog::record(
+                'application.loa_approved',
+                "Menyetujui LOA kelompok {$application->group?->name} di {$application->company?->name}.",
+                $application,
+                [
+                    'mentor_id'      => $mentor?->id,
+                    'mentor_created' => $createdRandomPassword !== null,
+                ]
+            );
+
+            $recipientIds = collect([$application->group?->leader_id]);
+            if ($application->group) {
+                $recipientIds = $recipientIds->merge($application->group->activeMembers()->pluck('user_id'));
+            }
+
+            if (!$mentorData || !$mentor) {
+                $recipientIds->filter()->unique()->each(function ($studentId) use ($application) {
+                    AppNotification::notifyUser(
+                        (int) $studentId,
+                        'LOA Disetujui Koordinator',
+                        "LOA magang kelompok Anda di {$application->company?->name} telah disetujui. Silakan lengkapi data mentor lapangan jika sudah tersedia.",
+                        'success',
+                        route('dashboard')
+                    );
+                });
+
+                return back()->with('success', 'LOA disetujui dan status pengajuan resmi DITERIMA. Data mentor belum diisi dan dapat dilengkapi menyusul.');
+            }
+
+            $mailSent = false;
+            if ($createdRandomPassword !== null) {
+                try {
+                    Mail::to($mentor->email)->send(new MentorAccountCreatedMail($mentor, $createdRandomPassword, $application));
+                    $mailSent = true;
+                } catch (\Throwable $e) {
+                    Log::warning("Mentor account created for {$mentor->email}, but welcome email failed to send: {$e->getMessage()}");
+                }
+            }
+
+            $recipientIds->filter()->unique()->each(function ($studentId) use ($application) {
+                AppNotification::notifyUser(
+                    (int) $studentId,
                     'LOA Disetujui Koordinator',
-                    "LOA magang kelompok Anda di {$application->company?->name} telah disetujui. Silakan lengkapi data mentor lapangan jika sudah tersedia.",
+                    "LOA magang kelompok Anda di {$application->company?->name} telah disetujui dan akun Mentor Mitra telah diaktifkan.",
                     'success',
                     route('dashboard')
                 );
+            });
+
+            if ($createdRandomPassword !== null && !$mailSent) {
+                return back()->with('warning',
+                    "LOA disetujui dan akun Mentor Mitra ({$mentor->name} / {$mentor->email}) dibuat, tetapi email kredensial gagal terkirim. Minta mentor menggunakan fitur Lupa Password atau reset akun di Manajemen Pengguna."
+                );
             }
 
-            return back()->with('success', 'LOA disetujui dan status pengajuan resmi DITERIMA. Data mentor belum diisi dan dapat dilengkapi menyusul.');
-        }
+            $loginNote = $createdRandomPassword !== null
+                ? "Informasi login dikirim ke {$mentor->email}."
+                : "Mentor menggunakan akun yang sudah terdaftar ({$mentor->email}).";
 
-        if ($createdRandomPassword !== null && $mentor) {
-            try {
-                Mail::to($mentor->email)->send(new MentorAccountCreatedMail($mentor, $createdRandomPassword, $application));
-            } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::warning("Mentor account created for {$mentor->email}, but welcome email failed to send: {$e->getMessage()}");
-            }
-        }
-
-        if ($application->group?->leader_id) {
-            \App\Models\AppNotification::notifyUser(
-                $application->group->leader_id,
-                'LOA Disetujui Koordinator',
-                "LOA magang kelompok Anda di {$application->company?->name} telah disetujui dan akun Mentor Mitra telah diaktifkan.",
-                'success',
-                route('dashboard')
+            return back()->with('success',
+                "LOA disetujui. Akun Mentor Mitra untuk {$mentor->name} berhasil dibuat/ditautkan. {$loginNote}"
             );
-        }
-
-        return back()->with('success',
-            "LOA disetujui. Akun Mentor Mitra untuk {$mentor->name} berhasil dibuat/ditautkan. "
-            . "Informasi login dikirim ke {$mentor->email}."
-        );
+        });
     }
 
     /**
@@ -349,8 +445,7 @@ class LoaSubmissionController extends Controller
             'rejection_note.min'      => 'Alasan penolakan LOA minimal 3 karakter.',
         ]);
 
-        Storage::disk('local')->delete($application->loa_file);
-        Storage::disk('public')->delete($application->loa_file);
+        FileResponseService::safeDelete($application->loa_file);
 
         $cleanNotes = $this->stripMentorDataTag($application->notes);
 
@@ -360,7 +455,7 @@ class LoaSubmissionController extends Controller
             'notes'           => $cleanNotes ?: null,
         ]);
 
-        \App\Models\AdminAuditLog::record(
+        AdminAuditLog::record(
             'application.loa_rejected',
             "Menolak berkas LOA kelompok {$application->group?->name} di {$application->company?->name}.",
             $application,
@@ -372,7 +467,7 @@ class LoaSubmissionController extends Controller
             $recipientIds = $recipientIds->merge($application->group->activeMembers()->pluck('user_id'));
         }
         $recipientIds->filter()->unique()->each(function ($recipientId) use ($application, $validated) {
-            \App\Models\AppNotification::notifyUser(
+            AppNotification::notifyUser(
                 (int) $recipientId,
                 'Berkas LOA Perlu Diunggah Ulang',
                 "Koordinator menolak berkas LOA untuk {$application->company?->name}. Alasan: {$validated['rejection_note']}. Silakan unggah ulang LOA yang valid.",
@@ -388,8 +483,18 @@ class LoaSubmissionController extends Controller
     {
         $user = Auth::user();
         $isMember = $application->group && $application->group->activeMembers()->where('user_id', $user->id)->exists();
-        $isAssigned = $application->dpl_id === $user->id || $application->mentor_id === $user->id;
-        $isStaff = in_array($user->role, ['koordinator', 'tu', 'kaprodi', 'cdc']);
+        $isAssigned = (int) $application->dpl_id === (int) $user->id || (int) $application->mentor_id === (int) $user->id;
+        $isStaff = in_array($user->role, ['koordinator', 'tu', 'kaprodi', 'cdc'], true);
+
+        if ($isStaff && $user->isKaprodi() && filled($user->prodi)) {
+            $application->loadMissing('group.activeUsers', 'group.leader');
+            $members = $application->group?->activeUsers ?? collect();
+            $matches = $members->contains(fn ($m) => User::matchesProdi($m->prodi, $user->prodi))
+                || User::matchesProdi($application->group?->leader?->prodi, $user->prodi);
+            if (!$matches) {
+                $isStaff = false;
+            }
+        }
 
         if (!$isMember && !$isAssigned && !$isStaff) {
             abort(403);

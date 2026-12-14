@@ -175,6 +175,7 @@ class AdminCoordinatorController extends Controller
                 'type'           => $lockedRequest->type ?? 'swasta',
                 'field'          => $lockedRequest->field,
                 'city'           => $lockedRequest->city,
+                'work_system'    => $lockedRequest->work_system ?? 'onsite',
                 'quota'          => $lockedRequest->quota_estimate ?? 2,
                 'contact_person' => $lockedRequest->pic_name ?: $lockedRequest->contact_person,
                 'contact_phone'  => $lockedRequest->pic_phone,
@@ -194,6 +195,12 @@ class AdminCoordinatorController extends Controller
             return back()->with('error', "Instansi dengan nama '{$companyRequest->name}' sudah terdaftar di katalog instansi.");
         }
 
+        \App\Models\AdminAuditLog::record(
+            'company_request.approved',
+            "Menyetujui usulan instansi '{$companyRequest->name}' dan memasukkannya ke katalog resmi.",
+            $companyRequest
+        );
+
         if ($companyRequest->requested_by) {
             \App\Models\AppNotification::notifyUser(
                 (int) $companyRequest->requested_by,
@@ -212,10 +219,6 @@ class AdminCoordinatorController extends Controller
      */
     public function rejectRequest(Request $request, CompanyRequest $companyRequest): RedirectResponse
     {
-        if ($companyRequest->status !== 'pending') {
-            return back()->with('error', 'Usulan instansi ini sudah pernah ditinjau sebelumnya.');
-        }
-
         $validated = $request->validate([
             'reject_reason' => ['required', 'string', 'min:3', 'max:500'],
         ], [
@@ -223,12 +226,32 @@ class AdminCoordinatorController extends Controller
             'reject_reason.min' => 'Alasan penolakan minimal 3 karakter.',
         ]);
 
-        $companyRequest->update([
-            'status' => 'rejected',
-            'reject_reason' => $validated['reject_reason'],
-            'reviewed_by' => Auth::id(),
-            'reviewed_at' => now(),
-        ]);
+        $rejected = DB::transaction(function () use ($companyRequest, $validated) {
+            $lockedRequest = CompanyRequest::where('id', $companyRequest->id)->lockForUpdate()->firstOrFail();
+            if ($lockedRequest->status !== 'pending') {
+                return false;
+            }
+
+            $lockedRequest->update([
+                'status'        => 'rejected',
+                'reject_reason' => $validated['reject_reason'],
+                'reviewed_by'   => Auth::id(),
+                'reviewed_at'   => now(),
+            ]);
+
+            return true;
+        }, 5);
+
+        if (!$rejected) {
+            return back()->with('error', 'Usulan instansi ini sudah pernah ditinjau sebelumnya.');
+        }
+
+        \App\Models\AdminAuditLog::record(
+            'company_request.rejected',
+            "Menolak usulan instansi '{$companyRequest->name}'.",
+            $companyRequest,
+            ['reason' => $validated['reject_reason']]
+        );
 
         if ($companyRequest->requested_by) {
             \App\Models\AppNotification::notifyUser(

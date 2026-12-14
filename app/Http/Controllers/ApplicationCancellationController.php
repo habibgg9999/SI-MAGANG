@@ -19,7 +19,7 @@ class ApplicationCancellationController extends Controller
     public function requestCancel(Request $request, InternshipApplication $application): RedirectResponse
     {
         $user = Auth::user();
-        if ($application->group?->leader_id !== $user->id) {
+        if ((int) $application->group?->leader_id !== (int) $user->id) {
             abort(403, 'Hanya ketua kelompok yang dapat mengajukan pembatalan magang.');
         }
 
@@ -125,13 +125,18 @@ class ApplicationCancellationController extends Controller
             }
         }
 
-        // Reset surat TU/CDC lama milik ketua kelompok agar tidak terbawa ke instansi baru
+        // Reset surat TU/CDC & proposal lama milik ketua kelompok agar instansi baru wajib proposal baru
         if ($application->group?->leader_id) {
             $leaderDoc = \App\Models\InitialStudentDocument::where('user_id', $application->group->leader_id)->latest()->first();
             if ($leaderDoc && ($leaderDoc->application_id === null || (int) $leaderDoc->application_id === (int) $application->id)) {
                 $leaderDoc->clearIssuedLetters();
+                if ($leaderDoc->proposal_file) {
+                    \App\Services\FileResponseService::safeDelete($leaderDoc->proposal_file);
+                    $leaderDoc->proposal_file = null;
+                }
                 $leaderDoc->application_id = null;
                 $leaderDoc->status = \App\Models\InitialStudentDocument::STATUS_DRAFT;
+                $leaderDoc->rejection_note = null;
                 $leaderDoc->save();
             }
         }

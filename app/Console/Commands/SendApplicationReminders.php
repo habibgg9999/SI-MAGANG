@@ -72,21 +72,22 @@ class SendApplicationReminders extends Command
 
             $daysWaiting = $app->applied_at ? (int) $app->applied_at->diffInDays(now()) : 14;
 
+            $outbox = null;
             try {
-                // Outbox Pattern (Pilar 5): Catat ke system_outbox secara transaksional
+                // Outbox Pattern (Pilar 5): Catat langsung berstatus 'processing' agar worker 5-menitan tidak ikut mengirim ganda
                 $outbox = \App\Models\SystemOutbox::record('send_application_reminder', [
                     'application_id' => $app->id,
-                    'email' => $leader->email,
-                    'group_name' => $group->name,
-                    'leader_name' => $leader->name,
-                ]);
+                    'email'          => $leader->email,
+                    'group_name'     => $group->name,
+                    'leader_name'    => $leader->name,
+                ], 'processing');
 
                 // Kirim email Mailable ke ketua kelompok
                 Mail::to($leader->email)->send(new ApplicationReminderMail($app));
 
-                // Tandai outbox sudah diproses agar worker simagang:process-outbox tidak mengirim email ganda
+                // Tandai outbox selesai
                 $outbox->update([
-                    'status' => 'processed',
+                    'status'       => 'processed',
                     'processed_at' => Carbon::now(),
                 ]);
 
@@ -107,6 +108,12 @@ class SendApplicationReminders extends Command
                     'Status' => 'Terkirim',
                 ];
             } catch (\Throwable $e) {
+                if ($outbox) {
+                    $outbox->update([
+                        'status'        => 'pending',
+                        'error_message' => $e->getMessage(),
+                    ]);
+                }
                 $failedCount++;
                 $this->error("Gagal mengirim email ke {$leader->email}: {$e->getMessage()}");
                 Log::error("Gagal mengirim pengingat magang untuk Aplikasi #{$app->id}: " . $e->getMessage());

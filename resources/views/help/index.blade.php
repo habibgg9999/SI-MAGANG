@@ -17,12 +17,12 @@
                 Alur resmi pelaksanaan magang, ketentuan akademik, dan panduan penggunaan portal untuk setiap peran.
             </p>
         </div>
-        <a href="{{ route('dashboard') }}"
+        <a href="{{ auth()->check() ? route('dashboard') : route('home') }}"
            class="inline-flex items-center gap-1.5 px-3.5 h-10 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors whitespace-nowrap shrink-0">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18"/>
             </svg>
-            <span>Kembali ke Ringkasan</span>
+            <span>{{ auth()->check() ? 'Kembali ke Ringkasan' : 'Kembali ke Radar Kuota' }}</span>
         </a>
     </div>
 
@@ -102,7 +102,7 @@
             </div>
             <ul class="text-xs text-slate-600 space-y-2 list-disc pl-4 leading-relaxed">
                 <li><strong class="text-slate-800">Pembimbing Lapangan (Mentor Industri)</strong>: Konfirmasi logbook harian mahasiswa (atau gunakan <em>Konfirmasi Semua</em>), tinjau laporan akhir, dan berikan nilai kinerja lapangan.</li>
-                <li><strong class="text-slate-800">Dosen Pembimbing Lapangan (DPL)</strong>: Unduh Surat Tugas DPL, tinjau Laporan Akhir mahasiswa, dan input nilai bimbingan &amp; sidang secara independen.</li>
+                <li><strong class="text-slate-800">Dosen Pembimbing Lapangan (DPL)</strong>: Pantau kehadiran harian bulanan &amp; kelola sesi Bimbingan DPL mahasiswa, tinjau Laporan Akhir individu, serta input nilai bimbingan &amp; sidang secara independen.</li>
                 <li>Nilai yang sudah disimpan terkunci otomatis untuk menjaga integritas penilaian akademik.</li>
             </ul>
         </div>

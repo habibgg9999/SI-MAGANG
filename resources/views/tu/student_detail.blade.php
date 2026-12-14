@@ -24,9 +24,20 @@
         {{-- Profil Card --}}
         <div class="min-w-0 bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] p-6">
             <div class="flex flex-col items-center text-center min-w-0">
-                <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl font-bold mb-3 shadow-xs shrink-0">
-                    {{ strtoupper(substr($user->name, 0, 1)) }}
-                </div>
+                @if($user->avatar && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->avatar))
+                    <a href="{{ asset('storage/' . $user->avatar) }}" target="_blank" rel="noopener noreferrer"
+                       data-lightbox-src="{{ asset('storage/' . $user->avatar) }}"
+                       data-lightbox-title="Foto Profil — {{ $user->name }}"
+                       title="Klik untuk memperbesar foto profil"
+                       class="block mb-3 rounded-2xl focus:outline-none focus:ring-4 focus:ring-indigo-500/20">
+                        <img src="{{ asset('storage/' . $user->avatar) }}" alt="{{ $user->name }}"
+                             class="w-16 h-16 rounded-2xl object-cover ring-1 ring-slate-200 hover:ring-indigo-400 shadow-xs transition">
+                    </a>
+                @else
+                    <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center text-2xl font-bold mb-3 shadow-xs shrink-0">
+                        {{ strtoupper(substr($user->name, 0, 1)) }}
+                    </div>
+                @endif
                 <h2 class="text-base font-semibold tracking-normal text-slate-900 break-words max-w-full">{{ $user->name }}</h2>
                 <p class="text-xs text-slate-500 mt-0.5 break-all max-w-full">{{ $user->email }}</p>
 
@@ -108,25 +119,55 @@
 
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2">
                     @foreach([
-                        ['label' => 'KRS', 'value' => $doc->krs_file],
-                        ['label' => 'CV', 'value' => $doc->cv_file],
-                        ['label' => 'Proposal', 'value' => $doc->proposal_file],
-                        ['label' => 'Bukti UKT', 'value' => $doc->ukt_proof_file],
+                        ['field' => 'krs_file', 'label' => 'KRS', 'value' => $doc->krs_file],
+                        ['field' => 'cv_file', 'label' => 'CV', 'value' => $doc->cv_file],
+                        ['field' => 'proposal_file', 'label' => 'Proposal', 'value' => $doc->proposal_file],
+                        ['field' => 'ukt_proof_file', 'label' => 'Bukti UKT', 'value' => $doc->ukt_proof_file],
                     ] as $berkas)
-                        <div class="flex items-center gap-2 p-2.5 rounded-xl border text-xs font-medium {{ $berkas['value'] ? 'bg-emerald-50/70 border-emerald-200/70 text-emerald-700' : 'bg-rose-50/70 border-rose-200/70 text-rose-700' }}">
-                            @if($berkas['value'])
-                                <svg class="w-4 h-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                            @else
+                        @if($berkas['value'])
+                            <a href="{{ route('documents.file.download', [$doc, $berkas['field']]) }}" target="_blank" rel="noopener noreferrer"
+                               class="flex items-center justify-between gap-2 p-2.5 rounded-xl border text-xs font-semibold bg-emerald-50/70 border-emerald-200/70 text-emerald-800 hover:bg-emerald-100/80 hover:border-emerald-300 transition-colors">
+                                <span class="inline-flex items-center gap-1.5 min-w-0">
+                                    <svg class="w-4 h-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                    <span class="truncate">{{ $berkas['label'] }}</span>
+                                </span>
+                                <span class="text-[11px] text-indigo-700 shrink-0">Lihat &nearr;</span>
+                            </a>
+                        @else
+                            <div class="flex items-center gap-2 p-2.5 rounded-xl border text-xs font-medium bg-rose-50/70 border-rose-200/70 text-rose-700">
                                 <svg class="w-4 h-4 shrink-0 text-rose-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M9.75 9.75l4.5 4.5m0-4.5l-4.5 4.5M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                 </svg>
-                            @endif
-                            <span>{{ $berkas['label'] }}</span>
-                        </div>
+                                <span>{{ $berkas['label'] }}</span>
+                            </div>
+                        @endif
                     @endforeach
                 </div>
+
+                @if(($doc->tu_letter_issued_at && $doc->tu_letter_path) || ($doc->status === 'approved_cdc' && $doc->introduction_letter_path) || ($latestApplication && $latestApplication->loa_file))
+                    <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100">
+                        @if($doc->tu_letter_issued_at && $doc->tu_letter_path)
+                            <a href="{{ route('tu.documents.download-cdc-letter', $doc) }}" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition">
+                                Lihat Surat Pengantar TU (PDF) &nearr;
+                            </a>
+                        @endif
+                        @if($doc->status === 'approved_cdc' && $doc->introduction_letter_path)
+                            <a href="{{ route('documents.letter.download', $doc) }}" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition">
+                                Lihat Surat Permohonan CDC (PDF) &nearr;
+                            </a>
+                        @endif
+                        @if($latestApplication && $latestApplication->loa_file)
+                            <a href="{{ route('applications.loa.download', $latestApplication) }}" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-sky-700 bg-sky-50 hover:bg-sky-100 border border-sky-200/80 transition">
+                                Lihat LoA Mitra &nearr;
+                            </a>
+                        @endif
+                    </div>
+                @endif
             @else
                 <div class="py-8 text-center text-slate-400 space-y-1.5">
                     <p class="font-medium text-sm text-slate-600">Belum ada dokumen yang diunggah.</p>

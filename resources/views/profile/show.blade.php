@@ -24,8 +24,14 @@
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-6 border-b border-slate-100">
             <div class="flex items-center gap-4 min-w-0">
                 @if($user->avatar && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->avatar))
-                    <img src="{{ asset('storage/' . $user->avatar) }}" alt="{{ $user->name }}"
-                         class="w-16 h-16 rounded-2xl object-cover ring-1 ring-slate-200 shadow-xs shrink-0">
+                    <a href="{{ asset('storage/' . $user->avatar) }}" target="_blank" rel="noopener noreferrer"
+                       data-lightbox-src="{{ asset('storage/' . $user->avatar) }}"
+                       data-lightbox-title="Foto Profil — {{ $user->name }}"
+                       title="Klik untuk memperbesar foto profil"
+                       class="shrink-0 group block rounded-2xl focus:outline-none focus:ring-4 focus:ring-indigo-500/20">
+                        <img src="{{ asset('storage/' . $user->avatar) }}" alt="{{ $user->name }}"
+                             class="w-16 h-16 rounded-2xl object-cover ring-1 ring-slate-200 group-hover:ring-indigo-400 shadow-xs transition-all">
+                    </a>
                 @else
                     <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-2xl shadow-xs ring-1 ring-indigo-600/20 shrink-0">
                         {{ strtoupper(substr($user->name, 0, 1)) }}
@@ -166,8 +172,14 @@
             {{-- Upload & Preview Foto Profil --}}
             <div class="flex flex-col sm:flex-row sm:items-center gap-4 p-4 rounded-xl bg-slate-50/70 border border-slate-200/80">
                 @if($user->avatar && \Illuminate\Support\Facades\Storage::disk('public')->exists($user->avatar))
-                    <img src="{{ asset('storage/' . $user->avatar) }}" alt="Foto Profil {{ $user->name }}"
-                         class="w-16 h-16 rounded-2xl object-cover ring-1 ring-slate-200 shrink-0">
+                    <a href="{{ asset('storage/' . $user->avatar) }}" target="_blank" rel="noopener noreferrer"
+                       data-lightbox-src="{{ asset('storage/' . $user->avatar) }}"
+                       data-lightbox-title="Foto Profil — {{ $user->name }}"
+                       title="Klik untuk memperbesar foto profil"
+                       class="shrink-0 group block rounded-2xl focus:outline-none focus:ring-4 focus:ring-indigo-500/20">
+                        <img src="{{ asset('storage/' . $user->avatar) }}" alt="Foto Profil {{ $user->name }}"
+                             class="w-16 h-16 rounded-2xl object-cover ring-1 ring-slate-200 group-hover:ring-indigo-400 transition-all">
+                    </a>
                 @else
                     <div class="w-16 h-16 rounded-2xl bg-indigo-600 text-white flex items-center justify-center font-bold text-xl shrink-0">
                         {{ strtoupper(substr($user->name, 0, 1)) }}
@@ -223,14 +235,25 @@
             </div>
 
             @if($user->isMahasiswa())
+                @php
+                    $isCohortLocked = isset($myGroup) && $myGroup !== null;
+                    $isProdiLocked = $isCohortLocked && filled($user->prodi);
+                    $isAngkatanLocked = $isCohortLocked && filled($user->angkatan);
+                    $isSemesterLocked = $user->semester !== null;
+                    $maxAngkatanYear = max(2026, (int) now()->year);
+                @endphp
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {{-- Prodi --}}
                     <div class="space-y-1.5">
                         <label for="prodi" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                             Program Studi <span class="text-rose-500">*</span>
                         </label>
-                        <select id="prodi" name="prodi"
-                                class="w-full text-sm bg-slate-50/70 focus:bg-white text-slate-900 rounded-xl px-4 py-2.5 border @error('prodi') border-rose-300 @else border-slate-200 @enderror focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
+                        @if($isProdiLocked)
+                            <input type="hidden" name="prodi" value="{{ $user->prodi }}">
+                        @endif
+                        <select id="prodi" name="prodi" @disabled($isProdiLocked)
+                                class="w-full text-sm {{ $isProdiLocked ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50/70 focus:bg-white text-slate-900' }} rounded-xl px-4 py-2.5 border @error('prodi') border-rose-300 @else border-slate-200 @enderror focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
+                            <option value="">-- Pilih Program Studi --</option>
                             @php
                                 $prodiOptions = ['Sarjana Terapan Teknik Informatika','Sarjana Terapan Teknologi Rekayasa Komputer Jaringan','Sarjana Terapan Teknologi Rekayasa Multimedia','Sarjana Terapan Teknologi Rekayasa Perangkat Lunak','Teknik Informatika','Sistem Informasi','Sains Data','Ilmu Komputer','Teknik Komputer','Rekayasa Perangkat Lunak','Teknologi Informasi','Teknik Elektro','Teknik Mesin','Matematika','Statistika','Manajemen Bisnis'];
                                 if ($user->prodi && !in_array($user->prodi, $prodiOptions, true)) {
@@ -241,6 +264,9 @@
                                 <option value="{{ $p }}" {{ old('prodi', $user->prodi) === $p ? 'selected' : '' }}>{{ $p }}</option>
                             @endforeach
                         </select>
+                        @if($isProdiLocked)
+                            <p class="text-[11px] text-slate-500">Program Studi terkunci selama Anda tergabung dalam kelompok aktif.</p>
+                        @endif
                         @error('prodi')
                             <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
                         @enderror
@@ -251,12 +277,19 @@
                         <label for="angkatan" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                             Tahun Angkatan <span class="text-rose-500">*</span>
                         </label>
-                        <select id="angkatan" name="angkatan"
-                                class="w-full text-sm tabular-nums bg-slate-50/70 focus:bg-white text-slate-900 rounded-xl px-4 py-2.5 border @error('angkatan') border-rose-300 @else border-slate-200 @enderror focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
-                            @for($y = 2026; $y >= 2018; $y--)
-                                <option value="{{ $y }}" {{ old('angkatan', $user->angkatan) == $y ? 'selected' : '' }}>{{ $y }}</option>
+                        @if($isAngkatanLocked)
+                            <input type="hidden" name="angkatan" value="{{ $user->angkatan }}">
+                        @endif
+                        <select id="angkatan" name="angkatan" @disabled($isAngkatanLocked)
+                                class="w-full text-sm tabular-nums {{ $isAngkatanLocked ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-slate-50/70 focus:bg-white text-slate-900' }} rounded-xl px-4 py-2.5 border @error('angkatan') border-rose-300 @else border-slate-200 @enderror focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
+                            <option value="">-- Pilih Angkatan --</option>
+                            @for($y = $maxAngkatanYear; $y >= 2018; $y--)
+                                <option value="{{ $y }}" {{ (string) old('angkatan', $user->angkatan) === (string) $y ? 'selected' : '' }}>{{ $y }}</option>
                             @endfor
                         </select>
+                        @if($isAngkatanLocked)
+                            <p class="text-[11px] text-slate-500">Tahun Angkatan terkunci selama Anda tergabung dalam kelompok aktif.</p>
+                        @endif
                         @error('angkatan')
                             <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
                         @enderror
@@ -273,13 +306,19 @@
                     </div>
                     <div class="space-y-1.5">
                         <label for="semester" class="block text-xs font-medium text-slate-700">Semester Berjalan</label>
-                        <select id="semester" name="semester"
-                                class="w-full text-sm tabular-nums bg-white text-slate-900 rounded-xl px-3.5 py-2.5 border @error('semester') border-rose-300 @else border-slate-200 @enderror focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
+                        @if($isSemesterLocked)
+                            <input type="hidden" name="semester" value="{{ $user->semester }}">
+                        @endif
+                        <select id="semester" name="semester" @disabled($isSemesterLocked)
+                                class="w-full text-sm tabular-nums {{ $isSemesterLocked ? 'bg-slate-100 text-slate-500 cursor-not-allowed' : 'bg-white text-slate-900' }} rounded-xl px-3.5 py-2.5 border @error('semester') border-rose-300 @else border-slate-200 @enderror focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
                             <option value="">-- Pilih --</option>
                             @for($s = 1; $s <= 14; $s++)
-                                <option value="{{ $s }}" {{ old('semester', $user->semester) == $s ? 'selected' : '' }}>Semester {{ $s }}</option>
+                                <option value="{{ $s }}" {{ (string) old('semester', $user->semester) === (string) $s ? 'selected' : '' }}>Semester {{ $s }}</option>
                             @endfor
                         </select>
+                        @if($isSemesterLocked)
+                            <p class="text-[11px] text-slate-500">Data semester resmi diverifikasi sistem; hubungi Koordinator jika perlu penyesuaian.</p>
+                        @endif
                         @error('semester')
                             <p class="text-xs text-rose-600 mt-1">{{ $message }}</p>
                         @enderror

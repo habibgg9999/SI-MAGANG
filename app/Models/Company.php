@@ -19,6 +19,7 @@ class Company extends Model
         'type',
         'field',
         'city',
+        'work_system',
         'quota',
         'occupied_slots',
         'contact_person',
@@ -31,9 +32,10 @@ class Company extends Model
     protected function casts(): array
     {
         return [
-            'quota' => 'integer',
-            'is_active' => 'boolean',
-            'is_approved' => 'boolean',
+            'quota'          => 'integer',
+            'occupied_slots' => 'integer',
+            'is_active'      => 'boolean',
+            'is_approved'    => 'boolean',
         ];
     }
 

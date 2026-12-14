@@ -107,11 +107,27 @@ class InternshipApplication extends Model
     }
 
     /**
-     * Laporan akhir magang terkait pengajuan ini.
+     * Semua sesi bimbingan DPL terkait pengajuan ini.
+     */
+    public function consultations(): HasMany
+    {
+        return $this->hasMany(DplConsultation::class, 'application_id');
+    }
+
+    /**
+     * Semua laporan akhir individu mahasiswa terkait pengajuan ini.
+     */
+    public function reports(): HasMany
+    {
+        return $this->hasMany(InternshipReport::class, 'application_id');
+    }
+
+    /**
+     * Laporan akhir terbaru terkait pengajuan ini (kompatibilitas relasi tunggal).
      */
     public function report(): HasOne
     {
-        return $this->hasOne(InternshipReport::class, 'application_id');
+        return $this->hasOne(InternshipReport::class, 'application_id')->latestOfMany();
     }
 
     /**

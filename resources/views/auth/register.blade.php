@@ -155,7 +155,7 @@
                             Kata Sandi <span class="text-rose-500">*</span>
                         </label>
                         <div class="relative">
-                            <input type="password" id="password_mhs" name="password" required placeholder="Minimal 6 karakter"
+                            <input type="password" id="password_mhs" name="password" required minlength="8" placeholder="Minimal 8 karakter"
                                    class="w-full text-sm bg-slate-50/70 focus:bg-white text-slate-900 rounded-xl pl-4 pr-11 py-2.5 border @error('password') border-rose-300 @else border-slate-200 @enderror focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all placeholder:text-slate-400">
                             <button type="button" onclick="const i = document.getElementById('password_mhs'); i.type = i.type === 'password' ? 'text' : 'password';"
                                     class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600" title="Lihat/Sembunyikan Kata Sandi">

@@ -4,11 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\DocumentVerification;
 use App\Models\InternshipEvaluation;
+use App\Models\User;
 use App\Services\QrCodeService;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class StudentEvaluationController extends Controller
@@ -27,8 +26,12 @@ class StudentEvaluationController extends Controller
     public function downloadTranscript(InternshipEvaluation $evaluation): mixed
     {
         $user = Auth::user();
-        if ($evaluation->student_id !== $user->id && !in_array($user->role, ['koordinator', 'kaprodi', 'tu'])) {
+        if ((int) $evaluation->student_id !== (int) $user->id && !in_array($user->role, ['koordinator', 'kaprodi', 'tu'], true)) {
             abort(403);
+        }
+
+        if ($user->isKaprodi() && filled($user->prodi) && !User::matchesProdi($evaluation->student?->prodi, $user->prodi)) {
+            abort(403, 'Anda hanya dapat mengunduh transkrip mahasiswa dari Program Studi Anda.');
         }
 
         if (!$evaluation->isFullyEvaluated()) {
@@ -36,36 +39,48 @@ class StudentEvaluationController extends Controller
         }
 
         $student = $evaluation->student;
-        $verifyCode = Str::upper(Str::random(12));
+        $verifyCode = "SKM-EVAL-{$evaluation->id}";
         $verifyUrl  = url("/verify-letter/{$verifyCode}");
         $qrCode     = QrCodeService::svgBase64($verifyUrl, 90);
+
+        $coordinator = $user->isKoordinator()
+            ? $user
+            : User::where('role', 'koordinator')->where('is_active', true)->orderBy('id')->first();
+        $signatoryName  = $coordinator?->name ?? 'Koordinator Magang';
+        $signatoryNip   = $coordinator?->nip ?? null;
+        $signatoryTitle = $coordinator?->jabatan ?: 'Koordinator Program Magang';
 
         DocumentVerification::updateOrCreate(
             ['verification_code' => $verifyCode],
             [
                 'document_type'   => 'transkrip_magang',
                 'document_title'  => 'Surat Keterangan & Transkrip Nilai Magang',
-                'document_number' => 'SKM/' . now()->format('Ymd') . '/' . ($student->nim ?? $student->id),
+                'document_number' => 'SKM/' . now()->format('Y') . '/' . str_pad((string) $evaluation->id, 4, '0', STR_PAD_LEFT) . '/' . (preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($student->nim ?? $student->id)) ?: $student->id),
                 'user_id'         => $student->id,
                 'student_name'    => $student->name,
                 'student_nim'     => $student->nim ?? '-',
                 'student_prodi'   => $student->prodi ?? 'Teknik Informatika',
                 'company_name'    => $evaluation->application?->company?->name ?? 'Mitra Program Magang',
-                'signatory_name'  => 'Koordinator Magang',
-                'signatory_title' => 'Koordinator Program Magang',
+                'signatory_name'  => $signatoryName,
+                'signatory_nip'   => $signatoryNip,
+                'signatory_title' => $signatoryTitle,
                 'issued_at'       => now(),
                 'metadata'        => ['evaluation_id' => $evaluation->id],
             ]
         );
 
         $pdf = Pdf::loadView('pdf.student_transcript', [
-            'evaluation' => $evaluation->load(['student', 'application.company', 'application.dpl', 'application.mentor']),
-            'verifyCode' => $verifyCode,
-            'verifyUrl'  => $verifyUrl,
-            'qrCode'     => $qrCode,
+            'evaluation'     => $evaluation->load(['student', 'application.company', 'application.dpl', 'application.mentor']),
+            'verifyCode'     => $verifyCode,
+            'verifyUrl'      => $verifyUrl,
+            'qrCode'         => $qrCode,
+            'signatoryName'  => $signatoryName,
+            'signatoryNip'   => $signatoryNip,
+            'signatoryTitle' => $signatoryTitle,
         ])->setPaper('a4', 'portrait');
 
-        $filename = 'transkrip-magang-' . ($student->nim ?? $student->id) . '.pdf';
+        $safeNim  = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($student->nim ?? $student->id)) ?: (string) $student->id;
+        $filename = "transkrip-magang-{$safeNim}.pdf";
         return response($pdf->output(), 200, [
             'Content-Type'        => 'application/pdf',
             'Content-Disposition' => "attachment; filename=\"{$filename}\"",

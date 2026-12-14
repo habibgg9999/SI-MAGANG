@@ -9,21 +9,28 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div class="min-w-0">
             <span class="text-[11px] font-semibold uppercase tracking-wider text-indigo-600">
-                Tahap Akhir Magang
+                Tahap Akhir Magang &bull; Kewajiban Individu
             </span>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug mt-1">
                 Laporan Akhir &amp; Pendaftaran Sidang
             </h1>
             <p class="text-sm text-slate-600 leading-relaxed max-w-2xl mt-1">
-                Unggah naskah laporan akhir, pantau persetujuan Pembimbing Lapangan (Mentor Industri) &amp; Dosen Pembimbing Lapangan (DPL), serta ajukan jadwal ujian sidang.
+                Setiap mahasiswa wajib mengunggah naskah laporan akhir magang masing-masing secara individu, memantau persetujuan Mentor Industri &amp; Dosen Pembimbing Lapangan (DPL), serta mengajukan jadwal ujian sidang.
             </p>
         </div>
 
         @if($application)
-            <div class="min-w-0 max-w-full sm:max-w-md shrink-0">
+            <div class="min-w-0 max-w-full sm:max-w-md shrink-0 flex flex-col sm:items-end gap-1.5">
                 <span class="inline-flex items-center gap-2 max-w-full px-3.5 py-2 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-600/20">
                     <span class="w-1.5 h-1.5 rounded-full bg-indigo-600 shrink-0"></span>
                     <span class="truncate">Instansi: {{ $application->company?->name ?? 'Mitra Magang' }}</span>
+                </span>
+                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-medium bg-slate-100 text-slate-700">
+                    <span>Mahasiswa: <strong class="font-semibold text-slate-900">{{ $user->name }}</strong></span>
+                    @if($user->nim)
+                        <span class="text-slate-400">&bull;</span>
+                        <span class="font-mono tabular-nums">{{ $user->nim }}</span>
+                    @endif
                 </span>
             </div>
         @endif
@@ -98,6 +105,15 @@
                     <p class="font-bold text-sm text-slate-900">{{ $application->dpl?->name ?? 'Menunggu Plotting' }}</p>
                     <p class="text-xs text-slate-500">Dosen Pembimbing Lapangan</p>
                 </div>
+                <div class="pt-0.5">
+                    <a href="{{ route('consultations.index') }}"
+                       class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 hover:text-indigo-700 transition">
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                        </svg>
+                        <span>Buka Bimbingan &amp; Kartu Kendali DPL</span>
+                    </a>
+                </div>
                 @if($report?->dpl_feedback)
                     <div class="p-3 rounded-xl text-xs bg-slate-50/70 text-slate-700 border border-slate-200/70">
                         <strong class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-0.5">Catatan DPL:</strong>
@@ -167,8 +183,8 @@
                     </svg>
                 </div>
                 <div>
-                    <h3 class="font-semibold text-base text-slate-900 tracking-normal">Formulir Laporan Akhir Magang</h3>
-                    <p class="text-xs text-slate-500">Pastikan naskah laporan sesuai format baku template program studi.</p>
+                    <h3 class="font-semibold text-base text-slate-900 tracking-normal">Formulir Laporan Akhir Individu — {{ $user->name }}</h3>
+                    <p class="text-xs text-slate-500">Naskah ini tersimpan khusus atas nama Anda ({{ $user->nim ?? 'Mahasiswa' }}) dan tidak menimpa laporan anggota kelompok lain.</p>
                 </div>
             </div>
 
@@ -181,15 +197,22 @@
                     <p class="text-slate-600 leading-relaxed">
                         Laporan akhir telah masuk tahap pendaftaran/pelaksanaan sidang sehingga tidak dapat diubah lagi.
                     </p>
-                    <div class="pt-1 space-y-1">
+                    <div class="pt-1 space-y-2">
                         <p class="text-slate-800"><span class="text-slate-500">Judul:</span> <strong class="font-semibold">{{ $report->title }}</strong></p>
-                        @if($report->report_file)
-                            <p>
-                                <a href="{{ route('reports.download', $report) }}" target="_blank" class="font-semibold text-indigo-600 hover:text-indigo-700 underline">
+                        <div class="flex flex-wrap items-center gap-2 pt-1">
+                            @if($report->report_file)
+                                <a href="{{ route('reports.download', $report) }}" target="_blank" rel="noopener noreferrer"
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold transition">
                                     Unduh Naskah Laporan Tersimpan
                                 </a>
-                            </p>
-                        @endif
+                            @endif
+                            @if($report->repo_url && preg_match('#^https?://#i', (string) $report->repo_url))
+                                <a href="{{ $report->repo_url }}" target="_blank" rel="noopener noreferrer"
+                                   class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 font-semibold transition">
+                                    Repositori &nearr;
+                                </a>
+                            @endif
+                        </div>
                     </div>
                 </div>
             @else
@@ -227,30 +250,16 @@
                     @enderror
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div class="space-y-1.5">
-                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                            Tautan Repository Kode <span class="text-slate-400 font-normal normal-case">(opsional)</span>
-                        </label>
-                        <input type="url" name="repo_url" value="{{ old('repo_url', $report?->repo_url) }}"
-                               placeholder="https://github.com/username/project"
-                               class="w-full text-sm rounded-xl px-4 py-2.5 bg-slate-50/70 focus:bg-white border border-slate-200 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
-                        @error('repo_url')
-                            <p class="text-xs text-rose-600 font-medium">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <div class="space-y-1.5">
-                        <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
-                            Tautan Demo / Video Presentasi <span class="text-slate-400 font-normal normal-case">(opsional)</span>
-                        </label>
-                        <input type="url" name="demo_url" value="{{ old('demo_url', $report?->demo_url) }}"
-                               placeholder="https://youtube.com/watch?v=... atau https://demo-app.com"
-                               class="w-full text-sm rounded-xl px-4 py-2.5 bg-slate-50/70 focus:bg-white border border-slate-200 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
-                        @error('demo_url')
-                            <p class="text-xs text-rose-600 font-medium">{{ $message }}</p>
-                        @enderror
-                    </div>
+                <div class="space-y-1.5">
+                    <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
+                        Tautan Repository Kode <span class="text-slate-400 font-normal normal-case">(opsional)</span>
+                    </label>
+                    <input type="url" name="repo_url" value="{{ old('repo_url', $report?->repo_url) }}"
+                           placeholder="https://github.com/username/project"
+                           class="w-full text-sm rounded-xl px-4 py-2.5 bg-slate-50/70 focus:bg-white border border-slate-200 text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
+                    @error('repo_url')
+                        <p class="text-xs text-rose-600 font-medium">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="pt-4 border-t border-slate-100 flex justify-end">
@@ -262,6 +271,59 @@
             </form>
             @endif
         </div>
+
+        {{-- Ringkasan Status Laporan Individu Anggota Kelompok --}}
+        @if(($groupMembers ?? collect())->count() > 1)
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] overflow-hidden">
+                <div class="px-6 py-4 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-3">
+                    <div class="min-w-0">
+                        <h3 class="font-semibold text-sm text-slate-900">Progres Laporan Akhir Anggota Kelompok ({{ $group?->name }})</h3>
+                        <p class="text-xs text-slate-500">Setiap anggota wajib mengunggah dan menyelesaikan sidang laporan akhir masing-masing.</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-xs font-semibold font-sans tabular-nums bg-indigo-50 text-indigo-700">
+                        {{ ($groupReports ?? collect())->count() }}/{{ $groupMembers->count() }} Mengunggah
+                    </span>
+                </div>
+                <div class="divide-y divide-slate-100">
+                    @foreach($groupMembers as $member)
+                        @php
+                            $mRep = ($groupReports ?? collect())->get($member->id);
+                            $isMe = (int) $member->id === (int) $user->id;
+                        @endphp
+                        <div class="px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs {{ $isMe ? 'bg-indigo-50/30' : '' }}">
+                            <div class="min-w-0 space-y-0.5">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="font-semibold text-slate-900">{{ $member->name }}</span>
+                                    @if($member->nim)
+                                        <span class="font-mono tabular-nums text-slate-500">({{ $member->nim }})</span>
+                                    @endif
+                                    @if($isMe)
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-700">Anda</span>
+                                    @endif
+                                </div>
+                                <p class="text-slate-500 truncate">
+                                    {{ $mRep?->title ?? 'Belum mengunggah laporan akhir individu' }}
+                                </p>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                                @if($mRep)
+                                    <span class="px-2.5 py-0.5 rounded-full font-medium {{ $mRep->mentor_approval_status === 'approved' ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20' : ($mRep->mentor_approval_status === 'revision' ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20' : 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20') }}">
+                                        Mentor: {{ $mRep->mentor_approval_status === 'approved' ? 'Disetujui' : ($mRep->mentor_approval_status === 'revision' ? 'Revisi' : 'Menunggu') }}
+                                    </span>
+                                    <span class="px-2.5 py-0.5 rounded-full font-medium {{ $mRep->dpl_approval_status === 'approved' ? 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20' : ($mRep->dpl_approval_status === 'revision' ? 'bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-600/20' : 'bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-600/20') }}">
+                                        DPL: {{ $mRep->dpl_approval_status === 'approved' ? 'Disetujui' : ($mRep->dpl_approval_status === 'revision' ? 'Revisi' : 'Menunggu') }}
+                                    </span>
+                                @else
+                                    <span class="px-2.5 py-0.5 rounded-full font-medium bg-slate-100 text-slate-500">
+                                        Belum Mengunggah
+                                    </span>
+                                @endif
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            </div>
+        @endif
     @endif
 
 </div>

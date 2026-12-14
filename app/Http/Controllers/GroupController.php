@@ -45,6 +45,12 @@ class GroupController extends Controller
 
         if ($filterStatus === 'open') {
             $query->open();
+        } elseif ($filterStatus === 'full') {
+            $query->where(function ($q) {
+                $q->where('is_open', false)
+                    ->orWhereHas('applications', fn ($a) => $a->whereIn('status', ['menunggu', 'diterima', 'selesai']))
+                    ->orWhereRaw('(SELECT COUNT(*) FROM group_members gm WHERE gm.group_id = groups.id AND gm.status = ?) >= groups.max_members', ['aktif']);
+            });
         }
 
         $groups = $query->latest()->paginate(9)->withQueryString();
@@ -186,22 +192,28 @@ class GroupController extends Controller
      */
     public function show(Group $group): View
     {
+        $currentUser = Auth::user();
+        if (!$group->is_active && (!$currentUser || !$currentUser->hasAdminAccess())) {
+            abort(404, 'Kelompok ini sudah tidak aktif atau telah dibubarkan.');
+        }
+
         $group->load([
-            'leader',
-            'activeMembers.user',
+            'leader.initialDocument',
+            'activeMembers.user.initialDocument',
             'members.user',
             'applications' => function ($q) {
                 $q->with([
                     'company',
+                    'report',
+                    'reports.user',
                     'statusLogs.changedBy' => fn($q) => $q->select('id', 'name', 'role'),
                 ])->latest('applied_at');
             },
         ]);
 
-        $currentUser = Auth::user();
-        $isLeader = $currentUser && $currentUser->id === $group->leader_id;
+        $isLeader = $currentUser && (int) $currentUser->id === (int) $group->leader_id;
         $isMember = $currentUser && $group->activeMembers->contains('user_id', $currentUser->id);
-        $canJoin = $currentUser && $currentUser->isMahasiswa() && !$currentUser->hasActiveGroup() && $group->canAcceptMoreMembers();
+        $canJoin = $group->is_active && $currentUser && $currentUser->isMahasiswa() && !$currentUser->hasActiveGroup() && $group->canAcceptMoreMembers();
 
         // Ambil daftar mahasiswa yang belum memiliki kelompok aktif & sesuai Prodi + Angkatan Ketua
         $availableStudents = collect();
@@ -243,8 +255,13 @@ class GroupController extends Controller
     {
         $currentUser = Auth::user();
 
-        // Validasi otorisasi ketua
-        if (!$currentUser || $currentUser->id !== $group->leader_id) {
+        // Validasi otorisasi ketua & status aktif kelompok
+        if (!$group->is_active) {
+            return redirect()->route('groups.index')
+                ->with('error', "Kelompok '{$group->name}' sudah tidak aktif dan tidak dapat mengundang anggota baru.");
+        }
+
+        if (!$currentUser || (int) $currentUser->id !== (int) $group->leader_id) {
             return redirect()->route('groups.show', $group)
                 ->with('error', 'Hanya Ketua Kelompok yang berhak menambahkan anggota.');
         }
@@ -366,7 +383,12 @@ class GroupController extends Controller
     public function toggleOpen(Group $group): RedirectResponse
     {
         $currentUser = Auth::user();
-        if (!$currentUser || $currentUser->id !== $group->leader_id) {
+        if (!$group->is_active) {
+            return redirect()->route('groups.index')
+                ->with('error', "Kelompok '{$group->name}' sudah tidak aktif dan status rekrutmennya tidak dapat diubah.");
+        }
+
+        if (!$currentUser || (int) $currentUser->id !== (int) $group->leader_id) {
             return redirect()->route('groups.show', $group)
                 ->with('error', 'Hanya Ketua Kelompok yang dapat mengatur status pendaftaran anggota.');
         }

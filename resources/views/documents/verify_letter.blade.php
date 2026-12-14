@@ -197,7 +197,7 @@
                     </div>
 
                     {{-- Form Pencarian Kode Lain --}}
-                    <form method="GET" onsubmit="window.location.href='/verify-letter/' + encodeURIComponent(document.getElementById('manualCode').value.trim()); return false;" class="max-w-md mx-auto flex flex-col sm:flex-row gap-2">
+                    <form method="GET" onsubmit="window.location.href=@json(url('/verify-letter')) + '/' + encodeURIComponent(document.getElementById('manualCode').value.trim()); return false;" class="max-w-md mx-auto flex flex-col sm:flex-row gap-2">
                         <input type="text" id="manualCode" placeholder="Masukkan 12 digit kode unik..."
                                required
                                class="flex-1 min-w-0 px-4 py-2.5 rounded-xl text-xs bg-slate-50/70 focus:bg-white border border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none font-mono uppercase tabular-nums">

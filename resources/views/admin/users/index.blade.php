@@ -100,7 +100,7 @@
                             <td class="px-4 py-3.5 whitespace-nowrap">
                                 <form action="{{ route('admin.users.reset-password', $u) }}" method="POST" class="flex items-center gap-1.5">
                                     @csrf
-                                    <input type="password" name="new_password" required minlength="6" placeholder="Kata sandi baru"
+                                    <input type="password" name="new_password" required minlength="8" placeholder="Min. 8 karakter"
                                            class="w-32 h-8 bg-slate-50/70 focus:bg-white border border-slate-200 rounded-lg px-2.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 focus:outline-none">
                                     <button type="submit"
                                             class="h-8 px-2.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 rounded-lg transition whitespace-nowrap shrink-0">

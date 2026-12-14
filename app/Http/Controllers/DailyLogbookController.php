@@ -5,13 +5,14 @@ namespace App\Http\Controllers;
 use App\Models\DailyLogbook;
 use App\Models\DocumentVerification;
 use App\Models\InternshipApplication;
+use App\Models\User;
+use App\Services\FileResponseService;
 use App\Services\QrCodeService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class DailyLogbookController extends Controller
@@ -89,13 +90,17 @@ class DailyLogbookController extends Controller
             );
         }
 
+        $isHadir = $request->attendance_status === 'hadir';
+        $timeIn  = $isHadir ? ($request->time_in ?: null) : null;
+        $timeOut = ($isHadir && $timeIn) ? ($request->time_out ?: null) : null;
+
         try {
             DailyLogbook::create([
                 'application_id'       => $application->id,
                 'user_id'              => $user->id,
                 'date'                 => $request->date,
-                'time_in'              => $request->time_in,
-                'time_out'             => $request->time_out,
+                'time_in'              => $timeIn,
+                'time_out'             => $timeOut,
                 'attendance_status'    => $request->attendance_status,
                 'activity_description' => $request->activity_description,
                 'photo_proof'          => $photoPath,
@@ -103,7 +108,7 @@ class DailyLogbookController extends Controller
             ]);
         } catch (\Illuminate\Database\UniqueConstraintViolationException|\Illuminate\Database\QueryException $e) {
             if ($photoPath) {
-                Storage::disk('public')->delete($photoPath);
+                FileResponseService::safeDelete($photoPath, ['public']);
             }
             return back()->withInput()->with('error', "Logbook untuk tanggal {$request->date} sudah tersimpan.");
         }
@@ -127,8 +132,12 @@ class DailyLogbookController extends Controller
      */
     public function update(Request $request, DailyLogbook $logbook): RedirectResponse
     {
-        if ($logbook->user_id !== Auth::id()) {
+        if ((int) $logbook->user_id !== (int) Auth::id()) {
             abort(403);
+        }
+
+        if ($logbook->application?->status !== 'diterima') {
+            return back()->with('error', 'Logbook tidak dapat diubah karena masa magang sudah selesai.');
         }
 
         if ($logbook->is_acknowledged) {
@@ -149,15 +158,19 @@ class DailyLogbookController extends Controller
 
         if ($request->hasFile('photo_proof')) {
             if ($logbook->photo_proof) {
-                Storage::disk('public')->delete($logbook->photo_proof);
+                FileResponseService::safeDelete($logbook->photo_proof, ['public']);
             }
             $logbook->photo_proof = $request->file('photo_proof')->store(
                 "logbook/{$logbook->user_id}", 'public'
             );
         }
 
-        $logbook->time_in              = $request->time_in;
-        $logbook->time_out             = $request->time_out;
+        $isHadir = $request->attendance_status === 'hadir';
+        $timeIn  = $isHadir ? ($request->time_in ?: null) : null;
+        $timeOut = ($isHadir && $timeIn) ? ($request->time_out ?: null) : null;
+
+        $logbook->time_in              = $timeIn;
+        $logbook->time_out             = $timeOut;
         $logbook->attendance_status    = $request->attendance_status;
         $logbook->activity_description = $request->activity_description;
         $logbook->save();
@@ -171,11 +184,16 @@ class DailyLogbookController extends Controller
      */
     public function destroy(DailyLogbook $logbook): RedirectResponse
     {
-        if ($logbook->user_id !== Auth::id()) abort(403);
+        if ((int) $logbook->user_id !== (int) Auth::id()) abort(403);
+        if ($logbook->application?->status !== 'diterima') {
+            return back()->with('error', 'Logbook tidak dapat dihapus karena masa magang sudah selesai.');
+        }
         if ($logbook->is_acknowledged) {
             return back()->with('error', 'Logbook yang sudah dikonfirmasi mentor tidak bisa dihapus.');
         }
-        if ($logbook->photo_proof) Storage::disk('public')->delete($logbook->photo_proof);
+        if ($logbook->photo_proof) {
+            FileResponseService::safeDelete($logbook->photo_proof, ['public']);
+        }
         $logbook->delete();
 
         return back()->with('success', 'Entri logbook berhasil dihapus.');
@@ -200,7 +218,7 @@ class DailyLogbookController extends Controller
             if ($application->dpl_id !== $user->id) {
                 abort(403);
             }
-        } elseif (!in_array($user->role, ['koordinator', 'tu', 'kaprodi'])) {
+        } elseif (!in_array($user->role, ['koordinator', 'tu', 'kaprodi'], true)) {
             abort(403);
         }
 
@@ -216,7 +234,7 @@ class DailyLogbookController extends Controller
             if (!$isGroupStudent) {
                 abort(403, 'Mahasiswa yang diminta bukan anggota aktif pada pengajuan magang ini.');
             }
-            $targetStudent = \App\Models\User::findOrFail($requestedStudentId);
+            $targetStudent = User::findOrFail($requestedStudentId);
             $logbookQuery->where('user_id', $targetStudent->id);
         } else {
             $targetStudent = $application->group?->leader ?? $application->group?->activeUsers()->first() ?? $user;
@@ -225,7 +243,22 @@ class DailyLogbookController extends Controller
             }
         }
 
-        $logbooks = $logbookQuery->orderBy('date')->get();
+        if ($user->isKaprodi() && filled($user->prodi) && !User::matchesProdi($targetStudent?->prodi, $user->prodi)) {
+            abort(403, 'Anda hanya dapat mencetak rekap logbook mahasiswa dari Program Studi Anda.');
+        }
+
+        $selectedMonthLabel = null;
+        $requestedMonth = (string) $request->query('month', '');
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $requestedMonth)) {
+            $monthCarbon = \Carbon\Carbon::createFromFormat('Y-m', $requestedMonth)->startOfMonth();
+            $logbookQuery->whereBetween('date', [
+                $monthCarbon->copy()->startOfMonth()->toDateString(),
+                $monthCarbon->copy()->endOfMonth()->toDateString(),
+            ]);
+            $selectedMonthLabel = $monthCarbon->translatedFormat('F Y');
+        }
+
+        $logbooks = $logbookQuery->orderBy('date')->orderBy('id')->get();
 
         $hasGd = extension_loaded('gd') && function_exists('imagecreatefrompng') && function_exists('imagepng');
 
@@ -279,7 +312,9 @@ class DailyLogbookController extends Controller
             return $log;
         });
 
-        $verifyCode = Str::upper(Str::random(12));
+        $studentIdForCode = $targetStudent?->id ?? $user->id;
+        $monthSuffix = $selectedMonthLabel ? '-' . str_replace('-', '', $requestedMonth) : '';
+        $verifyCode = "LOG-APP-{$application->id}-MHS-{$studentIdForCode}{$monthSuffix}";
         $verifyUrl  = url("/verify-letter/{$verifyCode}");
         $qrCode     = 'data:image/svg+xml;base64,' . QrCodeService::svgBase64($verifyUrl, 95);
 
@@ -288,31 +323,38 @@ class DailyLogbookController extends Controller
             [
                 'document_type'   => 'rekap_logbook',
                 'document_title'  => 'Rekap E-Logbook Magang',
-                'document_number' => 'LOG/' . now()->format('Ymd') . "/{$application->id}",
-                'user_id'         => $targetStudent?->id ?? $user->id,
+                'document_number' => 'LOG/' . now()->format('Y') . "/{$application->id}/{$studentIdForCode}",
+                'user_id'         => $studentIdForCode,
                 'student_name'    => $targetStudent?->name ?? $user->name,
                 'student_nim'     => $targetStudent?->nim ?? '-',
                 'student_prodi'   => $targetStudent?->prodi ?? 'Teknik Informatika',
                 'company_name'    => $application->company?->name ?? 'Mitra Program Magang',
-                'signatory_name'  => $application->mentor?->name ?? $user->name,
+                'signatory_name'  => $application->mentor?->name ?? ($application->dpl?->name ?? 'Pembimbing Magang'),
                 'signatory_title' => 'Mentor Industri / DPL',
                 'issued_at'       => now(),
-                'metadata'        => ['application_id' => $application->id],
+                'metadata'        => ['application_id' => $application->id, 'student_id' => $studentIdForCode],
             ]
         );
 
         $pdf = Pdf::loadView('logbook.print_pdf', [
-            'logbooks'    => $logbooks,
-            'application' => $application->load(['group.leader', 'company', 'mentor', 'dpl']),
-            'student'     => $targetStudent,
-            'verifyCode'  => $verifyCode,
-            'qrCode'      => $qrCode,
+            'logbooks'           => $logbooks,
+            'application'        => $application->load(['group.leader', 'company', 'mentor', 'dpl']),
+            'student'            => $targetStudent,
+            'verifyCode'         => $verifyCode,
+            'qrCode'             => $qrCode,
+            'selectedMonthLabel' => $selectedMonthLabel,
         ])->setPaper('a4', 'portrait');
+
+        // Render nomor halaman melalui canvas DomPDF (aktif meski enable_php = false)
+        $pdf->render();
+        $canvas = $pdf->getDomPDF()->getCanvas();
+        $font   = $pdf->getDomPDF()->getFontMetrics()->getFont('DejaVu Sans', 'normal');
+        $canvas->page_text(495, 816, 'Halaman {PAGE_NUM} dari {PAGE_COUNT}', $font, 7.5, [0.39, 0.45, 0.55]);
 
         $filename = "rekap-logbook-{$application->id}-" . now()->format('Ymd') . '.pdf';
         return response($pdf->output(), 200, [
             'Content-Type'        => 'application/pdf',
-            'Content-Disposition' => "attachment; filename=\"{$filename}\"",
+            'Content-Disposition' => "inline; filename=\"{$filename}\"",
         ]);
     }
 }

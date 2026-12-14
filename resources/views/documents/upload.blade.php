@@ -211,11 +211,19 @@
             </div>
 
             @php
+                $isProposalRequired = empty($isNonLeaderMember);
                 $fileFields = [
                     'krs_file'       => ['KRS Semester Berjalan', 'Kartu Rencana Studi semester aktif', 'PDF / JPG / PNG / WEBP / DOC / DOCX', true],
                     'cv_file'        => ['Curriculum Vitae (CV)', 'CV terbaru yang sudah disiapkan', 'PDF / JPG / PNG / WEBP / DOC / DOCX', true],
                     'ukt_proof_file' => ['Bukti Pembayaran UKT', 'Bukti lunas UKT semester aktif', 'PDF / JPG / PNG / WEBP / DOC / DOCX', true],
-                    'proposal_file'  => ['Proposal Magang', 'Wajib diunggah sebelum diajukan ke Koordinator (dapat juga diunggah saat memilih instansi di Radar Kuota)', 'PDF / JPG / PNG / WEBP / DOC / DOCX', true],
+                    'proposal_file'  => [
+                        'Proposal Magang',
+                        $isProposalRequired
+                            ? 'Wajib diunggah sebelum diajukan ke Koordinator (dapat juga diunggah saat memilih instansi di Radar Kuota)'
+                            : 'Opsional untuk anggota kelompok (Proposal Magang resmi kelompok diajukan oleh Ketua Kelompok)',
+                        'PDF / JPG / PNG / WEBP / DOC / DOCX',
+                        $isProposalRequired,
+                    ],
                 ];
             @endphp
 

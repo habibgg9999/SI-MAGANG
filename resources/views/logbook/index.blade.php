@@ -99,12 +99,16 @@
                         <span class="text-sm font-bold text-slate-900">Tambah Entri Logbook Hari Ini</span>
                     </div>
                 </div>
-                <svg id="form-arrow" class="w-4 h-4 text-slate-400 transition-transform duration-200 {{ ($errors->any() || session('error')) ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                @php
+                    $isEditFormError = old('_edit_log_id') !== null;
+                    $openCreateForm = !$isEditFormError && ($errors->any() || session('error'));
+                @endphp
+                <svg id="form-arrow" class="w-4 h-4 text-slate-400 transition-transform duration-200 {{ $openCreateForm ? 'rotate-180' : '' }}" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
                 </svg>
             </button>
 
-            <div id="logbook-form" class="{{ ($errors->any() || session('error')) ? '' : 'hidden' }} px-6 pb-6 pt-4 border-t border-slate-100">
+            <div id="logbook-form" class="{{ $openCreateForm ? '' : 'hidden' }} px-6 pb-6 pt-4 border-t border-slate-100">
                 <form action="{{ route('logbook.store') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
                     @csrf
                     <input type="hidden" name="application_id" value="{{ $application->id }}">
@@ -112,17 +116,17 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <div class="space-y-1.5">
                             <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Tanggal</label>
-                            <input type="date" name="date" value="{{ old('date', date('Y-m-d')) }}" required
+                            <input type="date" name="date" value="{{ $isEditFormError ? date('Y-m-d') : old('date', date('Y-m-d')) }}" required
                                    class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2.5 text-sm tabular-nums text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
                         </div>
-                        <div class="space-y-1.5">
-                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Jam Masuk</label>
-                            <input type="time" name="time_in" value="{{ old('time_in') }}" required
+                        <div class="space-y-1.5" id="create-time-in-wrap">
+                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Jam Masuk <span class="text-slate-400 font-normal normal-case">(khusus Hadir)</span></label>
+                            <input type="time" id="create-time-in" name="time_in" value="{{ $isEditFormError ? '' : old('time_in') }}"
                                    class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2.5 text-sm tabular-nums text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
                         </div>
-                        <div class="space-y-1.5">
-                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Jam Pulang</label>
-                            <input type="time" name="time_out" value="{{ old('time_out') }}"
+                        <div class="space-y-1.5" id="create-time-out-wrap">
+                            <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Jam Pulang <span class="text-slate-400 font-normal normal-case">(opsional)</span></label>
+                            <input type="time" id="create-time-out" name="time_out" value="{{ $isEditFormError ? '' : old('time_out') }}"
                                    class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2.5 text-sm tabular-nums text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
                         </div>
                     </div>
@@ -130,9 +134,11 @@
                     <div class="space-y-1.5">
                         <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Status Kehadiran</label>
                         <div class="flex flex-wrap gap-3">
+                            @php $createStatus = $isEditFormError ? 'hadir' : old('attendance_status', 'hadir'); @endphp
                             @foreach(['hadir' => 'Hadir', 'izin' => 'Izin', 'sakit' => 'Sakit'] as $val => $label)
                                 <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50/70 has-checked:border-indigo-500 has-checked:bg-indigo-50/60 cursor-pointer text-xs text-slate-700 transition-colors">
-                                    <input type="radio" name="attendance_status" value="{{ $val }}" {{ old('attendance_status', 'hadir') === $val ? 'checked' : '' }}
+                                    <input type="radio" name="attendance_status" value="{{ $val }}" {{ $createStatus === $val ? 'checked' : '' }}
+                                           onchange="syncCreateLogbookTimeInputs()"
                                            class="text-indigo-600 focus:ring-indigo-500">
                                     <span class="font-semibold">{{ $label }}</span>
                                 </label>
@@ -142,8 +148,8 @@
 
                     <div class="space-y-1.5">
                         <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">Deskripsi Kegiatan</label>
-                        <textarea name="activity_description" rows="3" required placeholder="Tuliskan kegiatan yang dilakukan hari ini (minimal 10 karakter)..."
-                                  class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">{{ old('activity_description') }}</textarea>
+                        <textarea name="activity_description" rows="3" required placeholder="Tuliskan kegiatan atau keterangan izin/sakit hari ini (minimal 10 karakter)..."
+                                  class="w-full rounded-xl bg-slate-50/70 focus:bg-white border border-slate-200 px-3.5 py-2.5 text-sm text-slate-900 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">{{ $isEditFormError ? '' : old('activity_description') }}</textarea>
                     </div>
 
                     <div class="space-y-1.5">
@@ -210,7 +216,7 @@
                                         <span>{{ \Illuminate\Support\Str::substr($log->time_in, 0, 5) }}&ndash;{{ $log->time_out ? \Illuminate\Support\Str::substr($log->time_out, 0, 5) : '...' }}</span>
                                     </span>
                                 @endif
-                                @if(!$log->is_acknowledged)
+                                @if(!$log->is_acknowledged && $application?->status === 'diterima')
                                     <button type="button" onclick="document.getElementById('edit-log-{{ $log->id }}').classList.toggle('hidden')"
                                             class="text-indigo-600 hover:text-indigo-700 font-semibold">
                                         Edit
@@ -223,23 +229,31 @@
                             </div>
                         </div>
 
-                        @if(!$log->is_acknowledged)
+                        @if(!$log->is_acknowledged && $application?->status === 'diterima')
+                            @php
+                                $isThisEditError = (string) old('_edit_log_id') === (string) $log->id;
+                                $editStatusVal = $isThisEditError ? old('attendance_status', $log->attendance_status) : $log->attendance_status;
+                                $editTimeInVal = $isThisEditError ? old('time_in', $log->time_in ? \Illuminate\Support\Str::substr($log->time_in, 0, 5) : '') : ($log->time_in ? \Illuminate\Support\Str::substr($log->time_in, 0, 5) : '');
+                                $editTimeOutVal = $isThisEditError ? old('time_out', $log->time_out ? \Illuminate\Support\Str::substr($log->time_out, 0, 5) : '') : ($log->time_out ? \Illuminate\Support\Str::substr($log->time_out, 0, 5) : '');
+                                $editDescVal = $isThisEditError ? old('activity_description', $log->activity_description) : $log->activity_description;
+                            @endphp
                             <form id="edit-log-{{ $log->id }}" action="{{ route('logbook.update', $log) }}" method="POST" enctype="multipart/form-data"
-                                  class="hidden mt-3 p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-3">
+                                  class="{{ $isThisEditError ? '' : 'hidden' }} mt-3 p-4 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-3">
                                 @csrf @method('PUT')
+                                <input type="hidden" name="_edit_log_id" value="{{ $log->id }}">
                                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                     <select name="attendance_status" class="px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
-                                        <option value="hadir" @selected($log->attendance_status === 'hadir')>Hadir</option>
-                                        <option value="izin" @selected($log->attendance_status === 'izin')>Izin</option>
-                                        <option value="sakit" @selected($log->attendance_status === 'sakit')>Sakit</option>
+                                        <option value="hadir" @selected($editStatusVal === 'hadir')>Hadir</option>
+                                        <option value="izin" @selected($editStatusVal === 'izin')>Izin</option>
+                                        <option value="sakit" @selected($editStatusVal === 'sakit')>Sakit</option>
                                     </select>
-                                    <input type="time" name="time_in" value="{{ $log->time_in ? \Illuminate\Support\Str::substr($log->time_in, 0, 5) : '' }}"
+                                    <input type="time" name="time_in" value="{{ $editTimeInVal }}"
                                            class="px-3 py-2 rounded-xl border border-slate-200 text-xs tabular-nums bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
-                                    <input type="time" name="time_out" value="{{ $log->time_out ? \Illuminate\Support\Str::substr($log->time_out, 0, 5) : '' }}"
+                                    <input type="time" name="time_out" value="{{ $editTimeOutVal }}"
                                            class="px-3 py-2 rounded-xl border border-slate-200 text-xs tabular-nums bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">
                                 </div>
                                 <textarea name="activity_description" rows="2" required minlength="10"
-                                          class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">{{ $log->activity_description }}</textarea>
+                                          class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none">{{ $editDescVal }}</textarea>
                                 <div>
                                     <label class="block text-[11px] font-semibold text-slate-600 mb-1">
                                         {{ $log->photo_proof ? 'Ganti Foto Bukti Kegiatan (opsional)' : 'Tambah Foto Bukti Kegiatan (opsional)' }}
@@ -260,8 +274,11 @@
 
                             @if($log->photo_proof && \Illuminate\Support\Facades\Storage::disk('public')->exists($log->photo_proof))
                                 <a href="{{ asset('storage/' . $log->photo_proof) }}" target="_blank" rel="noopener noreferrer"
+                                   data-lightbox-src="{{ asset('storage/' . $log->photo_proof) }}"
+                                   data-lightbox-title="Bukti Logbook — {{ \Carbon\Carbon::parse($log->date)->translatedFormat('d M Y') }}"
+                                   title="Klik untuk melihat foto bukti"
                                    class="shrink-0 group block">
-                                    <img src="{{ asset('storage/' . $log->photo_proof) }}" alt="Bukti"
+                                    <img src="{{ asset('storage/' . $log->photo_proof) }}" alt="Bukti Logbook {{ \Carbon\Carbon::parse($log->date)->translatedFormat('d M Y') }}"
                                          class="h-24 w-36 object-cover rounded-xl ring-1 ring-slate-200 group-hover:ring-indigo-400 transition-all shadow-2xs">
                                 </a>
                             @elseif($log->photo_proof)
@@ -295,5 +312,20 @@ function toggleForm() {
         arrow.classList.toggle('rotate-180', !form.classList.contains('hidden'));
     }
 }
+function syncCreateLogbookTimeInputs() {
+    const selected = document.querySelector('#logbook-form input[name="attendance_status"]:checked');
+    const isHadir = !selected || selected.value === 'hadir';
+    const timeIn = document.getElementById('create-time-in');
+    const timeOut = document.getElementById('create-time-out');
+    if (timeIn) {
+        timeIn.disabled = !isHadir;
+        if (!isHadir) timeIn.value = '';
+    }
+    if (timeOut) {
+        timeOut.disabled = !isHadir;
+        if (!isHadir) timeOut.value = '';
+    }
+}
+document.addEventListener('DOMContentLoaded', syncCreateLogbookTimeInputs);
 </script>
 @endsection

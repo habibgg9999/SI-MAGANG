@@ -551,7 +551,8 @@ class FinalAuditRegressionTest extends TestCase
 
         $this->actingAs($dpl1)->get(route('dpl.dashboard'))
             ->assertStatus(200)
-            ->assertSee('Unduh Surat Tugas');
+            ->assertSee('Kehadiran Harian')
+            ->assertDontSee('Unduh Surat Tugas');
         $dplPdf = $this->actingAs($dpl1)->get(route('dpl.download-letter', $betaApp));
         $dplPdf->assertStatus(200)->assertStreamed();
         $this->assertStringStartsWith('%PDF-', $dplPdf->streamedContent());

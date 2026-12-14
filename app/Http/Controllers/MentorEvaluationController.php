@@ -22,7 +22,7 @@ class MentorEvaluationController extends Controller
         $mentor = Auth::user();
 
         // Ambil semua pengajuan di mana mentor ini ditugaskan
-        $applications = InternshipApplication::with(['group.activeUsers', 'company', 'report'])
+        $applications = InternshipApplication::with(['group.activeUsers', 'company', 'reports.user'])
             ->where('mentor_id', $mentor->id)
             ->whereIn('status', ['diterima', 'selesai'])
             ->get();
@@ -31,24 +31,156 @@ class MentorEvaluationController extends Controller
         $students = collect();
         foreach ($applications as $app) {
             foreach ($app->group?->activeUsers ?? [] as $member) {
-                $logbookCount = DailyLogbook::where('application_id', $app->id)
-                    ->where('user_id', $member->id)->count();
+                $baseLogs = DailyLogbook::where('application_id', $app->id)
+                    ->where('user_id', $member->id);
+                $logbookCount   = (clone $baseLogs)->count();
+                $hadirCount     = (clone $baseLogs)->where('attendance_status', 'hadir')->count();
+                $izinSakitCount = (clone $baseLogs)->whereIn('attendance_status', ['izin', 'sakit'])->count();
 
                 $evaluation = InternshipEvaluation::where('application_id', $app->id)
                     ->where('student_id', $member->id)->first();
+                $studentReport = $app->reports->firstWhere('user_id', $member->id);
 
                 $students->push([
-                    'student'      => $member,
-                    'application'  => $app,
-                    'report'       => $app->report,
-                    'logbook_count' => $logbookCount,
-                    'evaluation'   => $evaluation,
-                    'is_scored'    => $evaluation && $evaluation->mentor_evaluated_at !== null,
+                    'student'          => $member,
+                    'application'      => $app,
+                    'report'           => $studentReport,
+                    'logbook_count'    => $logbookCount,
+                    'hadir_count'      => $hadirCount,
+                    'izin_sakit_count' => $izinSakitCount,
+                    'evaluation'       => $evaluation,
+                    'is_scored'        => $evaluation && $evaluation->mentor_evaluated_at !== null,
                 ]);
             }
         }
 
-        return view('mentor.dashboard', compact('mentor', 'students', 'applications'));
+        $totalPendingAll = $applications->isNotEmpty()
+            ? DailyLogbook::whereIn('application_id', $applications->pluck('id'))
+                ->where('is_acknowledged', false)
+                ->count()
+            : 0;
+
+        return view('mentor.dashboard', compact('mentor', 'students', 'applications', 'totalPendingAll'));
+    }
+
+    /**
+     * Monitoring kehadiran mahasiswa dari hari ke hari per bulan untuk Mentor Industri (Real-Time + Konfirmasi).
+     */
+    public function attendance(Request $request, InternshipApplication $application, User $student): View
+    {
+        $mentor = Auth::user();
+
+        if ($application->mentor_id !== $mentor->id) {
+            abort(403);
+        }
+        if (!in_array($application->status, ['diterima', 'selesai'], true)) {
+            abort(403);
+        }
+        if (!$application->group || !$application->group->activeMembers()->where('user_id', $student->id)->exists()) {
+            abort(403);
+        }
+
+        $application->load(['group', 'company', 'dpl']);
+
+        $allLogbooks = DailyLogbook::where('application_id', $application->id)
+            ->where('user_id', $student->id)
+            ->orderBy('date')
+            ->orderBy('id')
+            ->get();
+
+        $requestedMonth = (string) $request->query('month', '');
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $requestedMonth)) {
+            $selectedMonth = \Carbon\Carbon::createFromFormat('Y-m', $requestedMonth)->startOfMonth();
+        } elseif ($allLogbooks->isNotEmpty()) {
+            $selectedMonth = \Carbon\Carbon::parse($allLogbooks->last()->date)->startOfMonth();
+        } else {
+            $selectedMonth = now()->startOfMonth();
+        }
+
+        $monthKey  = $selectedMonth->format('Y-m');
+        $prevMonth = $selectedMonth->copy()->subMonth()->format('Y-m');
+        $nextMonth = $selectedMonth->copy()->addMonth()->format('Y-m');
+
+        $monthKeys = collect([$monthKey, now()->format('Y-m')]);
+        foreach ($allLogbooks as $log) {
+            $monthKeys->push(\Carbon\Carbon::parse($log->date)->format('Y-m'));
+        }
+        for ($offset = -3; $offset <= 3; $offset++) {
+            $monthKeys->push($selectedMonth->copy()->addMonths($offset)->format('Y-m'));
+        }
+
+        $monthCounts = $allLogbooks->groupBy(fn ($log) => \Carbon\Carbon::parse($log->date)->format('Y-m'))
+            ->map->count();
+
+        $availableMonths = $monthKeys->unique()->sortDesc()->values()->map(function (string $ym) use ($monthCounts) {
+            $dt = \Carbon\Carbon::createFromFormat('Y-m', $ym)->startOfMonth();
+            return [
+                'key'   => $ym,
+                'label' => $dt->translatedFormat('F Y'),
+                'count' => (int) ($monthCounts[$ym] ?? 0),
+            ];
+        });
+
+        $monthLogbooks = $allLogbooks->filter(
+            fn ($log) => \Carbon\Carbon::parse($log->date)->format('Y-m') === $monthKey
+        )->values();
+
+        $logsByDate = $monthLogbooks->groupBy(fn ($log) => \Carbon\Carbon::parse($log->date)->format('Y-m-d'));
+
+        $daysInMonth      = $selectedMonth->daysInMonth;
+        $leadingBlankDays = $selectedMonth->dayOfWeekIso - 1;
+        $calendarDays     = [];
+
+        for ($day = 1; $day <= $daysInMonth; $day++) {
+            $dateObj = $selectedMonth->copy()->day($day);
+            $dateStr = $dateObj->format('Y-m-d');
+            $dayLogs = $logsByDate->get($dateStr, collect());
+            $primary = $dayLogs->first();
+
+            $calendarDays[] = [
+                'day'        => $day,
+                'date_str'   => $dateStr,
+                'date_obj'   => $dateObj,
+                'day_name'   => $dateObj->translatedFormat('l'),
+                'is_weekend' => $dateObj->isWeekend(),
+                'is_today'   => $dateObj->isToday(),
+                'status'     => $primary?->attendance_status,
+                'logbooks'   => $dayLogs,
+            ];
+        }
+
+        $monthStats = [
+            'total'        => $monthLogbooks->count(),
+            'hadir'        => $monthLogbooks->where('attendance_status', 'hadir')->count(),
+            'izin'         => $monthLogbooks->where('attendance_status', 'izin')->count(),
+            'sakit'        => $monthLogbooks->where('attendance_status', 'sakit')->count(),
+            'acknowledged' => $monthLogbooks->where('is_acknowledged', true)->count(),
+            'pending_ack'  => $monthLogbooks->where('is_acknowledged', false)->count(),
+        ];
+
+        $overallStats = [
+            'total'       => $allLogbooks->count(),
+            'hadir'       => $allLogbooks->where('attendance_status', 'hadir')->count(),
+            'izin'        => $allLogbooks->where('attendance_status', 'izin')->count(),
+            'sakit'       => $allLogbooks->where('attendance_status', 'sakit')->count(),
+            'pending_ack' => $allLogbooks->where('is_acknowledged', false)->count(),
+        ];
+
+        return view('mentor.attendance', compact(
+            'mentor',
+            'application',
+            'student',
+            'selectedMonth',
+            'monthKey',
+            'prevMonth',
+            'nextMonth',
+            'availableMonths',
+            'leadingBlankDays',
+            'calendarDays',
+            'monthLogbooks',
+            'monthStats',
+            'overallStats'
+        ));
     }
 
     /**
@@ -200,6 +332,47 @@ class MentorEvaluationController extends Controller
     }
 
     /**
+     * Mentor mengonfirmasi seluruh logbook yang menunggu sekaligus (seluruh mahasiswa bimbingan,
+     * atau difilter per mahasiswa dan/atau bulan).
+     */
+    public function acknowledgeBulkLogbooks(Request $request): RedirectResponse
+    {
+        $mentor = Auth::user();
+        $appIds = InternshipApplication::where('mentor_id', $mentor->id)
+            ->whereIn('status', ['diterima', 'selesai'])
+            ->pluck('id');
+
+        if ($appIds->isEmpty()) {
+            return back()->with('info', 'Tidak ada pengajuan magang aktif yang ditugaskan kepada Anda.');
+        }
+
+        $query = DailyLogbook::whereIn('application_id', $appIds)
+            ->where('is_acknowledged', false);
+
+        if ($request->filled('student_id')) {
+            $query->where('user_id', (int) $request->input('student_id'));
+        }
+
+        $month = (string) $request->input('month', '');
+        if (preg_match('/^\d{4}-(0[1-9]|1[0-2])$/', $month)) {
+            $mStart = \Carbon\Carbon::createFromFormat('Y-m', $month)->startOfMonth();
+            $query->whereBetween('date', [
+                $mStart->copy()->startOfMonth()->toDateString(),
+                $mStart->copy()->endOfMonth()->toDateString(),
+            ]);
+        }
+
+        $updated = $query->update(['is_acknowledged' => true]);
+
+        return back()->with(
+            'success',
+            $updated > 0
+                ? "{$updated} entri logbook berhasil dikonfirmasi seluruhnya."
+                : 'Seluruh entri logbook pada cakupan ini sudah berstatus dikonfirmasi.'
+        );
+    }
+
+    /**
      * Halaman khusus daftar & riwayat logbook mahasiswa bimbingan mentor.
      */
     public function logbooks(Request $request): View
@@ -215,6 +388,13 @@ class MentorEvaluationController extends Controller
 
         $studentId = $request->input('student_id');
         $status    = $request->input('status');
+
+        $pendingQuery = DailyLogbook::whereIn('application_id', $appIds)
+            ->where('is_acknowledged', false);
+        if ($studentId) {
+            $pendingQuery->where('user_id', (int) $studentId);
+        }
+        $pendingTotal = $pendingQuery->count();
 
         $query = DailyLogbook::with(['student', 'application.company'])
             ->whereIn('application_id', $appIds);
@@ -233,7 +413,7 @@ class MentorEvaluationController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        return view('mentor.logbooks', compact('mentor', 'logbooks', 'studentsList', 'studentId', 'status'));
+        return view('mentor.logbooks', compact('mentor', 'logbooks', 'studentsList', 'studentId', 'status', 'pendingTotal'));
     }
 
     /**
@@ -256,7 +436,7 @@ class MentorEvaluationController extends Controller
         $records = $this->collectMentorEvaluationRecords($mentor);
         $companyName = $mentor->mentorCompany?->name ?? 'Instansi Mitra';
 
-        $verifyCode = \Illuminate\Support\Str::upper(\Illuminate\Support\Str::random(12));
+        $verifyCode = "RPM-MTR-{$mentor->id}";
         $verifyUrl  = url("/verify-letter/{$verifyCode}");
         $qrCode     = \App\Services\QrCodeService::svgBase64($verifyUrl, 85);
 

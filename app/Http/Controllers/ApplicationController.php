@@ -60,38 +60,58 @@ class ApplicationController extends Controller
 
         $applyType = $validated['apply_type'] ?? 'kelompok';
 
-        // 3. Jalankan submitApplication() TERLEBIH DAHULU agar berkas tidak rusak bila validasi semester/kuota/periode gagal
-        $application = $this->submissionService->submitApplication(
-            groupId: isset($validated['group_id']) ? (int) $validated['group_id'] : null,
-            companyId: (int) $validated['company_id'],
-            notes: $validated['notes'] ?? null,
-            actor: $user,
-            idempotencyKey: $idempotencyKey,
-            applyType: $applyType
-        );
+        // 3. Simpan proposal baru terlebih dahulu (bila diunggah), lalu jalankan submitApplication()
+        // agar bila penyimpanan file gagal, pengajuan DB tidak ikut terbuat.
+        $newProposalPath = null;
+        $oldProposalPath = $existingDoc->proposal_file;
+        if ($request->hasFile('proposal_file')) {
+            $newProposalPath = \App\Services\FileResponseService::storePrivateFile(
+                $request->file('proposal_file'),
+                "documents/{$user->id}",
+                ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx']
+            );
+        }
+
+        try {
+            $application = $this->submissionService->submitApplication(
+                groupId: isset($validated['group_id']) ? (int) $validated['group_id'] : null,
+                companyId: (int) $validated['company_id'],
+                notes: $validated['notes'] ?? null,
+                actor: $user,
+                idempotencyKey: $idempotencyKey,
+                applyType: $applyType
+            );
+        } catch (\Throwable $e) {
+            if ($newProposalPath) {
+                \App\Services\FileResponseService::safeDelete($newProposalPath, ['local']);
+            }
+            throw $e;
+        }
 
         $isIdempotentReplay = (bool) $application->getAttribute('_idempotent_replay');
         unset($application['_idempotent_replay']);
 
+        if ($isIdempotentReplay && $newProposalPath) {
+            \App\Services\FileResponseService::safeDelete($newProposalPath, ['local']);
+        }
+
         // 4. Jalankan mutasi dokumen & notifikasi HANYA untuk submission baru (bukan replay idempotency)
         if (!$isIdempotentReplay) {
-            if ($request->hasFile('proposal_file')) {
-                if ($existingDoc->proposal_file) {
-                    \Illuminate\Support\Facades\Storage::disk('local')->delete($existingDoc->proposal_file);
-                    \Illuminate\Support\Facades\Storage::disk('public')->delete($existingDoc->proposal_file);
+            \Illuminate\Support\Facades\DB::transaction(function () use ($existingDoc, $application, $newProposalPath): void {
+                $lockedDoc = \App\Models\InitialStudentDocument::where('id', $existingDoc->id)->lockForUpdate()->firstOrFail();
+                if ($newProposalPath !== null) {
+                    $lockedDoc->proposal_file = $newProposalPath;
                 }
-                $existingDoc->proposal_file = \App\Services\FileResponseService::storePrivateFile(
-                    $request->file('proposal_file'),
-                    "documents/{$user->id}",
-                    ['pdf', 'jpg', 'jpeg', 'png', 'webp', 'doc', 'docx']
-                );
-            }
+                $lockedDoc->clearIssuedLetters();
+                $lockedDoc->application_id = $application->id;
+                $lockedDoc->rejection_note = null;
+                $lockedDoc->status = \App\Models\InitialStudentDocument::STATUS_SUBMITTED;
+                $lockedDoc->save();
+            }, 5);
 
-            $existingDoc->clearIssuedLetters();
-            $existingDoc->application_id = $application->id;
-            $existingDoc->rejection_note = null;
-            $existingDoc->status = \App\Models\InitialStudentDocument::STATUS_SUBMITTED;
-            $existingDoc->save();
+            if ($newProposalPath && $oldProposalPath && $oldProposalPath !== $newProposalPath) {
+                \App\Services\FileResponseService::safeDelete($oldProposalPath);
+            }
 
             // Kirim notifikasi ke seluruh Koordinator agar segera memverifikasi berkas pengajuan baru
             $companyNameForNotif = Company::find($validated['company_id'])?->name ?? 'Instansi Mitra';
@@ -151,11 +171,15 @@ class ApplicationController extends Controller
             idempotencyKey: $idempotencyKey
         );
 
-        // Bila ditolak/dibatalkan, reset berkas ketua agar tidak terkunci (deadlock) saat mendaftar ulang ke instansi baru
+        // Bila ditolak/dibatalkan, reset berkas & proposal instansi lama agar pengajuan baru wajib proposal baru
         if (in_array($newStatus, ['ditolak', 'dibatalkan'], true) && $updatedApp->group?->leader_id) {
             $leaderDoc = \App\Models\InitialStudentDocument::where('user_id', $updatedApp->group->leader_id)->latest()->first();
             if ($leaderDoc && ($leaderDoc->application_id === null || (int) $leaderDoc->application_id === (int) $updatedApp->id)) {
                 $leaderDoc->clearIssuedLetters();
+                if ($leaderDoc->proposal_file) {
+                    \App\Services\FileResponseService::safeDelete($leaderDoc->proposal_file);
+                    $leaderDoc->proposal_file = null;
+                }
                 $leaderDoc->application_id = null;
                 $leaderDoc->status = \App\Models\InitialStudentDocument::STATUS_DRAFT;
                 $leaderDoc->rejection_note = null;

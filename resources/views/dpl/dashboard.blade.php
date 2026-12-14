@@ -7,7 +7,14 @@
     $totalStudents = $students->count();
     $scoredCount   = $students->where('is_scored', true)->count();
     $unscoredCount = max(0, $totalStudents - $scoredCount);
-    $dplReports    = $applications->filter(fn($a) => $a->report);
+    $dplReports = $applications
+        ->flatMap(fn($a) => $a->reports->map(fn($r) => ['app' => $a, 'report' => $r]))
+        ->sortBy(fn($pair) => match($pair['report']->dpl_approval_status) {
+            'pending'  => 0,
+            'revision' => 1,
+            default    => 2,
+        })
+        ->values();
 @endphp
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -29,9 +36,23 @@
             </div>
         </div>
 
-        <div class="inline-flex items-center gap-2 px-3.5 h-10 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold self-start sm:self-auto whitespace-nowrap shrink-0">
-            <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
-            Pembimbing Akademik Aktif
+        <div class="flex flex-wrap items-center gap-2.5 self-start sm:self-auto shrink-0">
+            <a href="{{ route('dpl.consultations.index') }}"
+               class="inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-200 shadow-2xs text-xs font-semibold transition whitespace-nowrap">
+                <svg class="w-4 h-4 text-indigo-600 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                </svg>
+                <span>Bimbingan Mahasiswa</span>
+                @if(($pendingConsultationsCount ?? 0) > 0)
+                    <span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-800 font-sans tabular-nums text-[11px] font-bold">
+                        {{ $pendingConsultationsCount }}
+                    </span>
+                @endif
+            </a>
+            <div class="inline-flex items-center gap-2 px-3.5 h-10 rounded-xl bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-xs font-semibold whitespace-nowrap">
+                <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
+                Pembimbing Akademik Aktif
+            </div>
         </div>
     </div>
 
@@ -78,15 +99,15 @@
     @if($dplReports->isNotEmpty())
         <div class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-3">
-                <h2 class="text-base font-semibold tracking-normal text-slate-900">Review Laporan Akhir Mahasiswa</h2>
-                <span class="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0"><span class="font-sans tabular-nums font-semibold text-slate-700">{{ $dplReports->count() }}</span> laporan masuk</span>
+                <h2 class="text-base font-semibold tracking-normal text-slate-900">Review Laporan Akhir Mahasiswa (Individu)</h2>
+                <span class="text-xs font-medium text-slate-500 whitespace-nowrap shrink-0"><span class="font-sans tabular-nums font-semibold text-slate-700">{{ $dplReports->count() }}</span> dari <span class="font-sans tabular-nums font-semibold text-slate-700">{{ $totalStudents }}</span> mahasiswa mengunggah</span>
             </div>
             <div class="space-y-4">
-                @foreach($dplReports as $reportApp)
+                @foreach($dplReports as $pair)
                     @include('partials.report_review_panel', [
-                        'app'         => $reportApp,
-                        'report'      => $reportApp->report,
-                        'reviewRoute' => route('dpl.reports.review', $reportApp->report),
+                        'app'         => $pair['app'],
+                        'report'      => $pair['report'],
+                        'reviewRoute' => route('dpl.reports.review', $pair['report']),
                     ])
                 @endforeach
             </div>
@@ -121,9 +142,20 @@
                 <div class="p-6 hover:bg-slate-50/50 transition space-y-4">
                     <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                         <div class="flex items-start gap-4 min-w-0">
-                            <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0 border border-indigo-100">
-                                {{ strtoupper(substr($student->name, 0, 2)) }}
-                            </div>
+                            @if($student->avatar && \Illuminate\Support\Facades\Storage::disk('public')->exists($student->avatar))
+                                <a href="{{ asset('storage/' . $student->avatar) }}" target="_blank" rel="noopener noreferrer"
+                                   data-lightbox-src="{{ asset('storage/' . $student->avatar) }}"
+                                   data-lightbox-title="Foto Profil — {{ $student->name }}"
+                                   title="Klik untuk memperbesar foto profil"
+                                   class="shrink-0 block rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/40">
+                                    <img src="{{ asset('storage/' . $student->avatar) }}" alt="{{ $student->name }}"
+                                         class="w-11 h-11 rounded-xl object-cover ring-1 ring-slate-200 hover:ring-indigo-400 transition">
+                                </a>
+                            @else
+                                <div class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-700 font-bold text-sm flex items-center justify-center shrink-0 border border-indigo-100">
+                                    {{ strtoupper(substr($student->name, 0, 2)) }}
+                                </div>
+                            @endif
                             <div class="space-y-1 min-w-0 flex-1">
                                 <div class="flex flex-wrap items-center gap-2">
                                     <h3 class="text-base font-semibold tracking-normal text-slate-900 break-words">{{ $student->name }}</h3>
@@ -149,20 +181,63 @@
                                             Mentor Belum Nilai
                                         </span>
                                     @endif
+                                    @php $stuRep = $item['report'] ?? null; @endphp
+                                    @if($stuRep)
+                                        @php
+                                            $repCls = match($stuRep->dpl_approval_status) {
+                                                'approved' => 'bg-indigo-50 text-indigo-700 ring-indigo-600/20 hover:bg-indigo-100',
+                                                'revision' => 'bg-rose-50 text-rose-700 ring-rose-600/20 hover:bg-rose-100',
+                                                default    => 'bg-amber-50 text-amber-700 ring-amber-600/20 hover:bg-amber-100',
+                                            };
+                                            $repLbl = match($stuRep->dpl_approval_status) {
+                                                'approved' => 'Laporan: Disetujui DPL',
+                                                'revision' => 'Laporan: Perlu Revisi',
+                                                default    => 'Laporan: Menunggu Review',
+                                            };
+                                        @endphp
+                                        <a href="{{ route('reports.download', $stuRep) }}" target="_blank" rel="noopener noreferrer"
+                                           class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-medium ring-1 ring-inset transition whitespace-nowrap shrink-0 {{ $repCls }}">
+                                            <span>{{ $repLbl }}</span>
+                                            <span>&nearr;</span>
+                                        </a>
+                                    @else
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full font-medium bg-slate-100 text-slate-500 whitespace-nowrap shrink-0">
+                                            Laporan: Belum Unggah
+                                        </span>
+                                    @endif
                                 </div>
                             </div>
                         </div>
 
                         <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-                            @if(str_contains($app->notes ?? '', '[DPL_LETTER]:'))
-                                <a href="{{ route('dpl.download-letter', $app) }}"
-                                   class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition whitespace-nowrap shrink-0">
-                                    <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
-                                    </svg>
-                                    Unduh Surat Tugas
-                                </a>
-                            @endif
+                            @php
+                                $cTotal   = (int) ($item['consultations_total'] ?? 0);
+                                $cAcc     = (int) ($item['consultations_acc'] ?? 0);
+                                $cPending = (int) ($item['consultations_pending'] ?? 0);
+                            @endphp
+                            <a href="{{ route('dpl.student.consultations', [$app, $student]) }}"
+                               class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-semibold transition whitespace-nowrap shrink-0 {{ $cPending > 0 ? 'text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200' : 'text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80' }}">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />
+                                </svg>
+                                <span>Bimbingan (<span class="font-sans tabular-nums">{{ $cAcc }}/{{ $cTotal }}</span>)</span>
+                            </a>
+
+                            <a href="{{ route('dpl.attendance', [$app, $student]) }}"
+                               class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/80 transition whitespace-nowrap shrink-0">
+                                <svg class="w-3.5 h-3.5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" />
+                                </svg>
+                                Kehadiran Harian
+                            </a>
+
+                            <a href="{{ route('logbook.export-pdf', [$app, 'student_id' => $student->id]) }}" target="_blank" rel="noopener noreferrer"
+                               class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition whitespace-nowrap shrink-0">
+                                <svg class="w-3.5 h-3.5 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                                </svg>
+                                Rekap Logbook PDF
+                            </a>
 
                             @if($isScored)
                                 <a href="{{ route('dpl.evaluate', [$app, $student]) }}"

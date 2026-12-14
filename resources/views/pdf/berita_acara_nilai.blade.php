@@ -158,10 +158,10 @@
 
     {{-- BARIS RATA-RATA --}}
     @if($countFinal > 0)
-    <tr style="background:#1a3c34;color:#fff;font-weight:bold;">
-      <td colspan="10" style="text-align:right;padding-right:10px;border-color:#555;">Rata-rata Nilai Akhir Prodi:</td>
-      <td class="center" style="border-color:#555;font-size:11pt;">{{ number_format($totalFinal / $countFinal, 2) }}</td>
-      <td colspan="2" style="border-color:#555;"></td>
+    <tr>
+      <td colspan="10" style="background:#1a3c34;color:#fff;font-weight:bold;text-align:right;padding-right:10px;border-color:#555;">Rata-rata Nilai Akhir Prodi:</td>
+      <td class="center" style="background:#1a3c34;color:#fff;font-weight:bold;border-color:#555;font-size:11pt;">{{ number_format($totalFinal / $countFinal, 2) }}</td>
+      <td colspan="2" style="background:#1a3c34;color:#fff;border-color:#555;"></td>
     </tr>
     @endif
   </tbody>
@@ -189,13 +189,13 @@
   <tr>
     <td>
       <div>Koordinator Magang,</div>
-      <div class="nama-ttd">________________________</div>
-      <div class="nip-label">NIP. ___________________</div>
+      <div class="nama-ttd">{{ $coordinatorName ?? 'Koordinator Program Magang' }}</div>
+      <div class="nip-label">NIP. {{ $coordinatorNip ?: '-' }}</div>
     </td>
     <td>
       <div>Ketua Program Studi,</div>
-      <div class="nama-ttd">________________________</div>
-      <div class="nip-label">NIP. ___________________</div>
+      <div class="nama-ttd">{{ $kaprodiName ?? 'Ketua Program Studi' }}</div>
+      <div class="nip-label">NIP. {{ $kaprodiNip ?: '-' }}</div>
     </td>
     <td>
       <div class="qr-section">

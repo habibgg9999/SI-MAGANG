@@ -804,13 +804,15 @@ class DatabaseSeeder extends Seeder
             );
 
             InternshipReport::updateOrCreate(
-                ['application_id' => $app->id],
                 [
-                    'user_id'                => $author->id,
+                    'application_id' => $app->id,
+                    'user_id'        => $author->id,
+                ],
+                [
                     'title'                  => $item['title'],
                     'report_file'            => $reportPath,
                     'repo_url'               => $item['repo_url'],
-                    'demo_url'               => $item['demo_url'],
+                    'demo_url'               => null,
                     'mentor_approval_status' => $item['mentor_approval_status'],
                     'mentor_feedback'        => $item['mentor_feedback'],
                     'mentor_approved_at'     => $item['mentor_approved_at'],
@@ -835,7 +837,7 @@ class DatabaseSeeder extends Seeder
                     'company_id'        => $gotoCompany->id,
                     'status'            => 'menunggu',
                     'applied_at'        => Carbon::now()->subDays(2),
-                    'deadline_reminder' => Carbon::now()->addDays(12),
+                    'deadline_reminder' => null,
                     'notes'             => 'Pengajuan magang Tim Alpha Innovate untuk posisi Platform & Cloud Engineering.',
                 ]);
             }
@@ -1266,7 +1268,7 @@ class DatabaseSeeder extends Seeder
             $allMembers = array_merge([$leader], $members);
             $scores = [
                 [88, 90, 89.0, 85, 88, 92, 88.0, 88.50, 'A', 20],
-                [82, 84, 83.0, 80, 82, 86, 82.5, 82.75, 'A', 20],
+                [82, 84, 83.0, 80, 82, 86, 82.5, 82.75, 'AB', 20],
                 [76, 78, 77.0, 75, 76, 80, 77.0, 77.00, 'B', 20],
             ];
             foreach ($allMembers as $i => $user) {

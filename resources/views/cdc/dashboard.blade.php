@@ -103,13 +103,13 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach($pendingDocuments as $doc)
                             @php
-                                $targetCompany = $doc->application?->company?->name ?? $doc->student->currentActiveGroup()?->latestApplication?->company?->name ?? '-';
+                                $targetCompany = $doc->application?->company?->name ?? $doc->student?->currentActiveGroup()?->latestApplication?->company?->name ?? '-';
                             @endphp
                             <tr class="hover:bg-slate-50/70 transition align-top">
                                 <td class="px-4 py-3.5 min-w-0 max-w-[200px]">
-                                    <p class="font-semibold text-xs sm:text-sm text-slate-900 break-words">{{ $doc->student->name }}</p>
-                                    <p class="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">{{ $doc->student->nim ?? '-' }}</p>
-                                    <p class="text-[11px] text-slate-400 truncate">{{ $doc->student->prodi ?? $doc->student->email }}</p>
+                                    <p class="font-semibold text-xs sm:text-sm text-slate-900 break-words">{{ $doc->student?->name ?? 'Mahasiswa' }}</p>
+                                    <p class="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">{{ $doc->student?->nim ?? '-' }}</p>
+                                    <p class="text-[11px] text-slate-400 truncate">{{ $doc->student?->prodi ?? $doc->student?->email ?? '-' }}</p>
                                 </td>
                                 <td class="px-4 py-3.5 text-xs font-medium text-slate-800 min-w-[140px] max-w-[220px]">
                                     <span class="line-clamp-2 break-words">{{ $targetCompany }}</span>
@@ -147,7 +147,7 @@
                                         <div class="inline-flex items-center gap-2">
                                             @if($doc->tu_letter_issued_at !== null)
                                                 <form action="{{ route('cdc.issue-letter', $doc) }}" method="POST"
-                                                      data-confirm="Luluskan proposal dan terbitkan Surat Permohonan Magang (CDC) ke {{ $targetCompany }} untuk {{ $doc->student->name }}?">
+                                                      data-confirm="Luluskan proposal dan terbitkan Surat Permohonan Magang (CDC) ke {{ $targetCompany }} untuk {{ $doc->student?->name ?? 'Mahasiswa' }}?">
                                                     @csrf
                                                     <button type="submit"
                                                             class="inline-flex items-center gap-1.5 px-3 h-9 rounded-xl text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 shadow-xs focus:outline-none focus:ring-4 focus:ring-indigo-500/15 transition whitespace-nowrap shrink-0">
@@ -232,11 +232,11 @@
                     <tbody class="divide-y divide-slate-100">
                         @foreach($approvedDocuments as $doc)
                             <tr class="hover:bg-slate-50/70 transition">
-                                <td class="px-6 py-3.5 font-semibold text-slate-900">{{ $doc->student->name }}</td>
-                                <td class="px-6 py-3.5 font-mono text-xs tabular-nums text-slate-600">{{ $doc->student->nim ?? '-' }}</td>
+                                <td class="px-6 py-3.5 font-semibold text-slate-900">{{ $doc->student?->name ?? 'Mahasiswa' }}</td>
+                                <td class="px-6 py-3.5 font-mono text-xs tabular-nums text-slate-600">{{ $doc->student?->nim ?? '-' }}</td>
                                 <td class="px-6 py-3.5 text-xs tabular-nums text-slate-500">{{ $doc->cdc_verified_at?->format('d M Y') ?? '-' }}</td>
                                 <td class="px-6 py-3.5 text-right">
-                                    <a href="{{ route('cdc.download-letter', $doc) }}"
+                                    <a href="{{ route('cdc.download-letter', $doc) }}" target="_blank" rel="noopener noreferrer"
                                        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 transition">
                                         <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />

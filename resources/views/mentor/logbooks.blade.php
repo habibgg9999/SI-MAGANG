@@ -16,13 +16,31 @@
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 leading-snug">Validasi &amp; Riwayat Logbook</h1>
             <p class="text-sm text-slate-600 leading-relaxed max-w-2xl">Seluruh catatan aktivitas harian mahasiswa bimbingan Anda.</p>
         </div>
-        <a href="{{ route('mentor.dashboard') }}"
-           class="inline-flex items-center gap-1.5 h-10 px-4 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs self-start sm:self-auto whitespace-nowrap shrink-0">
-            <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-            </svg>
-            Kembali ke Dashboard
-        </a>
+        <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+            @if(($pendingTotal ?? 0) > 0)
+                <form action="{{ route('mentor.logbooks.acknowledge-bulk') }}" method="POST"
+                      data-confirm="Konfirmasi seluruh {{ $pendingTotal }} logbook yang masih menunggu{{ $studentId ? ' untuk mahasiswa terpilih' : ' dari semua mahasiswa bimbingan' }}?">
+                    @csrf
+                    @if($studentId)
+                        <input type="hidden" name="student_id" value="{{ $studentId }}">
+                    @endif
+                    <button type="submit"
+                            class="inline-flex items-center gap-1.5 h-10 px-4 text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs transition whitespace-nowrap shrink-0">
+                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                        </svg>
+                        Konfirmasi Seluruhnya ({{ $pendingTotal }})
+                    </button>
+                </form>
+            @endif
+            <a href="{{ route('mentor.dashboard') }}"
+               class="inline-flex items-center gap-1.5 h-10 px-4 text-sm font-semibold text-slate-700 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition shadow-xs whitespace-nowrap shrink-0">
+                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+                </svg>
+                Kembali ke Dashboard
+            </a>
+        </div>
     </div>
 
     {{-- Filter --}}
@@ -85,9 +103,13 @@
                         <p class="text-sm text-slate-600 leading-relaxed break-words">{{ $log->activity_description }}</p>
                         @if($log->photo_proof && \Illuminate\Support\Facades\Storage::disk('public')->exists($log->photo_proof))
                             <div class="pt-1">
-                                <a href="{{ asset('storage/' . $log->photo_proof) }}" target="_blank" rel="noopener noreferrer" class="inline-block">
-                                    <img src="{{ asset('storage/' . $log->photo_proof) }}" alt="Bukti Logbook"
-                                         class="h-20 w-32 object-cover rounded-xl border border-slate-200 hover:opacity-90 transition">
+                                <a href="{{ asset('storage/' . $log->photo_proof) }}" target="_blank" rel="noopener noreferrer"
+                                   data-lightbox-src="{{ asset('storage/' . $log->photo_proof) }}"
+                                   data-lightbox-title="Bukti Logbook — {{ $log->student?->name ?? 'Mahasiswa' }} ({{ \Carbon\Carbon::parse($log->date)->translatedFormat('d M Y') }})"
+                                   title="Klik untuk memperbesar foto bukti"
+                                   class="inline-block group">
+                                    <img src="{{ asset('storage/' . $log->photo_proof) }}" alt="Bukti Logbook {{ $log->student?->name ?? 'Mahasiswa' }}"
+                                         class="h-20 w-32 object-cover rounded-xl border border-slate-200 group-hover:border-indigo-400 hover:opacity-95 transition">
                                 </a>
                             </div>
                         @elseif($log->photo_proof)

@@ -111,15 +111,27 @@ class EmergencyComplaintController extends Controller
     {
         abort_if(Auth::user()->role !== 'koordinator', 403);
 
+        if ($complaint->status === EmergencyComplaint::STATUS_RESOLVED) {
+            return back()->with('error', 'Laporan darurat ini sudah berstatus Selesai dan terkunci untuk menjaga integritas arsip penanganan.');
+        }
+
         $request->validate([
             'coordinator_response' => ['required', 'string', 'max:1000'],
             'status'               => ['required', 'in:in_review,resolved'],
         ]);
 
+        $previousStatus = $complaint->status;
         $complaint->coordinator_response = $request->coordinator_response;
         $complaint->status               = $request->status;
         $complaint->resolved_at          = $request->status === 'resolved' ? now() : null;
         $complaint->save();
+
+        \App\Models\AdminAuditLog::record(
+            'emergency.responded',
+            "Menanggapi laporan darurat \"{$complaint->title}\" ({$previousStatus} -> {$complaint->status}).",
+            $complaint,
+            ['previous_status' => $previousStatus, 'new_status' => $complaint->status]
+        );
 
         if ($complaint->user_id) {
             $statusLabel = $request->status === 'resolved' ? 'Diselesaikan' : 'Sedang Ditangani';

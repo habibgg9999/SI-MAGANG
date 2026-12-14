@@ -71,7 +71,7 @@
                             <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider">
                                 Kapasitas Maksimal Anggota <span class="text-rose-500">*</span>
                             </label>
-                            <select name="max_members"
+                            <select id="max_members" name="max_members" onchange="syncSoloInviteState()"
                                     class="w-full text-xs sm:text-sm tabular-nums bg-slate-50/70 focus:bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-900 cursor-pointer focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/15 focus:outline-none transition-all">
                                 <option value="1" {{ (int) old('max_members', 4) === 1 ? 'selected' : '' }}>1 Orang (Jalur Individu / Solo)</option>
                                 @for($m = 2; $m <= 10; $m++)
@@ -108,7 +108,7 @@
                 </div>
 
                 <!-- Step 2: Undang Anggota -->
-                <div class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] space-y-4">
+                <div id="invite-members-section" class="bg-white rounded-2xl border border-slate-200/80 p-6 shadow-[0_1px_2px_rgba(15,23,42,0.03),0_8px_20px_-6px_rgba(15,23,42,0.05)] space-y-4">
                     <div class="flex items-start gap-2.5 pb-3 border-b border-slate-100">
                         <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold tabular-nums flex items-center justify-center shrink-0 mt-0.5">2</span>
                         <div class="min-w-0">
@@ -264,8 +264,24 @@
 
 <script>
 const availableStudents = @json($availableStudents ?? []);
+const previousMemberIdentifiers = @json(old('member_identifiers', []));
+
+function syncSoloInviteState() {
+    const select = document.getElementById('max_members');
+    const section = document.getElementById('invite-members-section');
+    const list = document.getElementById('invited-members-list');
+    if (!select || !section) return;
+    const isSolo = parseInt(select.value, 10) <= 1;
+    section.classList.toggle('opacity-50', isSolo);
+    section.classList.toggle('pointer-events-none', isSolo);
+    if (isSolo && list) {
+        list.innerHTML = '';
+    }
+}
 
 function addMemberInvite(identifier = null, displayName = null, displaySub = null) {
+    const maxSelect = document.getElementById('max_members');
+    if (maxSelect && parseInt(maxSelect.value, 10) <= 1) return;
     const input = document.getElementById('invite-member-input');
     const dropdown = document.getElementById('member-dropdown');
     const val = (identifier !== null ? identifier : (input.value || '')).trim();
@@ -373,6 +389,11 @@ function addMemberInvite(identifier = null, displayName = null, displaySub = nul
             dropdown.classList.add('hidden');
         }
     });
+
+    if (Array.isArray(previousMemberIdentifiers) && previousMemberIdentifiers.length > 0) {
+        previousMemberIdentifiers.forEach(id => addMemberInvite(id));
+    }
+    syncSoloInviteState();
 })();
 </script>
 @endsection

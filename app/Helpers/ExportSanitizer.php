@@ -14,12 +14,22 @@ class ExportSanitizer
             return $value;
         }
 
-        $trimmed = ltrim($value, ' ');
-        if ($trimmed === '' || $trimmed === '-' || is_numeric($trimmed)) {
+        // Tangkap awalan karakter kontrol (\t, \r, \n, \v, \f) + formula (=, +, -, @) sebelum maupun sesudah whitespace
+        if (preg_match('/^[\t\r\n\v\f]/', $value) === 1) {
+            return "'" . $value;
+        }
+
+        $trimmed = ltrim($value, " \t\n\r\0\x0B\f");
+        if ($trimmed === '' || $trimmed === '-') {
             return $value;
         }
 
-        if (preg_match('/^[=+\-@\t\r]/', $trimmed) === 1) {
+        // Angka murni (tanpa awalan '+' atau '-' yang disalahgunakan untuk formula/telepon) tetap aman
+        if (preg_match('/^\d+(\.\d+)?$/', $trimmed) === 1) {
+            return $value;
+        }
+
+        if (preg_match('/^[=+\-@\t\r\n]/', $trimmed) === 1) {
             return "'" . $value;
         }
 

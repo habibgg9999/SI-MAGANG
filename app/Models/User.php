@@ -298,12 +298,75 @@ class User extends Authenticatable
     }
 
     /**
+     * Normalisasi nama Program Studi (menghapus awalan jenjang S1/S2/D3/D4/Sarjana Terapan)
+     * untuk perbandingan lintas format seperti "Teknik Informatika" vs "D4 Teknik Informatika".
+     */
+    public static function normalizeProdi(?string $prodi): string
+    {
+        if ($prodi === null) {
+            return '';
+        }
+
+        $trimmed = trim((string) preg_replace('/\s+/', ' ', $prodi));
+        if ($trimmed === '') {
+            return '';
+        }
+
+        $stripped = preg_replace('/^(sarjana\s+terapan|diploma\s+[ivx0-9]+|s[1-3]|d[1-4])[\s.\-]+/i', '', $trimmed);
+
+        return mb_strtolower(trim((string) $stripped));
+    }
+
+    /**
+     * Cek apakah program studi mahasiswa cocok dengan cakupan prodi Kaprodi.
+     */
+    public static function matchesProdi(?string $studentProdi, ?string $scopeProdi): bool
+    {
+        $normalizedScope = self::normalizeProdi($scopeProdi);
+        if ($normalizedScope === '') {
+            return true;
+        }
+
+        $normalizedStudent = self::normalizeProdi($studentProdi);
+        if ($normalizedStudent === '') {
+            return false;
+        }
+
+        return $normalizedStudent === $normalizedScope;
+    }
+
+    /**
+     * Query scope untuk menyaring baris berdasarkan program studi yang dinormalisasi tanpa wildcard SQL.
+     */
+    public function scopeMatchesProdi(\Illuminate\Database\Eloquent\Builder $query, ?string $scopeProdi, string $column = 'prodi'): \Illuminate\Database\Eloquent\Builder
+    {
+        $normalized = self::normalizeProdi($scopeProdi);
+        if ($normalized === '') {
+            return $query;
+        }
+
+        $rawLower = mb_strtolower(trim((string) $scopeProdi));
+        $variants = array_values(array_unique(array_filter([
+            $rawLower,
+            $normalized,
+            "d4 {$normalized}",
+            "d3 {$normalized}",
+            "s1 {$normalized}",
+            "sarjana terapan {$normalized}",
+        ])));
+
+        $placeholders = implode(', ', array_fill(0, count($variants), '?'));
+
+        return $query->whereRaw("LOWER(TRIM({$column})) IN ({$placeholders})", $variants);
+    }
+
+    /**
      * Cek kelayakan magang berdasarkan SOP akademik:
      * Minimal Semester periode aktif (default Semester 5, tidak menggunakan syarat minimal SKS).
      */
     public function isEligibleForInternship(): bool
     {
-        $minSemester = max(5, (int) (InternshipPeriod::currentActive()?->min_semester ?? 5));
+        $minSemester = max(1, (int) (InternshipPeriod::currentActive()?->min_semester ?? 5));
 
         return $this->isMahasiswa()
             && $this->semester !== null
